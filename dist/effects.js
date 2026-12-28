@@ -260,6 +260,22 @@ function emitTyreDust(v,dt,snow){
    debris.push({p,c:col,t:0,l:randRange(.82,1.85),r:randRange(.26,.46),vx,vz,vy,turn:randRange(-2,2),phase:ash()*TAU,power:intensity,tyre:true})
  }
 }
+// Fine road spray thrown up by the rear tyres on wet asphalt. It uses the
+// existing smoke particles and caps, so no new draw call is added.
+function emitRoadSpray(v,dt){
+ const wet=clamp(max(weatherState.wet||0,weatherState.rain||0)),level=[0,1,1.5][profile.roadSpray??1];
+ if(!level||v.wreck||v.finished||v.truck||v.air>.1||wet<.25||v.speed<9||(v.ground??0)!==0||tunnelAt(v.x,v.z)>.4){v.sprayCarry=0;return}
+ const power=smooth(9,42,v.speed)*wet,tier=effectiveBudget()>=2?.45:1;
+ v.sprayCarry=(v.sprayCarry||0)+dt*(v===player?165:55)*power*tier*level;
+ const n=min(12,floor(v.sprayCarry));if(!n)return;v.sprayCarry-=n;
+ const half=vehicleShape(v.id,v.tune||standard(v.id)).rearHalf,rear=(v.spec?.base||2.5)*.51,sa=sin(v.a),ca=cos(v.a);
+ for(let i=0;i<n;i++){
+   // Alternate the tyres and spread puffs along the path since the last step.
+   const side=v.spraySide=-(v.spraySide||1),back=rear+.18+v.speed*dt*(i+ash())/n,x=v.x+ca*side*half-sa*back,z=v.z+sa*side*half+ca*back,ground=trackHeight(x,z,v.y);
+   debris.push({p:[x,ground+.12,z],ground,dir:[sa,-ca],c:'d3dfe9',t:0,l:randRange(.42,.72),r:randRange(.13,.19)*(1+.30*power),
+     vx:v.vx*.60+ca*side*randRange(.2,.9),vz:v.vz*.60+sa*side*randRange(.2,.9),vy:randRange(.35,1.1)*(.5+.5*power),turn:randRange(-1.2,1.2),phase:ash()*TAU,power:-.42+.26*power*min(1.3,level),tyre:true})
+ }
+}
 function contactTyreDust(v){
  const intensity=tyreDustIntensity(v);if(intensity<.035)return [];
  const c=tyreDustColor(v,weights()[3]),contacts=tyreDustContacts(v),vel=hypot(v.vx,v.vz),fx=vel>1?v.vx/vel:sin(v.a),fz=vel>1?v.vz/vel:-cos(v.a);
@@ -291,6 +307,7 @@ function stepFx(dt){stepRoadsidePieces(dt);updateHeadlightDust(dt);
  const snow=weights()[3];updateExhaust(v,dt,snow);
  for(const o of opponents)if((!o.traffic||o.streetRacer)&&dist2(o,v)<34)updateExhaust(o,dt,snow);
  emitTyreDust(v,dt,snow);
+ if(snow<.5){emitRoadSpray(v,dt);for(const o of opponents)if(dist2(o,v)<60)emitRoadSpray(o,dt)}
  // Worn engines produce increasingly dark smoke; destroyed units keep smoking.
  for(const o of [v,...opponents])if(o.damage>.55&&dist2(o,v)<90){
    o.engineSmoke=(o.engineSmoke||0)+dt*(o.wreck?8.5:3.5)*(effectiveBudget()>=2?.65:1);
@@ -414,8 +431,14 @@ function drawSmoke(cam){
  for(const {p:o} of smokeSort){
    const t=o.t/o.l,fade=o.contactAlpha??(clamp((1-t)*1.65)*clamp((o.tyre?.57:.20)+o.t*4)),s=o.r*(1+3.5*t);
    const phase=o.phase+o.t*o.turn,ca=cos(phase)*s,sa=sin(phase)*s;
-   const ax=rx*ca+vx*sa,ay=ry*ca+vy*sa,az=rz*ca+vz*sa,bx=vx*ca-rx*sa,by=vy*ca-ry*sa,bz=vz*ca-rz*sa;
-   const [x,y,z]=o.p,[r,g,b]=rgb(o.c),k=31+.44*fade*(.5+.5*o.power),i=m.data.length/12;
+   let ax=rx*ca+vx*sa,ay=ry*ca+vy*sa,az=rz*ca+vz*sa,bx=vx*ca-rx*sa,by=vy*ca-ry*sa,bz=vz*ca-rz*sa;
+   if(o.dir){
+     // Spray is a veil stretched along the road, not a round puff.
+     const flip=(rx*o.dir[0]+rz*o.dir[1]<0?-1.7:1.7)*s,long=2.0*s;
+     ax=rx*flip+o.dir[0]*long;ay=ry*flip;az=rz*flip+o.dir[1]*long;bx=vx*s*.85;by=vy*s*.85;bz=vz*s*.85
+   }
+   // Spray grows upwards from the road instead of being cut off by it.
+   const [x,y0,z]=o.p,y=o.ground==null?y0:max(y0,o.ground+s*.80),[r,g,b]=rgb(o.c),k=31+.44*fade*(.5+.5*o.power),i=m.data.length/12;
    m.data.push(x-ax-bx,y-ay-by,z-az-bz,n[0],n[1],n[2],r,g,b,k,0,0);
    m.data.push(x+ax-bx,y+ay-by,z+az-bz,n[0],n[1],n[2],r,g,b,k,1,0);
    m.data.push(x+ax+bx,y+ay+by,z+az+bz,n[0],n[1],n[2],r,g,b,k,1,1);
