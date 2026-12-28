@@ -3,7 +3,7 @@
 // sighting, pursuit unit or event, not to an omniscient view of the player.
 const policeRadio={session:null,queue:[],active:null,heat:0,seen:false,seenSince:0,
  rawSeen:false,lastSample:-Infinity,lastReport:-Infinity,air:false,heavy:false,
- lastPlace:'',lastHeading:'',lastActivity:'',actionAt:{},keyAt:{},unitIds:new WeakMap(),unitCounter:0,
+ lastPlace:'',lastHeading:'',lastActivity:'',actionAt:{},keyAt:{},unitIds:new WeakMap(),unitCounter:0,speakerProfiles:new Map(),
  nextAt:0,serial:0,playback:null,captionKey:'',hidden:false,history:null,historySeq:0,test:null};
 const radioNames={
  'Fujimi-Höhen':'Fujimi Heights','Kitsune-Wald':'Kitsune Forest','Sakura-Pass':'Sakura Pass',
@@ -55,6 +55,7 @@ function radioCar(p){
 }
 function radioUnit(o){
  if(!o)return 'Dispatch';
+ if(typeof race!=='undefined'&&race)radioEnsureSession();
  if(!policeRadio.unitIds.has(o))policeRadio.unitIds.set(o,++policeRadio.unitCounter+10);
  return 'Unit '+policeRadio.unitIds.get(o)
 }
@@ -80,35 +81,55 @@ function radioRemember(line){
  try{localStorage.setItem('sakura-radio-history-v80',JSON.stringify([...h]))}catch{}
 }
 function radioVoice(speaker){return speaker==='Dispatch'?'dispatch':speaker==='Air One'?'air':'ground'}
-function radioLine(group,speaker,extras=[]){
- const voice=radioVoice(speaker),expansion=typeof RADIO_PURSUIT!=='undefined'?RADIO_PURSUIT:null;
+// A radio call sign identifies a physical unit, not a randomly picked voice.
+// The setting is sampled when a speaker first reports; even if the player
+// pauses, changes settings or loses visual contact, this unit keeps its actor.
+const radioUnitRates=[.955,1.045,.905,1.095,.985,1.015,.93,1.07];
+function radioSpeakerProfile(speaker,preview=false){
+ if(!preview&&typeof race!=='undefined'&&race)radioEnsureSession();
+ const role=radioVoice(speaker),m=policeRadio;
+ if(!preview&&m.speakerProfiles.has(speaker))return m.speakerProfiles.get(speaker);
+ const unit=Number(String(speaker).match(/^Unit (\d+)$/)?.[1]||11);
+ const natural=typeof RADIO_NATURAL!=='undefined'&&profile.policeRadioVoice!=='classic'&&!!RADIO_NATURAL[role];
+ const rate=role==='ground'?radioUnitRates[((unit-11)%radioUnitRates.length+radioUnitRates.length)%radioUnitRates.length]:1;
+ const identity=Object.freeze({role,natural,rate,id:role+'|'+(natural?'natural':'classic')+'|'+speaker});
+ if(!preview)m.speakerProfiles.set(speaker,identity);
+ return identity
+}
+function radioLine(group,speaker,extras=[],identity=radioSpeakerProfile(speaker)){
+ const voice=identity.role,expansion=typeof RADIO_PURSUIT!=='undefined'?RADIO_PURSUIT:null;
  const extraGroup=expansion?.groups[group],choices=extraGroup||RADIO_GROUPS[group]||[],h=radioHistory();
  const reserved=new Set(policeRadio.queue.map(q=>q.variant));
  if(policeRadio.active?.variant)reserved.add(policeRadio.active.variant);
- const classic=RADIO_CUES[voice]||RADIO_CUES.dispatch,details=extras.filter(t=>t&&classic[t]);
- // Natural voice is the standard. Each full transmission comes from a
- // single voice, including directions and vehicle/road names. Fall back
- // to the classic pack only if an exact new recording is unavailable.
- const naturalBank=typeof RADIO_NATURAL!=='undefined'&&(extraGroup||profile.policeRadioVoice!=='classic')?RADIO_NATURAL[voice]:null;
- // Only choose complete variants available for the speaking role.
- // The additional recordings are natural-voice only.
- const extraCues=extraGroup?expansion.cues[voice]:null;
- if(extraGroup){
-   const pool=choices.filter(t=>extraCues?.[t]);if(!pool.length)return radioLine(radioExpansionFallback(group),speaker,extras);
-   const parts=details.filter(t=>naturalBank?.[t]);
-   const entries=pool.map(t=>({t,id:group+'|'+choices.indexOf(t),age:h.get(group+'|'+choices.indexOf(t))??-1}));
-   const free=entries.filter(e=>!reserved.has(e.id)),options=free.length?free:entries,oldest=min(...options.map(e=>e.age)),tied=options.filter(e=>e.age===oldest),pick=tied[floor(Math.random()*tied.length)];
-   return {text:[pick.t,...parts].join(' '),parts:[pick.t,...parts],voice,variant:pick.id,natural:true,expansion:group}
+ const table=identity.natural?RADIO_NATURAL[voice]:RADIO_CUES[voice];
+ const expanded=extraGroup?(identity.natural?expansion.cues[voice]:expansion.classicCues?.[voice]):null;
+ const pool=choices.filter(t=>(extraGroup?expanded:table)?.[t]);
+ if(!pool.length){
+   const fallback=radioExpansionFallback(group);
+   if(fallback!==group)return radioLine(fallback,speaker,extras,identity);
+   // A missing observation in this actor's catalog may not be spoken by
+   // a different actor. A confirmation with known metadata is safe;
+   // otherwise omit the unsupported transmission.
+   if(identity.natural&&extras.length&&table?.['Copy. Confirmed report.']){
+     const parts=['Copy. Confirmed report.',...radioVoiceDetails(extras,table)];
+     return {text:parts.join(' '),parts,voice,variant:group+'|confirm',natural:true,voiceIdentity:identity,speaker}
+   }
+   return null
  }
- const upgraded=naturalBank&&details.every(t=>naturalBank[t])?choices.filter(t=>naturalBank[t]):[];
- const natural=upgraded.length>0;
- const usable=choices.filter(t=>classic[t]),pool=natural?upgraded:usable.length?usable:choices;
- if(!pool.length)return radioExpansionFallback(group)!==group?radioLine(radioExpansionFallback(group),speaker,extras):null;
- const make=text=>({text,id:group+'|'+choices.indexOf(text),age:h.get(group+'|'+choices.indexOf(text))??-1});
- const candidates=pool.map(make).filter(c=>!reserved.has(c.id)),available=candidates.length?candidates:pool.map(make);
- const oldest=min(...available.map(c=>c.age)),tied=available.filter(c=>c.age===oldest),selected=tied[floor(Math.random()*tied.length)];
- const parts=[selected.text,...details];
- return {text:parts.join(' '),parts,voice,variant:selected.id,natural}
+ const entries=pool.map(t=>({t,id:group+'|'+choices.indexOf(t),age:h.get(group+'|'+choices.indexOf(t))??-1}));
+ const free=entries.filter(e=>!reserved.has(e.id)),options=free.length?free:entries;
+ const oldest=min(...options.map(e=>e.age)),tied=options.filter(e=>e.age===oldest),pick=tied[floor(Math.random()*tied.length)];
+ const parts=[pick.t,...radioVoiceDetails(extras,table)];
+ return {text:parts.join(' '),parts,voice,variant:pick.id,natural:identity.natural,voiceIdentity:identity,speaker,...(extraGroup?{expansion:group}:{})}
+}
+function radioVoiceDetails(extras,table){
+ const parts=[];
+ for(const t of extras){
+   if(!t)continue;
+   const recorded=table?.[t]?t:/^On /.test(t)&&table?.['On the reported road.']?'On the reported road.':/^In /.test(t)&&table?.['In the last reported area.']?'In the last reported area.':null;
+   if(recorded&&!parts.includes(recorded))parts.push(recorded)
+ }
+ return parts
 }
 function radioExpansionFallback(group){return ({breach:'impact',reckless:'fast',offroadUnit:'heavy',blockMore:'block',airFollow:'airVisual',airLost:'lost',airRegain:'reacquire',airReckless:'fast'})[group]||group}
 function radioPositionParts(info){
@@ -145,7 +166,7 @@ function radioLoadBank(name,ctx){
  if(radioBankCache.has(name)){const e=radioBankCache.get(name);radioBankCache.delete(name);radioBankCache.set(name,e);return Promise.resolve(e.buffer)}
  if(radioBankPending.has(name))return radioBankPending.get(name);
  const task=Promise.resolve().then(async()=>{
-   const response=await fetch('assets/radio/'+name+'.mp3?v=84');
+   const response=await fetch('assets/radio/'+name+'.mp3?v=85');
    if(!response.ok)throw Error('Radio audio '+response.status);
    const buffer=await ctx.decodeAudioData(await response.arrayBuffer());
    if(radioBankContext===ctx){
@@ -185,7 +206,7 @@ function radioStop(reset=false){
 }
 function radioEnsureSession(){
  if(policeRadio.session!==race){
-   radioStop(true);policeRadio.session=race;policeRadio.unitIds=new WeakMap();policeRadio.unitCounter=0
+   radioStop(true);policeRadio.session=race;policeRadio.unitIds=new WeakMap();policeRadio.unitCounter=0;policeRadio.speakerProfiles.clear()
  }
 }
 function radioAudioState(){
@@ -251,20 +272,24 @@ async function radioPlay(line,playback,isCurrent,done){
  if(!ctx||ctx.state==='closed'||!radioAudioEnabled(!!line.test))throw Error('Audio unavailable');
  if(ctx.state==='suspended')await ctx.resume();
  if(ctx.state!=='running'||!isCurrent()||playback.cancelled)return false;
- const table=(line.natural&&typeof RADIO_NATURAL!=='undefined'?RADIO_NATURAL[line.voice]:null)||RADIO_CUES[line.voice]||RADIO_CUES.dispatch;
- const expanded=line.expansion&&typeof RADIO_PURSUIT!=='undefined'?RADIO_PURSUIT.cues[line.voice]:null;
- const entries=line.parts.map(text=>expanded?.[text]||table[text]||RADIO_CUES.dispatch[text]).filter(Boolean);
- if(!entries.length)throw Error('No spoken phrase');
+ // Never substitute a different speaker or classic/natural actor. An
+ // incomplete atlas fails before scheduling any speech. Expansion failures
+ // may use a base phrase only from this exact speaker's locked voice family.
+ const identity=line.voiceIdentity||radioSpeakerProfile(line.speaker||({air:'Air One',ground:'Unit 11',dispatch:'Dispatch'})[line.voice]);
+ const table=identity.natural?RADIO_NATURAL[identity.role]:RADIO_CUES[identity.role];
+ const expanded=line.expansion&&typeof RADIO_PURSUIT!=='undefined'?(identity.natural?RADIO_PURSUIT.cues[identity.role]:RADIO_PURSUIT.classicCues?.[identity.role]):null;
+ const entries=line.parts.map(text=>expanded?.[text]||table?.[text]);
+ if(!entries.length||entries.some(e=>!e))throw Error('Missing phrase for fixed radio voice');
  let banks;
  try{banks=new Map(await Promise.all([...new Set(entries.map(e=>e[0]))].map(async file=>[file,await radioLoadBank(file,ctx)])))}
  catch(e){
-   // If a new atlas cannot be loaded, replay the complete same message
-   // with the legacy bank; never mix voices halfway through a report.
    if(line.expansion&&isCurrent()&&!playback.cancelled){
-     const replacement=radioLine(radioExpansionFallback(line.expansion),line.speaker||({air:'Air One',ground:'Unit 11',dispatch:'Dispatch'})[line.voice],line.parts.slice(1));
+     const fallback=radioExpansionFallback(line.expansion);
+     const replacement=fallback!==line.expansion?radioLine(fallback,line.speaker,line.parts.slice(1),identity):null;
      if(replacement){Object.assign(line,replacement,{expansion:null});radioCaption(line);return radioPlay(line,playback,isCurrent,done)}
    }
-   if(line.natural&&isCurrent()&&!playback.cancelled){line.natural=false;return radioPlay(line,playback,isCurrent,done)}
+   // No mid-chase switch to a different recording actor. Report failure
+   // to the existing queue recovery and let the next message proceed.
    throw e
  }
  if(!isCurrent()||playback.cancelled||!radioAudioEnabled(!!line.test))return false;
@@ -272,13 +297,13 @@ async function radioPlay(line,playback,isCurrent,done){
  // sentence fragments, not separate words. Decoded banks have padded boundaries.
  const gain=playback.gain=ctx.createGain();gain.gain.value=[0,.47,.90,1.18][profile.policeRadioVolume??2]||.90;
  gain.connect(ctx.destination);
- let at=ctx.currentTime+.10;
+ const rate=identity.rate;let at=ctx.currentTime+.10;
  for(let i=0;i<entries.length;i++){
    const [bank,offset,length]=entries[i],src=ctx.createBufferSource(),buffer=banks.get(bank);
-   src.buffer=buffer;src.connect(gain);playback.sources.push(src);
+   src.buffer=buffer;if(src.playbackRate)src.playbackRate.value=rate;src.connect(gain);playback.sources.push(src);
    const duration=min(length,max(.01,buffer.duration-offset));
    if(i===entries.length-1)src.onended=()=>{if(!isCurrent()||playback.cancelled)return;try{gain.disconnect()}catch{};done()};
-   src.start(at,offset,duration);at+=duration+(line.natural?.045:.075)
+   src.start(at,offset,duration);at+=duration/rate+(identity.natural?.045:.075)
  }
  line.pending=false;line.talking=true;
  // Web Audio has its own clock. A suspended or throttled audio context
@@ -312,7 +337,7 @@ async function radioTest(){
    // button's real click, including browsers with strict autoplay rules.
    if(typeof enableEngine==='function')enableEngine().catch(()=>{});
    if(!radioAudioEnabled(true))return;
-   const line={...radioLine('test','Dispatch'),test:true},p={sources:[],gain:null,cancelled:false};
+   const line={...radioLine('test','Dispatch',[],radioSpeakerProfile('Dispatch',true)),test:true},p={sources:[],gain:null,cancelled:false};
    policeRadio.test=p;
    const ok=await radioPlay(line,p,()=>policeRadio.test===p,()=>{policeRadio.test=null;radioCue(true,true)});if(!ok&&policeRadio.test===p)radioStopTest();
  }catch{radioStopTest();if(typeof tip==='function')tip('Polizeifunk konnte nicht abgespielt werden. Bitte Ton im Browser prüfen.')}

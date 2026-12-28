@@ -19,16 +19,16 @@ for(const f of ['sim','race','radio-catalog','radio-natural','police-radio'])run
  `);
  await run(`radioPlay(lines[0],{sources:[],cancelled:false},()=>true,()=>{})`);
  assert(files.length&&files.every(x=>x.includes('natural81-ground')));assert(calls.length>=5);
- run(`profile.policeRadioVoice='classic';const classic=radioLine('start','Unit 14',metadata);assert(!classic.natural);profile.policeRadioVoice='natural'`);
+ run(`profile.policeRadioVoice='classic';const same=radioLine('start','Unit 14',metadata),classic=radioLine('start','Unit 15',metadata);assert(same.natural);assert(!classic.natural);profile.policeRadioVoice='natural'`);
  // The second speaker's recordings get their own atlases, rather than
  // a pitch-shifted copy or a mix of natural and legacy audio.
  files.length=0;await run(`radioPlay(lines[1],{sources:[],cancelled:false},()=>true,()=>{})`);
  assert(files.length&&files.every(x=>x.includes('natural81-air')));
  files.length=0;failNatural=true;
- await run(`radioPlay(lines[2],{sources:[],cancelled:false},()=>true,()=>{})`);
- assert(files.some(x=>x.includes('natural81-dispatch')));assert(files.some(x=>x.includes('/dispatch-')));
+ await assert.rejects(run(`radioPlay(lines[2],{sources:[],cancelled:false},()=>true,()=>{})`));
+ assert(files.some(x=>x.includes('natural81-dispatch')));assert(!files.some(x=>x.includes('/dispatch-')),'a failed bank must never switch actors');
  const html=fs.readFileSync(path.join(__dirname,'../dist/index.html'),'utf8'),menus=fs.readFileSync(path.join(__dirname,'../dist/menus.js'),'utf8');
- assert(html.indexOf('radio-natural.js?v=84')<html.indexOf('police-radio.js?v=84'));
+ assert(html.indexOf('radio-natural.js?v=85')<html.indexOf('police-radio.js?v=85'));
  assert(menus.includes("policeRadioVoice:()=>"));
- console.log('PASS natural default, three distinct full-utterance voice banks, dynamic metadata, no-repeat history, classic setting and whole-line fallback');
+ console.log('PASS natural default, three distinct full-utterance voice banks, dynamic metadata, no-repeat history, classic setting for new units and no actor-changing fallback');
 })().catch(e=>{console.error(e);process.exitCode=1});
