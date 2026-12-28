@@ -33,8 +33,8 @@ run(`
  assert.equal(blankProfile().mapTheme,'auto');
  for(const theme of ['day','night']){
   const p=mapPalettes[theme],legend=navigationLegendMarkup(theme);
-  for(const [type,accent] of navLegendEntries){assert(p[accent]);if(navGlyphs[type])assert(legend.includes(p[accent]))}
-  for(const paths of Object.values(navGlyphs))for(const a of paths){assert(a.length>=4&&a.length%2===0&&a.every(Number.isFinite))}
+  for(const [type,accent] of navLegendEntries){assert(p[accent]);if(navGlyphs[type])assert(legend.includes(navIconStyle(type,accent).color))}
+  for(const layers of Object.values(navGlyphs))for(const [mode,path,width,t] of layers){assert('FSCB'.includes(mode));assert(/^M[-\\d. A-Za-z]+$/.test(path)&&!/NaN|undefined/.test(path));if(mode==='S'||mode==='B')assert(width>0);if(t)assert(t.every(Number.isFinite))}
   assert(legend.includes('Straßensperre')&&legend.includes('Reparaturgarage'));
  }
  console.log('PASS slower player-only damage with saturation and repairs, stronger tiered roadblocks, manual/auto map palettes and shared glyph legend');

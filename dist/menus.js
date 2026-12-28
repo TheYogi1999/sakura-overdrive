@@ -81,7 +81,7 @@ function mapTargetAt(q){
    ...parkingHouses.map((p,i)=>({...p,id:'parking:'+i,p:parkingApproach(p),arrival:20})),
    ...shelters.map((p,i)=>({...p,id:'shelter:'+i,p,arrival:14}))
  ];
- let nearestPin=null,d=radius;for(const pin of candidates){const v=dist2(pin,q);if(v<d){d=v;nearestPin=pin}}
+ let nearestPin=null,d=radius;for(const pin of candidates){const v=dist2(navIconPlaces.get(navPlaceKey(pin.x,pin.z))||pin,q);if(v<d){d=v;nearestPin=pin}}
  return nearestPin||mapRoadTarget(q)
 }
 function planMapTarget(target){
