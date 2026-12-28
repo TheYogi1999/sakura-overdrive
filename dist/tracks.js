@@ -69,7 +69,7 @@ function sampleTracks(v,ambient=false){
    const strength=max(burn?.98:brake,hand&&!front?.96:0,slide*(front?.58:1));
    if(!loose&&!(active&&(strength>.24||slide>.11))){if(state[i]){state[i]=null;trackRevision++}continue}
    const mat=wetSnow?28:loose?27:26;
-   const width=(v.id===4?.135:.112)*(front?shape.frontTyreScale:shape.rearTyreScale)*(loose?1.16:1)+(hand||slide>.13?min(.09,slip*.075):0);
+   const width=(v.id===4?.135:.112)*(front?shape.frontTyreScale:shape.rearTyreScale)*(wetSnow?2.05:loose?1.16:1)+(hand||slide>.13?min(.09,slip*.075):0);
    const orientation=v.a+(front?v.steer*.54:0);
    const edge=[-1,1].map(k=>{
       const xx=x+cos(orientation)*width*k,zz=z+sin(orientation)*width*k;
@@ -100,9 +100,19 @@ function sampleTracks(v,ambient=false){
    state[i]={x,z,edge,dist:(last?.dist||0)+d,mat,head:null};if(!ambient)trackRevision++
  }
 }
+// Snow tracks carry their across direction in the colour channels, so the
+// shader can light the channel walls and rims without extra attributes.
+function snowTrackQuad(m,a,b,v0,v1){
+ const i=m.data.length/12;
+ for(const [edge,v] of [[a,v0],[b,v1]]){
+   const dx=edge[1][0]-edge[0][0],dz=edge[1][2]-edge[0][2],l=hypot(dx,dz)||1,r=dx/l*.5+.5,g=dz/l*.5+.5;
+   m.data.push(edge[0][0],edge[0][1],edge[0][2],0,1,0,r,g,0,28,0,v,edge[1][0],edge[1][1],edge[1][2],0,1,0,r,g,0,28,1,v)
+ }
+ m.indices.push(i,i+1,i+3,i,i+3,i+2)
+}
 function trackMesh(marks){
  const m=new Mesh();
- for(const {a,b,color,mat,v0,v1} of marks)m.quad(a[0],a[1],b[1],b[0],color,mat,[0,v0,1,v0,1,v1,0,v1]);
+ for(const {a,b,color,mat,v0,v1} of marks)if(mat===28)snowTrackQuad(m,a,b,v0,v1);else m.quad(a[0],a[1],b[1],b[0],color,mat,[0,v0,1,v0,1,v1,0,v1]);
  return m
 }
 function trackBatch(marks){

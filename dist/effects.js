@@ -262,17 +262,17 @@ function emitTyreDust(v,dt,snow){
 }
 // Fine road spray thrown up by the rear tyres on wet asphalt. It uses the
 // existing smoke particles and caps, so no new draw call is added.
-function emitRoadSpray(v,dt){
- const wet=clamp(max(weatherState.wet||0,weatherState.rain||0)),level=[0,1,1.5][profile.roadSpray??1];
+function emitRoadSpray(v,dt,snow=0){
+ const powder=snow>.5,wet=powder?snow:clamp(max(weatherState.wet||0,weatherState.rain||0)),level=[0,1,1.5][profile.roadSpray??1];
  if(!level||v.wreck||v.finished||v.truck||v.air>.1||wet<.25||v.speed<9||(v.ground??0)!==0||tunnelAt(v.x,v.z)>.4){v.sprayCarry=0;return}
  const power=smooth(9,42,v.speed)*wet,tier=effectiveBudget()>=2?.45:1;
- v.sprayCarry=(v.sprayCarry||0)+dt*(v===player?165:55)*power*tier*level;
+ v.sprayCarry=(v.sprayCarry||0)+dt*(v===player?165:55)*(powder?.72:1)*power*tier*level;
  const n=min(12,floor(v.sprayCarry));if(!n)return;v.sprayCarry-=n;
  const half=vehicleShape(v.id,v.tune||standard(v.id)).rearHalf,rear=(v.spec?.base||2.5)*.51,sa=sin(v.a),ca=cos(v.a);
  for(let i=0;i<n;i++){
    // Alternate the tyres and spread puffs along the path since the last step.
    const side=v.spraySide=-(v.spraySide||1),back=rear+.18+v.speed*dt*(i+ash())/n,x=v.x+ca*side*half-sa*back,z=v.z+sa*side*half+ca*back,ground=trackHeight(x,z,v.y);
-   debris.push({p:[x,ground+.12,z],ground,dir:[sa,-ca],c:'d3dfe9',t:0,l:randRange(.42,.72),r:randRange(.13,.19)*(1+.30*power),
+   debris.push({p:[x,ground+.12,z],ground,dir:[sa,-ca],c:powder?'f4f8fc':'d3dfe9',t:0,l:randRange(.42,.72)*(powder?1.35:1),r:randRange(.13,.19)*(1+.30*power),
      vx:v.vx*.60+ca*side*randRange(.2,.9),vz:v.vz*.60+sa*side*randRange(.2,.9),vy:randRange(.35,1.1)*(.5+.5*power),turn:randRange(-1.2,1.2),phase:ash()*TAU,power:-.42+.26*power*min(1.3,level),tyre:true})
  }
 }
@@ -307,7 +307,7 @@ function stepFx(dt){stepRoadsidePieces(dt);updateHeadlightDust(dt);
  const snow=weights()[3];updateExhaust(v,dt,snow);
  for(const o of opponents)if((!o.traffic||o.streetRacer)&&dist2(o,v)<34)updateExhaust(o,dt,snow);
  emitTyreDust(v,dt,snow);
- if(snow<.5){emitRoadSpray(v,dt);for(const o of opponents)if(dist2(o,v)<60)emitRoadSpray(o,dt)}
+ emitRoadSpray(v,dt,snow);for(const o of opponents)if(dist2(o,v)<60)emitRoadSpray(o,dt,snow);
  // Worn engines produce increasingly dark smoke; destroyed units keep smoking.
  for(const o of [v,...opponents])if(o.damage>.55&&dist2(o,v)<90){
    o.engineSmoke=(o.engineSmoke||0)+dt*(o.wreck?8.5:3.5)*(effectiveBudget()>=2?.65:1);
