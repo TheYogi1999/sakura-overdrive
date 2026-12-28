@@ -1172,7 +1172,7 @@ function breakRoadside(p,v,impact,nx,nz){
  if(loss>2.5)v.hit=max(v.hit||0,min(.18,loss*.021));
  // No violent car damage or cinematic replay for a traffic cone. Heavier
  // objects may leave a small amount of damage at unusually high speeds.
- if(cfg.drag>.12&&loss>5){v.damage=clamp((v.damage||0)+(loss-5)*.006,0,.84);if(cfg.kind==='streetlamp'||cfg.kind==='lantern')applyDirectionalDamage(v,impact*.57,nx,nz)}
+ if(cfg.drag>.12&&loss>5){v.damage=clamp((v.damage||0)+(loss-5)*.006*damageWearRate(v),0,.84);if(cfg.kind==='streetlamp'||cfg.kind==='lantern')applyDirectionalDamage(v,impact*.57,nx,nz)}
  if(cfg.hazard)collapseRoadside(p,v,impact,nx,nz);
  if(typeof emitRoadsideBreak==='function')emitRoadsideBreak(p,v,impact,nx,nz);
  return true
@@ -1408,7 +1408,7 @@ function vehicleShape(id,t={}){
 }
 const normalizePlateText=value=>String(value??"").toUpperCase().replace(/[^A-Z0-9 -]/g,"").slice(0,8);
 const standard=(i)=>({paint:[0,2,3,7,4,0,2,2,0,0,4,3,0,4][i],neon:[0,1,5,5,1,5,5,5,5,5,5,5,5,5][i],rim:i===9?13:i===5?1:i%3,rimFinish:i===9?2:0,wing:0,kit:0,rearLip:0,frontBrakeColor:0,rearBrakeColor:0,livery:i===9?12:0,tyre:[0,1,2,2,1,0,2,1,0,2,0,2,1,0][i],engine:0,brakes:0,boost:0,susp:0,finish:i===5||i===9?2:0,hood:i===7||i===9?2:0,splitter:0,exhaust:0,driveTrain:0,engineSwap:0,turbo:0,headlight:0,taillight:0,rallyLights:0,roofLights:0,popupMode:0,plateText:"",lampHousing:0,lampTint:0,lampPower:1,wingMaterial:0,stickers:normalizeStickers(),freePaint:[],paintUVVersion:2,windowColor:"#293b4b",windowTint:35,gears:0,paint2:0,paint3:0,finish2:0,finish3:0,customPaint:i===9?'#c7d0db':'',customPaint2:i===9?'#145cba':'',customPaint3:i===9?'#163563':'',customNeon:'',...Object.fromEntries(Object.entries(tuneRanges).map(([k,r])=>[k,r.def]))});
-const blankProfile=()=>({manualShift:false,credits:8500,active:0,owned:models.map((_,i)=>i===0),cars:models.map((_,i)=>standard(i)),best:{},jumpRecords:{},speedRecords:{},sound:true,npcVolume:2,sirenVolume:2,policeRadioVolume:2,policeRadioCaptions:false,policeRadioAudioVersion:80,policeRadioVoice:'natural',quality:1,autoClock:true,autoSeason:true,km:0,discovered:{},cinematic:true,weather:0,resolution:0,webgpu:false,hdr:false,rayTracing:false,antialias:1,autoExposure:true,headlightShadows:true,headlightTerrainShadows:false,farShadows:true,gpuTiming:false,sharpen:1,fov:55,hdrPeak:2,hdrPeakScale:null,hdrPaperWhite:100,hdrBlackPoint:0,ambientBrightness:100,nightBrightness:100,motionBlur:1,depthOfField:0,colorGrade:1,normalDetail:1,textureFilter:0,visualFilter:0,postBloom:1,postFlare:1,postVignette:1,heatHaze:1,postGrain:0,postChromatic:0,postExposure:0,fixedHour:16.8,fixedSeason:0});
+const blankProfile=()=>({mapTheme:"auto",manualShift:false,credits:8500,active:0,owned:models.map((_,i)=>i===0),cars:models.map((_,i)=>standard(i)),best:{},jumpRecords:{},speedRecords:{},sound:true,npcVolume:2,sirenVolume:2,policeRadioVolume:2,policeRadioCaptions:false,policeRadioAudioVersion:80,policeRadioVoice:'natural',quality:1,autoClock:true,autoSeason:true,km:0,discovered:{},cinematic:true,weather:0,resolution:0,webgpu:false,hdr:false,rayTracing:false,antialias:1,autoExposure:true,headlightShadows:true,headlightTerrainShadows:false,farShadows:true,gpuTiming:false,sharpen:1,fov:55,hdrPeak:2,hdrPeakScale:null,hdrPaperWhite:100,hdrBlackPoint:0,ambientBrightness:100,nightBrightness:100,motionBlur:1,depthOfField:0,colorGrade:1,normalDetail:1,textureFilter:0,visualFilter:0,postBloom:1,postFlare:1,postVignette:1,heatHaze:1,postGrain:0,postChromatic:0,postExposure:0,fixedHour:16.8,fixedSeason:0});
 const calibrationRanges={
  ambientBrightness:{min:40,max:200,step:5,def:100,unit:'%'},
  nightBrightness:{min:25,max:200,step:5,def:100,unit:'%'},
@@ -1452,6 +1452,7 @@ try {
     t.plateText=normalizePlateText(t.plateText);
     return t
   });
+  profile.mapTheme=["auto","day","night"].includes(profile.mapTheme)?profile.mapTheme:"auto";
   profile.manualShift=profile.manualShift===true;profile.rayTracing=profile.rayTracing===true;profile.antialias=clamp(round(Number(profile.antialias)||0),0,4);profile.resolution=clamp(round(Number(profile.resolution)||0),0,5);profile.weather=clamp(round(Number(profile.weather)||0),0,11);profile.fov=clamp(round(Number(profile.fov)||55),40,90);profile.hdrPeak=clamp(round(Number(profile.hdrPeak)||2),1,4);
   for(const k of Object.keys(calibrationRanges))profile[k]=calibrationValue(k,profile);
   profile.npcVolume=clamp(round(Number(profile.npcVolume??2)||0),0,3);profile.sirenVolume=clamp(round(Number(profile.sirenVolume??2)||0),0,3);profile.policeRadioVolume=clamp(round(Number(profile.policeRadioVolume??2)||0),0,3);// v80: audible radio is the standard, including an existing v78/79 save.
@@ -1645,6 +1646,9 @@ function winterGripFactor(snow,tyre,g){
  const loss=tyre===3?(g===0?.10:g===1?.09:.13):(g===0?.27:g===1?.23:.30);
  return 1-clamp(snow)*loss
 }
+// Player-only arcade durability; NPC integrity and collision impulses remain unchanged.
+const playerDamageRate={body:.72,panels:.85};
+function damageWearRate(v){return typeof player!=="undefined"&&v===player?playerDamageRate.body:1}
 // Relative remaining damage reserve for the engine HUD. Use the same
 // general/front damage weights as drive()'s existing engine power penalty.
 // Zero is the existing maximum engine damage, not a new immobilization rule.
@@ -1796,7 +1800,7 @@ function drive(v,input,dt,snow=0){
      v.vy=groundRate;v.flightPitchRate=0;
      if(typeof landingSound==='function'&&impact>1.8&&v.airTime>.075)landingSound(impact,v,g);
      if(v.wheelVel)for(let i=0;i<4;i++)v.wheelVel[i]+=clamp(impact*.085,0,.9)*(i<2?1:.74);
-     if(impact>8.5){v.damage=clamp((v.damage||0)+(impact-8.5)*.009,0,.84);v.hit=max(v.hit,min(.65,(impact-7)*.04))}
+     if(impact>8.5){v.damage=clamp((v.damage||0)+(impact-8.5)*.009*damageWearRate(v),0,.84);v.hit=max(v.hit,min(.65,(impact-7)*.04))}
      if(v.airTime>.38)v.lastJump={time:v.airTime,dist:v.jumpDist,peak:v.jumpPeak,ramp:v.launchRamp};
    }else if(v.y<nextH){
      // Never allow a roundoff-sized terrain penetration on a transition.
@@ -1850,7 +1854,7 @@ function drive(v,input,dt,snow=0){
 }
 
 function applyDirectionalDamage(v,impact,nx=0,nz=0){
- const magnitude=Math.hypot(nx,nz),severity=clamp((impact-5)*.024);
+ const magnitude=Math.hypot(nx,nz),severity=clamp((impact-5)*.024)*(typeof player!=="undefined"&&v===player?playerDamageRate.panels:1);
  if(magnitude<.001||severity<=0)return;
  nx/=magnitude;nz/=magnitude;
  const along=nx*sin(v.a)-nz*cos(v.a),side=nx*cos(v.a)+nz*sin(v.a);
