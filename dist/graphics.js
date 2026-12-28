@@ -700,6 +700,8 @@ vec4 freePaintLayer(vec3 p,vec3 n){
  }
  return ink;
 }
+// Interleaved gradient noise, centred on zero and stable between frames.
+float ditherNoise(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))))-.5;}
 float lampBeam(vec4 lamp,vec3 world){
  vec3 delta=world-lamp.xyz;
  float reach=dot(delta,uLampDir);
@@ -708,7 +710,9 @@ float lampBeam(vec4 lamp,vec3 world){
  float crossDist=length(axis.xz);
  float width=.48+reach*.108;
  float cone=1.-smoothstep(width,width*2.5,crossDist);
- float cutoff=1.-smoothstep(.48+reach*.025,1.1+reach*.052,delta.y-uLampDir.y*reach);
+ // The lamp axis dips about 0.1 per metre, so a flat road rises towards the
+ // cutoff with distance. Widen it with reach to avoid a hard edge near 23 m.
+ float cutoff=1.-smoothstep(.48+reach*.042,1.1+reach*.092,delta.y-uLampDir.y*reach);
  return lamp.w*cone*cutoff*smoothstep(.1,2.1,reach)*(1.-smoothstep(16.,65.,reach));
 }
 // Shared atlas: keep the sun's pixels and both spotlights strictly inside
@@ -1813,6 +1817,8 @@ void main(){
    if(mat==67.||mat==74.)reflectance=mat==74.?.55:.36;
    opacity=groundPlantMat(mat)?1.:.88*(1.-reflectance);
  }
+ // Sub-LSB noise hides 8-bit steps in dark sky, fog and light falloffs.
+ result+=ditherNoise(gl_FragCoord.xy)/255.;
  gl_FragColor=vec4(result,opacity);
 }
 `;
@@ -1829,6 +1835,8 @@ uniform highp vec4 uState,uWeather,uAtmosphere,uMood;
 uniform highp float uTime;
 uniform float uBudget;
 uniform sampler2D uNoise;
+// Interleaved gradient noise, centred on zero and stable between frames.
+float ditherNoise(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))))-.5;}
 float noise(vec2 x){return texture2D(uNoise,x/256.).r;}
 float fbm(vec2 x){
  if(uBudget>=2.)return .67*noise(x)+.33*noise(x*2.2);
@@ -1985,6 +1993,7 @@ void main(){
  sky=mix(sky,mix(uMist,vec3(.16,.27,.36)*(.075+day*.925),(.47+grain*.15)*(1.-uWeather.y*.6)),1.-smoothstep(hill-.002,hill+.002,r.y));
  }
  if(uHDRScene>.5)sky=mix(sky,vec3(.65)+vec3(.33)*(1.-exp(-max(vec3(0.),sky-.65)/.8)),step(vec3(.65),sky));
+ sky+=ditherNoise(gl_FragCoord.xy)/255.;
  gl_FragColor=vec4(sky,1.);
 }`;
 // Periodic, mipmapped material data. R = aggregate, G/B = relief slopes,

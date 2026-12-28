@@ -17,7 +17,7 @@ svg{display:block;flex-shrink:0;width:1.36rem;height:1.36rem;stroke:currentColor
 #world,#art,#shade,#fx,.screen,#modal,#loading{position:absolute;inset:0;width:100%;height:100%}
 #world{touch-action:none;cursor:grab}
 #world:active{cursor:grabbing}
-#art{background:#131626 url(assets/pass.png) 53% 50% / cover no-repeat}
+#art{background:#131626 url(assets/pass.webp) 53% 50% / cover no-repeat}
 #shade{pointer-events:none;background:linear-gradient(90deg,rgba(4,8,24,.82),rgba(6,10,29,.53) 24%,rgba(5,6,22,.07) 51%,transparent 72%),linear-gradient(0deg,#030718a3,transparent 19%,transparent 83%,#0b0c2438)}
 #fx{pointer-events:none}
 body:is([data-stage=drive],[data-stage=garage]) #art{display:none}
@@ -100,7 +100,7 @@ kbd{font:700 .78rem/1.2 Inter,Arial,sans-serif;display:inline-block;border-radiu
 .resultScore{font:700 3.4rem Track;color:var(--rose)}
 #tip{position:absolute;z-index:8;left:50%;bottom:7%;transform:translateX(-50%);padding:13px 22px;max-width:92%;text-align:center;font-weight:700;box-shadow:0 5px 12px #01040f59;border-radius:8px;background:#272c44;border:1px solid var(--line)}
 #loading{z-index:7;overflow:hidden;background:#111823;color:#fff;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;padding:clamp(24px,6vw,90px);isolation:isolate}
-.loadingBackdrop{position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#090f1ceb 0%,#0a101a99 50%,#10182725 100%),linear-gradient(0deg,#090f1cf7 0%,transparent 75%),url(assets/pass.png) center/cover no-repeat}
+.loadingBackdrop{position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#090f1ceb 0%,#0a101a99 50%,#10182725 100%),linear-gradient(0deg,#090f1cf7 0%,transparent 75%),url(assets/pass.webp) center/cover no-repeat}
 .loadingTop{font-family:Signage,sans-serif;font-size:clamp(.82rem,1.4vw,1.12rem);letter-spacing:.16em;color:#ffd3e0;border-left:3px solid #fb5089;padding-left:15px}
 .loadingContent{width:min(640px,100%);margin-bottom:clamp(22px,8vh,95px)}
 .loadingTitle{font:700 italic clamp(3rem,8.4vw,7.8rem)/.86 Track,sans-serif;letter-spacing:-.045em;text-shadow:0 5px 30px #000a;margin-bottom:clamp(20px,5vh,55px)}
