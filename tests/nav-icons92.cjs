@@ -19,6 +19,6 @@ globalThis.spriteCount=navSprites.size;assert(spriteCount-sprites<6,'sprites are
 renderMap(context(),true);let hits=0;const shops=[...paintShops,...washShops,...fuelStations,...repairShops];
 for(const shop of shops){const at=navIconPlaces.get(navPlaceKey(shop.x,shop.z));assert(at&&Number.isFinite(at.x+at.z));const t=mapTargetAt(at);if(t.x===shop.x&&t.z===shop.z)hits++}
 assert(hits>=shops.length*.9,'spread icons can be tapped where they are drawn: '+hits+'/'+shops.length);
-drawPlayerMarker(context(),true);drawPlayerMarker(context(),false,1.5);
+drawPlayerMarker(context());drawPlayerMarker(context(),1.5);
 `,env);
 console.log('PASS map icon categories, police state colours, sprite reuse, tap positions and player marker');
