@@ -187,6 +187,12 @@ for(const fallback of [false,true]){
  click('resume');step();test('stage','drive');test('waypoint','view');click('map');click('clearWaypoint');test('waypoint',null);click({mapMode:'travel'});click({zone:'1'});step();test('stage','drive');
  // Default click is a route, while the explicit travel mode keeps teleport.
  click('map');assert(els.popBody.content.includes('width="1200"'));assert(els.popBody.content.includes('Klick / Tap'));
+ assert(els.popBody.content.includes('data-map-theme="auto"'));assert(els.popBody.content.includes('Straßensperre'));
+ click({mapTheme:'day'});test('profile.mapTheme','day');assert.equal(els.bigMap.dataset.mapTheme,'day');
+ click({mapTheme:'night'});test('profile.mapTheme','night');assert.equal(els.bigMap.dataset.mapTheme,'night');
+ assert.equal(JSON.parse(store['sakura-garage-v3']).mapTheme,'night');
+ click({mapTheme:'auto'});test('profile.mapTheme','auto');test('navigationTheme("auto",12)','day');test('navigationTheme("auto",23)','night');
+ console.log('PASS persistent map themes, automatic time switching and atlas controls');
  click('mapZoomIn');test('bigMapView.zoom>1',true);click('mapReset');test('bigMapView.zoom',1);
  const touchMap=els.bigMap.handlers;touchMap.pointerdown({pointerId:1,clientX:500,clientY:300});touchMap.pointerdown({pointerId:2,clientX:600,clientY:300});touchMap.pointermove({pointerId:2,clientX:700,clientY:300});test('bigMapView.zoom>1.5',true);touchMap.pointerup({pointerId:2});touchMap.pointerup({pointerId:1});touchMap.click({clientX:600,clientY:300});test('waypoint',null);click('mapReset');test('bigMapView.zoom',1);
  run('player.damage=.37;player.nitro=26');const target=run('landmarks.find(l=>l.id==="meet").p');

@@ -393,6 +393,7 @@ function updateHUD(){
  const live=currentWorldStatus();for(const [id,value] of [['liveWeather',live.weather],['liveTime',live.time],['liveSeason',live.season]]){const field=$(id);if(field&&field.textContent!==value)field.textContent=value}
  const hour=wrap(weatherState.hour,24);$('hour').title=String(floor(hour)).padStart(2,'0')+':'+String(floor((hour%1)*60)).padStart(2,'0');
  $('district').textContent=zone(v.x,v.z);
+ const theme=navigationTheme(),mapThemeLabel=$('mapThemeIndicator');if(mapThemeLabel.textContent!==(theme==='day'?'TAG':'NACHT'))mapThemeLabel.textContent=theme==='day'?'TAG':'NACHT';
  $('modeLabel').textContent=run.badge;
  $('eventName').textContent=r.index===0?models[v.id].name:run.name;
  let met='',nav='';

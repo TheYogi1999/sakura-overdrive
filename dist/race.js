@@ -65,7 +65,7 @@ function readWorldReports(){try{const list=JSON.parse(localStorage.getItem(REPOR
 let worldReports=readWorldReports(),reportSequence=0;
 function makeReportDraft(p,source='Fahrzeug'){
  const x=clamp(p.x,-WEDGE,WEDGE),z=clamp(p.z,-WEDGE,WEDGE),n=nearest(x,z);
- return {id:'r-'+Date.now().toString(36)+'-'+(++reportSequence).toString(36),x,z,y:Number.isFinite(p.y)?p.y:driveHeight(x,z),heading:p.a||0,district:zone(x,z),road:n.r?.title||'',roadDistance:round(n.d||0),source,conditions:currentWorldStatus(),car:models[player.id]?.name||'',created:new Date().toISOString(),version:88,category:REPORT_CATEGORIES[0],radius:30,comment:''}
+ return {id:'r-'+Date.now().toString(36)+'-'+(++reportSequence).toString(36),x,z,y:Number.isFinite(p.y)?p.y:driveHeight(x,z),heading:p.a||0,district:zone(x,z),road:n.r?.title||'',roadDistance:round(n.d||0),source,conditions:currentWorldStatus(),car:models[player.id]?.name||'',created:new Date().toISOString(),version:89,category:REPORT_CATEGORIES[0],radius:30,comment:''}
 }
 function persistWorldReports(){try{localStorage.setItem(REPORT_KEY,JSON.stringify(worldReports));return true}catch(e){return false}}
 function clearAllWorldReports(){
@@ -88,7 +88,7 @@ function storeWorldReport(draft,comment,category,radius){
  const i=worldReports.findIndex(o=>o.id===r.id);if(i>=0)worldReports[i]=r;else if(worldReports.length<150)worldReports.push(r);else return null;
  return {report:r,persisted:persistWorldReports()};
 }
-function exportWorldReports(){return JSON.stringify({game:'Sakura Overdrive',schema:1,version:88,coordinateSystem:'Spielwelt, X/Z in Metern; Y Höhe',reports:worldReports},null,2)}
+function exportWorldReports(){return JSON.stringify({game:'Sakura Overdrive',schema:1,version:89,coordinateSystem:'Spielwelt, X/Z in Metern; Y Höhe',reports:worldReports},null,2)}
 function worldSelection(k){
  if(k==='weather')return selectedWeather();
  if(k==='season')return profile.autoSeason?0:1+selectedSeason();
@@ -297,7 +297,7 @@ function registerPlayerImpact(impact,nx=0,nz=0){
  const v=player;
  if(elapsedSim-(v.impactAt??-99)<.30)return;
  v.impactAt=elapsedSim;
- v.damage=clamp((v.damage||0)+(impact-5)*.012,0,.84);
+ v.damage=clamp((v.damage||0)+(impact-5)*.012*playerDamageRate.body,0,.84);
  applyDirectionalDamage(v,impact,nx,nz);
 
  v.lastCrash={impact,nx,nz,at:elapsedSim};
@@ -450,6 +450,16 @@ function roadblockCrossings(r,v){
  }
  r.roadblocks=(r.roadblocks||[]).filter(b=>elapsedSim-b.at<35&&!b.breached);
 }
+// Escalating fictional vehicle mix. Keep the two-unit spawn budget and
+// hidden placement rules unchanged so barriers remain avoidable.
+const roadblockClasses=Object.freeze({
+ paved:Object.freeze([null,null,null,[2,2],[2,3],[3,7],[5,5]]),
+ gravel:Object.freeze([null,null,null,null,[4,6],[6,7],[7,7]])
+});
+function roadblockClass(level,ground,side){
+ const list=roadblockClasses[ground?'gravel':'paved'][clamp(round(level),3,6)];
+ return list?.[side<0?0:1]??2
+}
 function roadblockTick(dt){
  if(!race||race.index!==0||race.wanted<3||!race.lastSeen)return;
  const r=race;roadblockCrossings(r,player);r.blockClock=(r.blockClock||0)+dt;
@@ -472,7 +482,7 @@ function roadblockTick(dt){
  const point=route.at(station),block={at:elapsedSim,point,width:route.width,y:driveHeight(point.x,point.z),members:[],previous:null,approach:0,breached:false};
  for(const side of [-1,1]){
    const q=route.at(station,side*(route.width-2.15));q.a+=PI/2;
-   const kind=route.ground?6:r.wanted>=6?(side<0?5:7):r.wanted>=5?3:2;
+   const kind=roadblockClass(r.wanted,route.ground,side);
    const o=makeCop(q,kind);Object.assign(o,{roadblock:true,blockAt:elapsedSim});opponents.push(o);block.members.push(o);
  }
  (r.roadblocks??=[]).push(block);
