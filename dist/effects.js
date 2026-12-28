@@ -394,19 +394,35 @@ function drawCrashFragments(cam){
 // One reusable builder per live draw pass; exported builders remain independently testable.
 const dynamicFxBuilders=new Map();
 function effectMesh(key){let m=dynamicFxBuilders.get(key);if(!m){m=new StreamingMesh();dynamicFxBuilders.set(key,m)}return m.reset()}
+// Reused sort records: smoke is rebuilt every frame, so avoid creating
+// several short-lived arrays and closures for each particle.
+const smokeSort=[],smokePool=[];
+const smokeOrder=(a,b)=>b.d-a.d;
 function drawSmoke(cam){
  const contact=contactTyreDust(player);
  if(!debris.length&&!contact.length)return;
  const forward=norm(vsub(cam.target,cam.eye)),right=norm(cross(forward,up)),vertical=norm(cross(right,forward));
- const list=debris.concat(contact).map(p=>({p,d:vdot(vsub(p.p,cam.eye),forward)})).filter(o=>o.d>.15&&o.d<110).sort((a,b)=>b.d-a.d);
- const m=effectMesh("smoke");
- for(const {p:o} of list){
-   const t=o.t/o.l,fade=o.contactAlpha??(clamp((1-t)*1.65)*clamp((o.tyre?.57:.20)+o.t*4)),s=o.r*(1+3.5*t);
-   const phase=o.phase+o.t*o.turn,ca=cos(phase),sa=sin(phase);
-   const r=right.map((v,i)=>v*ca+vertical[i]*sa),u=right.map((v,i)=>-v*sa+vertical[i]*ca);
-   const pt=(a,b)=>o.p.map((v,i)=>v+s*(r[i]*a+u[i]*b));
-   m.quad(pt(-1,-1),pt(1,-1),pt(1,1),pt(-1,1),o.c,31+.44*fade*(.5+.5*o.power));
+ const [rx,ry,rz]=right,[vx,vy,vz]=vertical,n=norm(cross(right,vertical)),eye=cam.eye;
+ smokeSort.length=0;
+ for(const source of [debris,contact])for(const p of source){
+   const d=(p.p[0]-eye[0])*forward[0]+(p.p[1]-eye[1])*forward[1]+(p.p[2]-eye[2])*forward[2];
+   if(!(d>.15&&d<110))continue;
+   const q=smokePool[smokeSort.length]||(smokePool[smokeSort.length]={p:null,d:0});q.p=p;q.d=d;smokeSort.push(q)
  }
+ smokeSort.sort(smokeOrder);
+ const m=effectMesh("smoke");
+ for(const {p:o} of smokeSort){
+   const t=o.t/o.l,fade=o.contactAlpha??(clamp((1-t)*1.65)*clamp((o.tyre?.57:.20)+o.t*4)),s=o.r*(1+3.5*t);
+   const phase=o.phase+o.t*o.turn,ca=cos(phase)*s,sa=sin(phase)*s;
+   const ax=rx*ca+vx*sa,ay=ry*ca+vy*sa,az=rz*ca+vz*sa,bx=vx*ca-rx*sa,by=vy*ca-ry*sa,bz=vz*ca-rz*sa;
+   const [x,y,z]=o.p,[r,g,b]=rgb(o.c),k=31+.44*fade*(.5+.5*o.power),i=m.data.length/12;
+   m.data.push(x-ax-bx,y-ay-by,z-az-bz,n[0],n[1],n[2],r,g,b,k,0,0);
+   m.data.push(x+ax-bx,y+ay-by,z+az-bz,n[0],n[1],n[2],r,g,b,k,1,0);
+   m.data.push(x+ax+bx,y+ay+by,z+az+bz,n[0],n[1],n[2],r,g,b,k,1,1);
+   m.data.push(x-ax+bx,y-ay+by,z-az+bz,n[0],n[1],n[2],r,g,b,k,0,1);
+   m.indices.push(i,i+1,i+2,i,i+2,i+3)
+ }
+ for(let i=0;i<smokeSort.length;i++)smokePool[i].p=null;
  if(!m.indices.length)return;
  if(smokeGpu!==gpu){smokeGpu=gpu;smokeMesh=null}
  if(typeof gpu.updateDynamic==='function')smokeMesh=gpu.updateDynamic(m,smokeMesh);
