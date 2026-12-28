@@ -915,6 +915,7 @@ void main(){
  float shine=0.,skyLight=.0,opacity=1.;
  float specPower=40.,detail=1.-smoothstep(26.,115.,dist);
  vec3 specF0=vec3(.04);float pbrRough=.42,pbr=0.,clearCoat=0.;
+ float leafThin=0.; // how much sunlight passes through this leaf
  vec2 g=p.xz;
  vec2 groveDelta=(g-vec2(-909.,-233.))/vec2(102.,96.);
  float grove=1.-smoothstep(.50,1.,dot(groveDelta,groveDelta));
@@ -1181,6 +1182,8 @@ void main(){
    if(mat>=69.)base*=.73+.27*smoothstep(.02,.76,uv.y);
    N=normalize(mix(N,vec3(N.x*.46,max(.23,abs(N.y)),N.z*.46),card?.48:.17));
    skyLight=.105;shine=mat==70.?.055:.021;specPower=19.;
+   // Stems block light, bright leaf areas are thin, needles are dense.
+   leafThin=(1.-stem)*(card?.55+.45*plant.r:.55)*(evergreen?.38:bush?.70:1.)*(1.-winter*.78)*(1.-powder*.7);
  }else if(mat==63.||mat==64.){
    float cut=mat==63.?fernSilhouette(uv):groundLeafSilhouette(uv);
    if(cut<0.||winter>.85||powder>.65)discard;
@@ -1191,7 +1194,7 @@ void main(){
    fern=mix(fern,vec3(.42,.35,.13),uSeasons.z*.52);
    base=fern*(.73+.51*vCol.r)*(.77+.22*uv.y+.17*fleck)+vec3(.095,.12,.046)*(rib*.78+vein*.19);
    base=mix(base,vec3(.71,.77,.79),winter*.52);
-   skyLight=.14;shine=.017;specPower=12.;
+   skyLight=.14;shine=.017;specPower=12.;leafThin=.75*(1.-rib*.55);
  }else if(mat==38.){
    vec4 stone=sampleSurface(g*.42);
    vec2 cell=fract(g*1.32+vec2(step(.5,fract(g.y*.66))*.5,0.));
@@ -1701,6 +1704,15 @@ void main(){
  }
  ambient*=clamp(1.+uAmbientAdjust,.25,2.5);
  vec3 color=base*(ambient*(.69+.31*sh)+light*(direct+transmit)*sh)+glow;
+ // Leaf translucency: thin-surface approximation of subsurface scattering.
+ // Leaf normals are bent upwards for stable shading, so dot(-N,sun) alone is
+ // almost always zero. Use the view towards the light and leaf thickness.
+ if(leafThin>.01&&uStudio<.5&&uBudget<2.&&night<.95){
+   float towards=sat(dot(-V,safeUnit(uSun-N*.22,uSun)));
+   float through=.10+.95*towards*towards*towards;
+   vec3 leafColor=max(vec3(0.),mix(vec3(luminance(base)),base,1.30))*vec3(1.12,1.06,.86);
+   color+=leafColor*light*leafThin*through*(.30+.70*sh)*(1.-night);
+ }
  if(uStudio>.5){
    vec3 L1=vec3(sign(p.x)*3.7-p.x,6.45-p.y,-p.z*.48);
    vec3 L2=vec3(-p.x*.48,6.45-p.y,sign(p.z)*4.7-p.z);
