@@ -281,6 +281,9 @@ void main(){
  if(abs(k-29.)<.1||abs(k-63.)<.1||(k>=69.&&k<=73.)||k==78.||k==79.){
    p.x+=.075*sin(uTime*2.3+p.x*.45+p.z*.35)*aMat.z;
    p.z+=.053*cos(uTime*1.8+p.z*.37)*aMat.z;
+   // Winter snow buries the blades. A continuous field keeps each blade intact
+   // and lets only scattered tufts show their tips.
+   if(abs(k-29.)<.1){float tuft=.5+.25*sin(aPos.x*1.31+2.*sin(aPos.z*.83))+.25*cos(aPos.z*1.57+aPos.x*.41);p.y-=uState.w*mix(.15,.62,smoothstep(.18,.62,tuft));}
  }else if(abs(k-4.)<.1||abs(k-18.)<.1){
    p.x+=.105*sin(uTime*1.55+p.z*.6+p.y*.49)+.045*cos(p.x*2.+uTime*2.5);
    p.z+=.064*cos(uTime*1.8+p.y+p.x*.33);
@@ -921,6 +924,7 @@ void main(){
  float shine=0.,skyLight=.0,opacity=1.;
  float specPower=40.,detail=1.-smoothstep(26.,115.,dist);
  vec3 specF0=vec3(.04);float pbrRough=.42,pbr=0.,clearCoat=0.;
+ float roadWhite=0.;
  float leafThin=0.; // how much sunlight passes through this leaf
  vec2 g=p.xz;
  vec2 groveDelta=(g-vec2(-909.,-233.))/vec2(102.,96.);
@@ -945,7 +949,7 @@ void main(){
    if(uAtlasReady>.5&&uBudget<2.)base*=mix(vec3(1.),clamp(groundTex/max(.16,groundGrain),.66,1.35),detail*.42*(1.-night*.72));
    base=mix(base,base*vec3(1.13,1.02,.79),smoothstep(.50,.79,field)*.28*(1.-winter));
    base=mix(base,vec3(.28,.23,.13),(1.-smoothstep(.04,.22,patch))*.33*(1.-winter));
-   base=mix(base,vec3(.91,.948,.98),winter*(.30+.48*patch));
+   base=mix(base,vec3(.90,.938,.978),winter*(.62+.34*smoothstep(.22,.62,patch)));
    // Exposed strata on real slopes and alpine snow above the tree line.
    float slope=1.-abs(N.y),strata=noise(vec2(g.x*.055+g.y*.022,p.y*.32))*.68+noise(g*.21)*.32;
    float rock=smoothstep(.085,.27,slope)*smoothstep(16.,51.,p.y)*(.50+.50*smoothstep(.26,.71,strata));
@@ -971,8 +975,16 @@ void main(){
    base=mix(base,dune,sand*(1.-winter*.32));
    base=mix(base,vec3(.90,.955,.99)*(.89+.11*patch+.05*clumps),powder*.98);
    N=normalize(N+vec3(.075*cos(g.x*1.34+g.y*.61),0.,.036*cos(g.x*1.34+g.y*.61))*sand*detail);
-   if(detail>.04&&uBudget<2.)N=reliefXZ(N,turf,detail*.40);
-   N=photoNormal(N,g*.28,vec2(1.,0.),detail,.40*(1.-powder*.87),0.);
+   // Snow fills the grass relief; broad wind drifts take its place.
+   float snowFill=max(winter*.90,powder*.87);
+   if(detail>.04&&uBudget<2.)N=reliefXZ(N,turf,detail*.40*(1.-snowFill*.85));
+   N=photoNormal(N,g*.28,vec2(1.,0.),detail,.40*(1.-snowFill),0.);
+   if(winter>.05&&uBudget<2.){
+     vec2 wind=vec2(g.x*.82+g.y*.57,g.y*.82-g.x*.57)*vec2(.16,.42);
+     float h0=noise(wind),hx=noise(wind+vec2(.35,0.)),hz=noise(wind+vec2(0.,.35));
+     N=safeUnit(N+vec3(h0-hx,0.,h0-hz)*winter*.42*(1.-smoothstep(60.,150.,dist)),geo);
+     base*=1.-winter*.055*(1.-h0);
+   }
    N=safeUnit(mix(N,geo,powder*.72),geo);
  }else if(mat==2.||mat==3.||mat==16.||mat==47.||mat==77.){
    float gravel=roadGravel;
@@ -1136,6 +1148,7 @@ void main(){
      float packedSnow=roadSnow*(.79+.13*drifts+.08*snowEdge)*(1.-tracks*.28);
      white=clamp(mix(white,packedSnow,gravel),0.,.96);
      base=mix(base,vec3(.86,.92,.97)*(.94+.06*surface.r),white);
+     roadWhite=white;
      // Snow buries high-frequency gravel/asphalt normal detail.
      N=safeUnit(mix(N,geo,white*.76),geo);R=reflect(-V,N);
      glow*=1.-white*.78;shine=mix(shine,.15,white);
@@ -1543,7 +1556,7 @@ void main(){
    float species=noise(g*.56),blade=noise(g*16.+uv.y*2.);
    base*=mix(vec3(.78,1.01,.83),vec3(1.18,.96,.69),species)*(.83+.30*blade);
    if(powder>.58&&tip<.63)discard;
-   base=mix(base,vec3(.86,.91,.96),winter*(.27+.6*tip));skyLight=.13;
+   base=mix(base,vec3(.86,.91,.96),winter*(.50+.45*tip));skyLight=.13;
  }else if(mat==30.){
    skyLight=.15;
    base*=.91+.12*day;
@@ -1579,11 +1592,32 @@ void main(){
      base+=vec3(.07,.048,.018)*shoulder;
      opacity=edge*(.78+.17*block);
    }else{
-     // Compacted snow is blue-grey; the lighter shoulders form raised rims.
-     float ridge=exp(-pow((across-.41)*15.,2.));
-     base=mix(vec3(.34,.43,.55),vec3(.85,.91,.97),ridge*.85+(.18*(1.-block)));
-     base*=.94+.09*grain;
-     opacity=edge*(.78+.20*block)*smoothstep(.12,.52,winter);
+     // Pressed tyre channel with walls and crumbly raised rims. vCol.rg holds
+     // the direction across the track, so relief follows the real sun.
+     float x=(uv.x-.5)*2.,sideSign=x<0.?-1.:1.;
+     float crumb=noise(g*7.3)*.62+noise(g*23.)*.38;
+     float a=abs(x)+(crumb-.5)*.17;
+     vec3 acrossDir=safeUnit(vec3(vCol.r*2.-1.,0.,vCol.g*2.-1.),vec3(1.,0.,0.)),alongDir=vec3(-acrossDir.z,0.,acrossDir.x);
+     float floorMask=1.-smoothstep(.47,.60,a);
+     float wall=smoothstep(.44,.55,a)*(1.-smoothstep(.57,.70,a)),outer=smoothstep(.70,.80,a)*(1.-smoothstep(.86,1.,a));
+     float rim=smoothstep(.55,.70,a)*(1.-smoothstep(.76,.98,a));
+     // Slanted tread blocks in the channel; filtered away in the distance.
+     float phase=fract(uv.y/.17+abs(x)*.55),treadFade=1.-smoothstep(.012,.075,pixelFootprint);
+     float lugUp=smoothstep(.10,.24,phase)*(1.-smoothstep(.24,.38,phase)),lugDown=smoothstep(.55,.69,phase)*(1.-smoothstep(.69,.83,phase));
+     float lugTop=smoothstep(.17,.31,phase)*(1.-smoothstep(.62,.76,phase));
+     float relief=.35+.65*treadFade;
+     N=safeUnit(geo-acrossDir*sideSign*(wall*1.25-outer*.55)*relief+alongDir*(lugDown-lugUp)*floorMask*treadFade*.46+(acrossDir*(crumb-.5)+alongDir*(noise(g*19.+5.)-.5))*rim*.7*treadFade,geo);
+     // The sunward wall shades part of the channel floor at low sun.
+     float sunAcross=dot(acrossDir,uSun),toward=x*(sunAcross<0.?-1.:1.);
+     float reach=clamp(abs(sunAcross)/max(.14,uSun.y)*.34,0.,.85);
+     float wallShade=smoothstep(.52-reach,.64-reach,toward)*floorMask*day;
+     float tamped=mix(.5,lugTop,treadFade)*floorMask;
+     base=mix(vec3(.80,.86,.93),vec3(.55,.64,.76),floorMask);
+     base=mix(base,vec3(.70,.78,.88),tamped*.55);
+     base=mix(base,vec3(.95,.975,1.),rim*(.55+.45*crumb));
+     base*=(1.-.42*wall)*(1.-.24*smoothstep(.22,.50,a)*floorMask)*(1.-.40*wallShade)*(.95+.09*crumb);
+     opacity=smoothstep(.12,.52,winter)*(1.-smoothstep(.80,1.,a))*mix(.94,.90,rim);
+     skyLight=.07;shine=.10;specPower=30.;
    }
  }else if(mat==24.){base=mix(base,vec3(.98,.97,.96),winter*.50);skyLight=.13;}
  else if(mat==25.){
@@ -1709,6 +1743,18 @@ void main(){
 
  }
  ambient*=clamp(1.+uAmbientAdjust,.25,2.5);
+ // Snow: cool light in shadow and single glittering crystals near the camera.
+ float snowCover=mat==1.?max(winter,powder)*(1.-sand):mat==28.?winter:roadWhite;
+ if(snowCover>.05&&uStudio<.5){
+   ambient*=mix(vec3(1.),vec3(.90,1.,1.13),snowCover*(1.-direct*sh)*day);
+   if(uBudget<1.5&&dist<26.&&day>.05){
+     vec2 cell=floor(g*46.);
+     vec3 facet=vec3(fract(sin(dot(cell,vec2(12.9898,78.233)))*43758.5453),fract(sin(dot(cell,vec2(39.346,11.135)))*24634.6345),fract(sin(dot(cell,vec2(73.156,52.235)))*17431.231));
+     float point=1.-smoothstep(.10,.42,length(fract(g*46.)-.5));
+     float glint=step(.955,facet.z)*pow(sat(dot(safeUnit(vec3(facet.x-.5,.75,facet.y-.5),geo),safeUnit(uSun+V,geo))),46.);
+     glow+=light*glint*point*snowCover*sh*day*2.6*(1.-smoothstep(9.,26.,dist));
+   }
+ }
  vec3 color=base*(ambient*(.69+.31*sh)+light*(direct+transmit)*sh)+glow;
  // Leaf translucency: thin-surface approximation of subsurface scattering.
  // Leaf normals are bent upwards for stable shading, so dot(-N,sun) alone is
@@ -1740,7 +1786,7 @@ void main(){
    color+=light*sh*(ggxLight(N,V,uSun,pbrRough,specF0)*.66+ggxLight(N,V,uSun,.115,vec3(.038))*clearCoat*.54);
  }else color+=shine*light*sh*pow(sat(dot(R,uSun)),specPower);
  float dark=sat(max(night+.38*dusk,uWeather.w));
- if(uVehicle<.5&&uVehicleHeadReceive<.5&&(mat==96.||mat==47.||mat==77.||mat==76.||mat<6.||mat==14.||mat==16.||mat==18.||mat==19.||mat==29.||mat==30.||mat==32.||mat==33.||mat==34.||mat==35.||mat==36.||mat==37.||mat==38.||mat==42.||mat==43.||mat==44.||mat==49.||mat==50.||mat==51.||mat==53.||mat==62.||mat==63.||mat==64.||mat==66.||mat==67.||mat==74.||mat==68.||(mat>=69.&&mat<=73.)||mat==78.||mat==79.)){
+ if(uVehicle<.5&&uVehicleHeadReceive<.5&&(mat==96.||mat==47.||mat==77.||mat==76.||mat<6.||mat==14.||mat==16.||mat==18.||mat==19.||mat==28.||mat==29.||mat==30.||mat==32.||mat==33.||mat==34.||mat==35.||mat==36.||mat==37.||mat==38.||mat==42.||mat==43.||mat==44.||mat==49.||mat==50.||mat==51.||mat==53.||mat==62.||mat==63.||mat==64.||mat==66.||mat==67.||mat==74.||mat==68.||(mat>=69.&&mat<=73.)||mat==78.||mat==79.)){
     if(dark>.03&&along>0.&&along<68.&&side<23.){
       float beam=.70*(headBeam(uHeadA,p,0.)+headBeam(uHeadB,p,1.));
       float incidence=.40+.60*max(0.,dot(groundMat(mat)||foliageMat(mat)?geo:N,safeUnit(vec3(-toCar.x,.85,-toCar.y),vec3(0.,1.,0.))));
