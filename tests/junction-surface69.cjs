@@ -37,7 +37,7 @@ for(const j of junctionPads){
  }
  pads++;
 }
-assert(pads===44&&clipped>500&&seams>100);
+assert(pads===junctionPads.length&&pads>=60&&clipped>500&&seams>100);
 console.log('PASS exact report coordinate, all',pads,'junctions,',clipped,'non-overlapping road facets,',seams,'stitched boundary samples');
 // Snow on real alpine crossings must remain a compacted lane, even where
 // the fillet widens beyond the nominal road ribbon.

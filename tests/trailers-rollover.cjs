@@ -4,7 +4,7 @@ const run=s=>vm.runInContext(s,env);
 for(const f of ['sim','race','replay','graphics','landscape','vehicles','camera','tracks'])run(fs.readFileSync(path.join(__dirname,'../dist',f+'.js'),'utf8'));
 run(`
 let steepest=0,error=0,cabError=0,tests=0;let grades=new Set();
-for(const path of roads.filter(r=>r.highway))for(const dir of [-1,1]){
+for(const path of roads.filter(r=>r.highway&&!r.slip))for(const dir of [-1,1]){
  const truck=makeTraffic(path,15,dir,3);assert(truck.truck);
  for(let s=16;s<path.length-16;s+=2){
    Object.assign(truck,path.at(s,-dir*2.84));truck.a+=(dir<0?PI:0);truck.speed=18;

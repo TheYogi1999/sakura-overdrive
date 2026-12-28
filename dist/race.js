@@ -65,7 +65,7 @@ function readWorldReports(){try{const list=JSON.parse(localStorage.getItem(REPOR
 let worldReports=readWorldReports(),reportSequence=0;
 function makeReportDraft(p,source='Fahrzeug'){
  const x=clamp(p.x,-WEDGE,WEDGE),z=clamp(p.z,-WEDGE,WEDGE),n=nearest(x,z);
- return {id:'r-'+Date.now().toString(36)+'-'+(++reportSequence).toString(36),x,z,y:Number.isFinite(p.y)?p.y:driveHeight(x,z),heading:p.a||0,district:zone(x,z),road:n.r?.title||'',roadDistance:round(n.d||0),source,conditions:currentWorldStatus(),car:models[player.id]?.name||'',created:new Date().toISOString(),version:95,category:REPORT_CATEGORIES[0],radius:30,comment:''}
+ return {id:'r-'+Date.now().toString(36)+'-'+(++reportSequence).toString(36),x,z,y:Number.isFinite(p.y)?p.y:driveHeight(x,z),heading:p.a||0,district:zone(x,z),road:n.r?.title||'',roadDistance:round(n.d||0),source,conditions:currentWorldStatus(),car:models[player.id]?.name||'',created:new Date().toISOString(),version:96,category:REPORT_CATEGORIES[0],radius:30,comment:''}
 }
 function persistWorldReports(){try{localStorage.setItem(REPORT_KEY,JSON.stringify(worldReports));return true}catch(e){return false}}
 function clearAllWorldReports(){
@@ -88,7 +88,7 @@ function storeWorldReport(draft,comment,category,radius){
  const i=worldReports.findIndex(o=>o.id===r.id);if(i>=0)worldReports[i]=r;else if(worldReports.length<150)worldReports.push(r);else return null;
  return {report:r,persisted:persistWorldReports()};
 }
-function exportWorldReports(){return JSON.stringify({game:'Sakura Overdrive',schema:1,version:95,coordinateSystem:'Spielwelt, X/Z in Metern; Y Höhe',reports:worldReports},null,2)}
+function exportWorldReports(){return JSON.stringify({game:'Sakura Overdrive',schema:1,version:96,coordinateSystem:'Spielwelt, X/Z in Metern; Y Höhe',reports:worldReports},null,2)}
 function worldSelection(k){
  if(k==='weather')return selectedWeather();
  if(k==='season')return profile.autoSeason?0:1+selectedSeason();
@@ -502,12 +502,14 @@ function roadblockTick(dt){
  const route=rd.r,dir=cos(angle(known.a-route.at(rd.s).a))>0?1:-1;
  if(opponents.filter(o=>policeReady(o)&&!o.patrol).length+2>heatCopCap(r.wanted)+2*cap)return;
  let station=null;
- for(const distance of [145,190,235,280,330,390,455]){
+ // The open motorway hides nothing nearby: set its block up far ahead instead.
+ const far=(q,p)=>route.motorway&&dist2(q,p)>490;
+ for(const distance of route.motorway?[235,330,455,530,580]:[145,190,235,280,330,390,455]){
    const q=rd.s+dir*distance;if(!route.closed&&(q<15||q>route.length-15))continue;
    const p=route.at(q);
-   if(dist2(p,player)>475||tunnelAt(p.x,p.z)>.1||!policeSpawnHidden(p,player,undefined,true)||roundaboutAt(p.x,p.z,14))continue;
+   if(dist2(p,player)>(route.motorway?610:475)||tunnelAt(p.x,p.z)>.1||!far(p,player)&&!policeSpawnHidden(p,player,undefined,true)||roundaboutAt(p.x,p.z,14))continue;
    if((r.roadblocks||[]).some(b=>dist2(b.point,p)<90))continue;
-   if([-1,1].every(side=>policeSpawnHidden(route.at(q,side*(route.width-2.15)),player,undefined,true))){station=q;break}
+   if([-1,1].every(side=>{const w=route.at(q,side*(route.width-2.15));return policeSpawnHidden(w,player,undefined,!far(w,player))})){station=q;break}
  }
  if(station==null){r.blockClock=max(0,interval-2);return}
  const point=route.at(station),block={at:elapsedSim,point,width:route.width,y:driveHeight(point.x,point.z),members:[],previous:null,approach:0,breached:false};
@@ -1347,11 +1349,13 @@ function streetRaceTick(dt){
  }
 }
 function makeTraffic(path,s,travel,index=trafficSerial++){
+ // A car never starts on the stub between an approach and its island.
+ const arm=path.roundEnds?.find(t=>t.inDir===travel);if(arm)s=travel>0?min(s,arm.startS-2):max(s,arm.startS+2);
  const pt=trafficPoint(path,s,travel),id=index%models.length;
  const tune={...standard(id),paint:[0,6,4,2,3,1,5][index%7],wing:0,neon:5};
  const car=spawn(pt,id,tune);
  Object.assign(car,{traffic:true,s:pt.s,route:path,pace:11+((index*29)%83)/10,travel,paint:tune.paint,tune,plateCode:(index*37+path.id*11)%96,goal:11,speed:8+(index%5)});
- if(path.motorway){car.motorLane=index%3;car.raceOffset=motorwayLaneOffset(car.motorLane);car.pace+=5}
+ if(path.motorway){car.motorLane=(index+2)%3;car.raceOffset=motorwayLaneOffset(car.motorLane);car.pace+=5}
  if(path.highway&&!path.slip&&index%3===0){
    if(path.motorway){car.motorLane=2;car.raceOffset=motorwayLaneOffset(2)}
    car.truck=true;car.pace=18+(index%6);car.speed=min(car.speed,car.pace);car.cruisePhase=index*1.618;
@@ -1413,7 +1417,10 @@ function connectTraffic(car){
 // Wheelbase and axle positions match the rendered meshes (all in metres).
 const TRUCK_HITCH_Z=1.53,TRUCK_HITCH_Y=1.10,TRAILER_PIN_Z=-4.65,TRAILER_AXLE_Z=3.85;
 // Street traffic stays below an overpass; elevated routes use their deck.
-function trafficGround(car,x,z){return driveHeight(x,z,car.route&&!car.route.bridge&&!car.routeManeuver?.to?.bridge?height(x,z):undefined)}
+function trafficGround(car,x,z){
+ const m=car.routeManeuver,known=Number.isFinite(car.y);
+ return driveHeight(x,z,car.route?m?.active&&known?car.y:roadLevel(car.route,car.s,x,z):known?car.y:undefined)
+}
 let truckCar=null;
 function truckGround(x,z){return (truckCar?trafficGround(truckCar,x,z):driveHeight(x,z))+.17}
 function truckLocalGround(x,z,a,side,fwd){return truckGround(x+cos(a)*side-sin(a)*fwd,z+sin(a)*side+cos(a)*fwd)}
@@ -1478,7 +1485,8 @@ function trafficLaneBounds(car){
  const lane=laneBase(car.route),margin=car.truck?1.65:1.18;
  if(car.route.motorway)return {min:motorwayLaneOffset(2)-.35,max:.3};
  if(car.route.slip)return {min:-.6,max:.6};
- return {min:lane-car.route.width-2.4,max:max(0,lane-margin-.22)};
+ // Elevated carriageways have a parapet instead of a shoulder.
+ return {min:lane-car.route.width+(car.route.bridge?margin:-2.4),max:max(0,lane-margin-.22)};
 }
 function trafficSafety(car,goal,local,canPass){
  const path=car.route,lane=laneBase(path),base=trafficPoint(path,car.s,car.travel);
@@ -1583,7 +1591,7 @@ function trafficMove(step){
      const look=clamp(16+car.speed*.92,20,52),heading=path.at(car.s).a;
      const bend=max(abs(angle(path.at(car.s+car.travel*look*.53).a-heading)),abs(angle(path.at(car.s+car.travel*look).a-heading))*.78);
      let goal=min(car.pace,car.streetRacer?clamp(68-35*bend,15,69):clamp((path.motorway?33:24)-18*bend,6,path.motorway?33:24));
-     if(path.motorway)goal=min(car.truck?22:33,goal*(car.truck?1:1.45-.10*(car.motorLane??1)));
+     if(path.motorway)goal=min(car.truck?23:34,goal*(car.truck?1.15:1.85-.13*(car.motorLane??1)));
      if(car.truck){
        const a=path.at(car.s),b=path.at(car.s+car.travel*20),grade=(driveHeight(b.x,b.z)-driveHeight(a.x,a.z))/20;
        const cruise=car.pace*(.90+.075*sin(elapsedSim*.18+(car.cruisePhase||0))+.045*cos(car.s*.018));

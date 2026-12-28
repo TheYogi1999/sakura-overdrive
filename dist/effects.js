@@ -870,7 +870,7 @@ function buildMotorwayNav(nodes,directed){
    const count=Math.ceil(r.length/10),list=[];
    for(let i=0;i<=count;i++){list.push(add(r,i/count*r.length));if(i)directed(list[i-1],list[i])}
    const exit=r.slip==='exit',street=exit?list.at(-1):list[0],merge=exit?r.points[0].ringS:r.points.at(-1).ringS;
-   if(exit)directed(ringNode(merge-r.travelDir*12,r.travelDir),list[2]);else directed(list.at(-3),ringNode(merge+r.travelDir*12,r.travelDir));
+   if(exit)directed(ringNode(merge-r.travelDir*6,r.travelDir),list[0]);else directed(list.at(-1),ringNode(merge+r.travelDir*6,r.travelDir));
    for(let i=0;i<streets;i++)if(dist2(nodes[i],nodes[street])<12&&abs(nodes[i].y-nodes[street].y)<2.5){if(exit)directed(street,i);else directed(i,street)}
  }
 }

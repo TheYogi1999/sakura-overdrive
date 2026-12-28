@@ -644,7 +644,7 @@ const landmarks=[
  {id:'bayshore',name:'Kansai Bayshore',p:bayHighway.at(bayHighway.length*.72),side:-1,type:'view',reward:400},
  {id:'airport',name:airport.name,p:airportAccess.at(airportAccess.length),side:0,type:'airport',reward:500},
  {id:'momiji',name:'Momiji · Jahreszeitenwald',p:hoshimiTrail.at(hoshimiTrail.length*.48),side:0,type:'leaves',reward:400},
- {id:'snowbasin',name:'Yuki-Tal · Tiefschnee',p:fujimiTrail.at(fujimiTrail.length*.54),side:0,type:'leaves',reward:350},
+ {id:'snowbasin',name:'Yuki-Tal · Tiefschnee',p:fujimiTrail.at(fujimiTrail.length*.66),side:0,type:'leaves',reward:350},
  {id:'crimson',name:'Kurenai · Roter Ahornwald',p:touge.at(touge.length*.47),side:0,type:'leaves',reward:350},
  {id:'dunes',name:'Suna · Küstendünen',p:coastRoad.at(coastRoad.length*.46),side:0,type:'leaves',reward:350},
  {id:'hotaru',name:fireflyGrove.name,p:fireflyRoadPoint,side:0,type:'fireflies',reward:350},

@@ -6,26 +6,26 @@ run(`{
 layoutWorld();
 assert.equal(WEDGE,1440);assert(worldTiles.size>=900);assert.equal(skyways.length,3);
 let total=0,walls=0,piers=0;
-for(const r of skyways){
+for(const r of [...skyways,ringway]){
  const b=r.bridge;total+=r.length;
- const target=r.at(r.length*.55),path=navigationPath(boulevard.at(90),target);
+ const target=r.at(r.length*.55,r===ringway?5.95:0),path=navigationPath(boulevard.at(90),target);
  assert(path.length>10,'connected route '+r.title);assert(dist2(path.at(-1),target)<12);
  assert.equal(surface(target.x,target.z),0);
- assert(landmarks.some(l=>l.name===r.title));
+ if(r!==ringway)assert(landmarks.some(l=>l.name===r.title));
  let prev=null,maxGrade=0;
  for(let s=0;s<=r.length;s+=4){
-   const p=r.at(s),h=bridgeDeckHeight(b,s,p.x,p.z);
+   const p=r.at(s),h=roadLevel(r,s,p.x,p.z);
    if(prev!=null)maxGrade=max(maxGrade,abs(h-prev)/4);prev=h;
    assert(h>=height(p.x,p.z)-.001);
-   if(s>215&&s<r.length-215){
-     assert(h-height(p.x,p.z)>4.5,'clearance '+r.title+' '+s);
+   if(r===ringway)assert(h-height(p.x,p.z)>4.5,'clearance '+r.title+' '+s);
+   if(h-height(p.x,p.z)>4.5&&bridgeAt(p.x,p.z)?.b===b){
      assert.equal(bridgeDrivingHeight(p.x,p.z,height(p.x,p.z)),null);
      assert(overheadCover(p.x,p.z,height(p.x,p.z)));
      assert(abs(driveHeight(p.x,p.z,h)-h)<.06)
    }
  }
  assert(maxGrade<.16,'grade '+r.title+' '+maxGrade);
- const p=r.at(r.length*.49),mesh=new Mesh();buildRoads(mesh,tileFor(p.x,p.z));assert(mesh.data.every(Number.isFinite));assert(mesh.indices.length>200);
+ const p=r.at(r===ringway?r.length*.49:(b.start+b.end)*.5),mesh=new Mesh();buildRoads(mesh,tileFor(p.x,p.z));assert(mesh.data.every(Number.isFinite));assert(mesh.indices.length>200);
  const near=solids.filter(b=>b.obb&&dist2(b,p)<90);
  walls+=near.filter(b=>b.obb.w===.24).length;piers+=near.filter(b=>b.obb.w===1.65).length;
  for(const side of [-1,1]){

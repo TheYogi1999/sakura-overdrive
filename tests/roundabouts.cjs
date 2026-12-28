@@ -3,9 +3,9 @@ const env=vm.createContext({console,assert,localStorage:{getItem(){return null},
 const run=s=>vm.runInContext(s,env);
 for(const f of ['sim','race','replay','graphics','landscape','vehicles','camera','tracks','foliage','litter','effects'])run(fs.readFileSync(path.join(__dirname,'../dist',f+'.js'),'utf8'));
 run(`
-layoutWorld();assert.equal(roundabouts.length,4);
+layoutWorld();assert.equal(roundabouts.length,5);
 for(const q of roundabouts){
- assert.equal(q.turns.length,4);assert.equal(surface(q.x,q.z),2);assert.equal(surface(q.x+q.radius,q.z),0);
+ assert.equal(q.turns.length+q.ends.length,4);assert.equal(surface(q.x,q.z),2);assert.equal(surface(q.x+q.radius,q.z),0);
  assert(driveHeight(q.x,q.z)>height(q.x,q.z)+.16);
  const tile=tileFor(q.x,q.z);assert(tile.roundabouts.includes(q));
  const m=new Mesh();buildRoundabout(m,q);assert(m.data.every(Number.isFinite));assert(m.indices.every(i=>i>=0&&i<m.data.length/12));assert(m.indices.length>1200);
