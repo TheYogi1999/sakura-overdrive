@@ -1028,7 +1028,7 @@ body.touch #signalControls button{width:35px;height:31px}
 .worldQuickOptions .worldSetting svg{width:16px;height:16px;color:#add3df}
 .worldQuickOptions .worldSetting select{position:static;opacity:1;width:46%;max-width:none;min-width:0;padding:7px 4px;font-size:.77rem}
 .worldQuickOptions .action{min-height:38px;margin-top:3px;font-size:1.05rem}
-@media(max-width:700px) and (min-height:576px){
+@media(max-width:700px){
  #fpsHud{top:calc(max(3.7vh,env(safe-area-inset-top)) + 82px)}
  #modal.worldQuickOpen{padding-top:calc(max(3.7vh,env(safe-area-inset-top)) + 83px)}
 }
