@@ -356,6 +356,21 @@ function updateSignalHUD(){
    b.setAttribute('aria-pressed',selected?'true':'false')
  }
 }
+// Update the meter only when the displayed percentage changes (not per render frame).
+let engineHudPercent=-1;
+function updateEngineHUD(v){
+ const percent=round(100*engineCondition(v));
+ if(percent===engineHudPercent)return;
+ engineHudPercent=percent;
+ const engine=$('engineCondition'),arc=$('engineConditionArc');
+ const state=percent===0?'limit':percent<40?'critical':percent<75?'moderate':'good';
+ const label=state==='limit'?'Am Schadenslimit':state==='critical'?'Kritisch':state==='moderate'?'Beschädigt':'Gut';
+ engine.setAttribute('data-engine-state',state);
+ engine.setAttribute('aria-valuenow',String(percent));
+ engine.setAttribute('aria-valuetext',percent+' % · '+label);
+ engine.title='Motorzustand: '+percent+' % · '+label;
+ arc.setAttribute('stroke-dashoffset',String(100-percent))
+}
 function updateHUD(){
  updateSignalHUD();
  if(!race||!isPlaying())return;
@@ -367,7 +382,8 @@ function updateHUD(){
  $('dials').classList.toggle('manualShift',profile.manualShift);
  const shifts=$('touchShift');if(shifts)shifts.hidden=!profile.manualShift;
  $('revs').firstElementChild.style.transform='scaleX('+clamp(v.rpm)+')';$('dials').classList.toggle('shiftCue',v.rpm>.91&&v.throttle>.35);
- $('ground').textContent=['Asphalt','Schotter',weights()[3]>.65?'Schnee':'Wiese'][v.ground]+(weatherState.wet>.35?' · Nass':'')+(v.damage>.18?' · ⚠ '+round(v.damage*100)+'%':'');
+ updateEngineHUD(v);
+ $('ground').textContent=['Asphalt','Schotter',weights()[3]>.65?'Schnee':'Wiese'][v.ground]+(weatherState.wet>.35?' · Nass':'');
  $('nitroFill').style.transform='scaleX('+v.nitro/v.spec.nitro+')';
  for(const k of ['weather','season','time']){
    const el=$(k==='weather'?'weatherHud':k==='time'?'hour':'season');

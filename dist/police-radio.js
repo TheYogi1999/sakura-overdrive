@@ -166,7 +166,7 @@ function radioLoadBank(name,ctx){
  if(radioBankCache.has(name)){const e=radioBankCache.get(name);radioBankCache.delete(name);radioBankCache.set(name,e);return Promise.resolve(e.buffer)}
  if(radioBankPending.has(name))return radioBankPending.get(name);
  const task=Promise.resolve().then(async()=>{
-   const response=await fetch('assets/radio/'+name+'.mp3?v=86');
+   const response=await fetch('assets/radio/'+name+'.mp3?v=87');
    if(!response.ok)throw Error('Radio audio '+response.status);
    const buffer=await ctx.decodeAudioData(await response.arrayBuffer());
    if(radioBankContext===ctx){

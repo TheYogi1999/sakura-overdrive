@@ -657,6 +657,23 @@ body[data-stage=garage] #shade{background:linear-gradient(90deg,transparent 24%,
 .nitroGauge>div{background:#16202bdf}
 .nitroGauge i{background:linear-gradient(90deg,#5fa8ca,#c1f4ec)}
 #ground{color:#d6e2e8;white-space:nowrap}
+/* Compact engine-condition gauge alongside the speedometer. */
+#engineCondition{--engine-color:#76e1ae;position:absolute;right:calc(100% + 7px);top:clamp(3px,1vw,15px);width:clamp(32px,3.2vw,46px);aspect-ratio:1;color:var(--engine-color);pointer-events:auto;transition:color .22s ease;line-height:0}
+#engineCondition[data-engine-state="moderate"]{--engine-color:#efc371}
+#engineCondition[data-engine-state="critical"]{--engine-color:#ff775e}
+#engineCondition[data-engine-state="limit"]{--engine-color:#ff496d}
+#engineCondition svg{display:block;width:100%;height:100%;overflow:visible}
+#engineCondition .engineDisc{fill:#101a25e8;stroke:#cbd8e333;stroke-width:1}
+#engineCondition .engineTrack{fill:none;stroke:#8194a447;stroke-width:2.6}
+#engineConditionArc{fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;transition:stroke-dashoffset .22s ease,opacity .22s ease}
+#engineCondition .engineShape{fill:currentColor;fill-opacity:.13;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+#engineCondition .engineDetail,#engineCondition .engineAlert,#engineCondition .engineCross{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#engineCondition .engineAlert,#engineCondition .engineCross{display:none}
+#engineCondition[data-engine-state="critical"] .engineDetail,#engineCondition[data-engine-state="limit"] .engineDetail{display:none}
+#engineCondition[data-engine-state="critical"] .engineAlert,#engineCondition[data-engine-state="limit"] .engineCross{display:inline}
+#engineCondition[data-engine-state="limit"] #engineConditionArc{opacity:0}
+@media(max-width:420px){#engineCondition{right:calc(100% + 4px);width:31px}}
+@media(prefers-reduced-motion:reduce){#engineCondition,#engineConditionArc{transition:none}}
 .eventCard{border-radius:8px;background:linear-gradient(118deg,#1c2632ed,#151c25f0);border:1px solid #a3b4c33b;border-left:3px solid var(--stripe)}
 .eventCard:hover,.eventCard:focus-visible{background:#29343fe8}
 .settingGroup{border-color:#aebbc52a;background:#222b3466;border-radius:8px}

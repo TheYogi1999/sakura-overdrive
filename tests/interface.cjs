@@ -61,6 +61,18 @@ for(const fallback of [false,true]){
  click('probeFps');step(220,1000/120);assert(els.popBody.content.includes('120 FPS'));test('refreshHint',120);click('back');
  click('resolution');test('profile.resolution',1);test("$('world').height",720);click('resolution');test("$('world').height",fallback?720:900);for(let i=0;i<4;i++)click('resolution');test('profile.resolution',0);click('weatherMode');test('profile.weather',1);for(let i=0;i<11;i++)click('weatherMode');test('profile.weather',0);click('quality');test('profile.quality',2);click('quality');test('profile.quality',3);assert(els.popBody.content.includes('Ultra'));click('quality');test('profile.quality',0);click('quality');test('profile.quality',1);click('turbo120');test('effectiveBudget()',3);click('turbo120');test('profile.turbo120',false);click('toggleCinematic');test('profile.cinematic',false);click('toggleCinematic');test('profile.cinematic',true);click('npcVolume');test('profile.npcVolume',3);click('npcVolume');test('profile.npcVolume',0);click('npcVolume');click('npcVolume');test('profile.npcVolume',2);click('sirenVolume');test('profile.sirenVolume',3);click('sirenVolume');test('profile.sirenVolume',0);click('sirenVolume');click('sirenVolume');test('profile.sirenVolume',2);click('sound');click('seasonAuto');click('clockAuto');click('manualShift');test('profile.manualShift',true);assert.equal(JSON.parse(store['sakura-garage-v3']).manualShift,true);click('manualShift');test('profile.manualShift',false);click('back');click('controls');click('back');
  click('free');step(5);test('stage','drive');test('!!gpu.fallback',fallback);
+ // Real gameplay HUD updates, including repair and all four engine states.
+ for(const [damage,front,state,percent] of [[0,0,'good',100],[.50,.25,'moderate',59],[.7,.7,'critical',24],[.84,1,'limit',0]]){
+  run('player.damage='+damage+';player.frontDamage='+front+';updateHUD()');
+  assert.equal(els.engineCondition.attrs['data-engine-state'],state);
+  assert.equal(els.engineCondition.attrs['aria-valuenow'],String(percent));
+  assert.equal(els.engineConditionArc.attrs['stroke-dashoffset'],String(100-percent));
+  assert(!els.ground.textContent.includes('⚠'));
+ }
+ run("serviceVehicle(player,'repair');updateHUD()");
+ assert.equal(els.engineCondition.attrs['aria-valuenow'],'100');
+ assert.equal(els.engineConditionArc.attrs['stroke-dashoffset'],'0');
+ console.log('PASS engine HUD conditions, ring, accessible value and repair');
  key('Escape');click('settings');const settingsFrozen=run('JSON.stringify([race.t,player.x,player.z])');step(3);test('JSON.stringify([race.t,player.x,player.z])',settingsFrozen);click('back');click('resume');test('stage','drive');test("document.body.classList.contains('liveSettings')",false);
  // Benchmark runs actual gameplay sampling without changing the save.
  if(!fallback){

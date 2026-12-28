@@ -1645,6 +1645,13 @@ function winterGripFactor(snow,tyre,g){
  const loss=tyre===3?(g===0?.10:g===1?.09:.13):(g===0?.27:g===1?.23:.30);
  return 1-clamp(snow)*loss
 }
+// Relative remaining damage reserve for the engine HUD. Use the same
+// general/front damage weights as drive()'s existing engine power penalty.
+// Zero is the existing maximum engine damage, not a new immobilization rule.
+function engineCondition(v){
+ const general=clamp(v.damage||0,0,.84),front=clamp(v.frontDamage||0);
+ return clamp(1-(.28*general+.26*front)/(.28*.84+.26))
+}
 function drive(v,input,dt,snow=0){
  const cfg=v.spec, g=v.ground=surface(v.x,v.z),forward=sin(v.a),north=cos(v.a);
  const u=v.vx*forward-v.vz*north, sideways=v.vx*north+v.vz*forward;
