@@ -1,0 +1,1778 @@
+'use strict';
+const themes=['Frühling','Sommer','Herbst','Winter'];
+const selectedSeason=()=>wrap(round(Number(profile.fixedSeason)||0),4);
+const selectedWeather=()=>clamp(round(Number(profile.weather)||0),0,11);
+const weatherState={hour:profile.autoClock?16.8:profile.fixedHour,season:profile.autoSeason?0:selectedSeason(),sTo:profile.autoSeason?0:selectedSeason(),hTo:null,age:0,hold:0,rain:0,wet:0,fog:.10,storm:0,flash:0,frontAge:0,front:0,frontCycle:0,rareWeather:0,cloud:.18,wind:.12,snow:0,snowCover:0,extreme:0,nextLightning:8,thunderDelay:0};
+// Each night has rare, weather-dependent festival fireworks. The show
+// clock advances with simulation time, so the photo mode freezes it.
+weatherState.sunsetStyle=floor(Math.random()*4);
+weatherState.sunsetTarget=weatherState.sunsetStyle;
+let festivalShow=null,festivalWait=24+Math.random()*32;
+const festivalSites=[[-338,327],[650,315],[-560,-410],[-320,-840],[400,-360],[-400,740],[740,-720],[75,515]];
+const festivalColors=['ffb44f','ff596f','fca9ef','9b7dff','60d6ff','b8ffb7','ffe8b0'];
+function makeFestival(viewer,seed){
+ const rand=rng(seed),sites=festivalSites.map(([x,z])=>({x,z}));
+ const site=sites.reduce((a,b)=>abs(dist2(b,viewer)-270)<abs(dist2(a,viewer)-270)?b:a);
+ const base=height(site.x,site.z);
+ const bursts=[];
+ for(let j=0;j<10;j++){
+   const start=j*1.63+rand()*.55,az=rand()*TAU,spread=15+rand()*32;
+   const x=site.x+cos(az)*spread,z=site.z+sin(az)*spread,y=base+59+rand()*42;
+   const color=festivalColors[(j+floor(rand()*festivalColors.length))%festivalColors.length],gold=j%4===3;
+   const sparks=[];
+   for(let k=0;k<44;k++){
+     const vertical=2*rand()-1,a=rand()*TAU,rad=sqrt(max(0,1-vertical*vertical)),speed=(gold?10:17)+rand()*12;
+     sparks.push({vx:cos(a)*rad*speed,vy:vertical*speed,vz:sin(a)*rad*speed,phase:rand()*TAU,life:2.1+rand()*1.1,color:k%9===0?'fff6e3':color});
+   }
+   bursts.push({start,x,y,z,base,color,gold,sparks})
+ }
+ return {age:0,duration:21,bursts,x:site.x,z:site.z}
+}
+function festivalEligible(w=weatherState){
+ const night=1-smooth(-.23,.18,sin((w.hour-6)*PI/12));
+ return night>.85&&w.rain<.14&&w.fog<.40&&w.cloud<.68&&w.storm<.18&&(w.snow||0)<.16
+}
+function tickFestival(dt){
+ if(!festivalEligible()){festivalShow=null;return}
+ if(festivalShow){festivalShow.age+=dt;if(festivalShow.age>=festivalShow.duration){festivalShow=null;festivalWait=55+Math.random()*70}return}
+ festivalWait-=dt;
+ if(festivalWait<=0&&typeof player!=='undefined'&&player)festivalShow=makeFestival(player,floor(Math.random()*4294967296));
+}
+function weights(v=weatherState.season) {
+  const w=[0,0,0,0],a=floor(v),t=smooth(0,1,v-a);
+  w[wrap(a,4)]=1-t;w[wrap(a+1,4)]=t;if(arguments.length===0){const snow=clamp(weatherState.snowCover||0);for(let i=0;i<4;i++)w[i]*=1-snow;w[3]+=snow}return w;
+}
+// Allocation-free scalar used by wheel contacts and snow tracks.
+function winterWeight(){
+ const s=weatherState.season,a=floor(s),t=smooth(0,1,s-a);
+ return mix(wrap(a,4)===3?1-t:wrap(a+1,4)===3?t:0,1,clamp(weatherState.snowCover||0))
+}
+function daylight(){
+  const el=sin((weatherState.hour-6)*PI/12);
+  return {day:smooth(-.20,.42,el),dusk:1-smooth(.01,.43,abs(el)),el,night:1-smooth(-.23,.18,el)};
+}
+const weatherNames=['Dynamisch','Klar','Nebel','Regen','Gewitter','Starkregen','Wolkig','Sonnenschauer','Schnee','Schneesturm','Sturmregen','Bodennebel'];
+const timePresets=[['Automatisch',null],['Sonnenaufgang',6.5],['Vormittag',9],['Mittag',12],['Goldene Stunde',16.8],['Sonnenuntergang',18.2],['Nacht',22],['Blaue Stunde',19.25],['Mitternacht',0]];
+const worldOptions={weather:weatherNames,time:timePresets.map(a=>a[0]),season:['Automatisch',...themes]};
+function worldOptionIndices(k){const indices=worldOptions[k].map((_,i)=>i);return k==='time'?indices.sort((a,b)=>(timePresets[a][1]??-1)-(timePresets[b][1]??-1)):indices}
+function currentWorldStatus(){
+ const w=weatherState,h=wrap(w.hour,24),minutes=floor(h*60);
+ const liveWeather=w.snow>.24?(w.extreme>.62?'Schneesturm':'Schnee'):w.rain>.20?(w.extreme>.65?'Sturmregen':w.storm>.36?'Gewitter':w.rain>.82?'Starkregen':w.cloud<.5?'Sonnenschauer':'Regen'):w.fog>.48?'Nebel':w.cloud>.45?'Wolkig':'Klar';
+ return {weather:selectedWeather()?weatherNames[selectedWeather()]:liveWeather,time:String(floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0'),season:themes[profile.autoSeason?wrap(round(w.season),4):selectedSeason()],hour:h};
+}
+const REPORT_KEY='sakura-world-reports-v1',REPORT_CATEGORIES=['Grafik / LOD','Straße / Karte','Kollision / Physik','NPC / Polizei','Sound','Sonstiges'];
+function readWorldReports(){try{const list=JSON.parse(localStorage.getItem(REPORT_KEY)||'[]');return Array.isArray(list)?list.filter(r=>r&&typeof r.id==='string'&&Number.isFinite(r.x)&&Number.isFinite(r.z)&&abs(r.x)<=WEDGE+100&&abs(r.z)<=WEDGE+100&&typeof r.comment==='string').slice(0,150):[]}catch(e){return []}}
+let worldReports=readWorldReports(),reportSequence=0;
+function makeReportDraft(p,source='Fahrzeug'){
+ const x=clamp(p.x,-WEDGE,WEDGE),z=clamp(p.z,-WEDGE,WEDGE),n=nearest(x,z);
+ return {id:'r-'+Date.now().toString(36)+'-'+(++reportSequence).toString(36),x,z,y:Number.isFinite(p.y)?p.y:driveHeight(x,z),heading:p.a||0,district:zone(x,z),road:n.r?.title||'',roadDistance:round(n.d||0),source,conditions:currentWorldStatus(),car:models[player.id]?.name||'',created:new Date().toISOString(),version:84,category:REPORT_CATEGORIES[0],radius:30,comment:''}
+}
+function persistWorldReports(){try{localStorage.setItem(REPORT_KEY,JSON.stringify(worldReports));return true}catch(e){return false}}
+function clearAllWorldReports(){
+ const previous=worldReports;
+ worldReports=[];
+ if(!persistWorldReports()){worldReports=previous;return false}
+ // Drop only navigation stops pointing to deleted reports; leave all
+ // ordinary waypoints, cars, settings, credits and progression intact.
+ const stops=navigationStops(),remaining=stops.filter(s=>!s.id.startsWith('report:'));
+ if(remaining.length!==stops.length){
+   navStops=remaining;waypoint=remaining[0]?.id||null;
+   if(typeof navMemo!=='undefined')navMemo=null;
+   if(typeof releaseNavigationGuide==='function')releaseNavigationGuide()
+ }
+ return true
+}
+function storeWorldReport(draft,comment,category,radius){
+ comment=String(comment||'').trim().slice(0,1000);if(!draft||!comment)return null;
+ const r={...draft,comment,category:REPORT_CATEGORIES.includes(category)?category:REPORT_CATEGORIES[0],radius:clamp(round(Number(radius)||30),5,150),updated:new Date().toISOString()};
+ const i=worldReports.findIndex(o=>o.id===r.id);if(i>=0)worldReports[i]=r;else if(worldReports.length<150)worldReports.push(r);else return null;
+ return {report:r,persisted:persistWorldReports()};
+}
+function exportWorldReports(){return JSON.stringify({game:'Sakura Overdrive',schema:1,version:84,coordinateSystem:'Spielwelt, X/Z in Metern; Y Höhe',reports:worldReports},null,2)}
+function worldSelection(k){
+ if(k==='weather')return selectedWeather();
+ if(k==='season')return profile.autoSeason?0:1+selectedSeason();
+ return profile.autoClock?0:timePresets.reduce((best,p,i)=>i&&abs(p[1]-profile.fixedHour)<abs(timePresets[best][1]-profile.fixedHour)?i:best,1)
+}
+function syncWorldSelects(){
+ if(typeof document==='undefined'||!document.querySelectorAll)return;
+ for(const el of document.querySelectorAll('[data-world-select]'))if(document.activeElement!==el)el.value=String(worldSelection(el.dataset.worldSelect))
+}
+function setWorld(k,i){
+ i=clamp(round(Number(i)||0),0,worldOptions[k].length-1);
+ const w=weatherState;
+ if(k==='weather'){
+   profile.weather=i;w.frontAge=0;w.rareWeather=0;w.frontCycle=0;
+   // Manual selection is a fixed preset, not a slowly drifting front.
+   if(i){applyFixedWeather(i,true);resetSeasonalParticles()}
+   else {w.front=0;w.weatherMode=0}
+ }
+ else if(k==='time'){
+   profile.autoClock=i===0;w.hold=0;
+   if(i===5||i===4)w.sunsetTarget=(round(w.sunsetTarget)+1)%4;
+   if(i){const h=timePresets[i][1];profile.fixedHour=h;w.hTo=w.hour+wrap(h-wrap(w.hour,24)+12,24)-12;if(abs(w.hTo-w.hour)<.02){w.hour=h;w.hTo=null}}
+   else w.hTo=null
+ }else if(k==='season'){
+   profile.autoSeason=i===0;w.age=0;
+   if(i){
+     profile.fixedSeason=i-1;w.season=w.sTo=profile.fixedSeason;
+     resetSeasonalParticles();
+   }else{
+     // Start the automatic cycle from the actual chosen season, not
+     // an old transition that was pending before manual mode.
+     w.season=w.sTo=wrap(round(w.season),4)
+   }
+ }
+ // The settings preview must respond now, not after unpausing physics.
+ // Only explicit user selections are applied; the automatic world clock
+ // and events do not progress while the settings panel is open.
+ if(typeof liveSettingsActive==='function'&&liveSettingsActive()&&i){
+   if(k==='time'){w.hour=timePresets[i][1];w.hTo=null;w.sunsetStyle=w.sunsetTarget}
+ }
+ note(worldOptions[k][i],{weather:'Wetter',time:'Tageszeit',season:'Jahreszeit'}[k],1.5);saveGame();syncWorldSelects()
+}
+function changeSeason(){setWorld('season',1+wrap(round(weatherState.sTo)+1,4))}
+function changeTime(){const h=wrap(weatherState.hTo??weatherState.hour,24),next=worldOptionIndices('time').find(i=>i&&timePresets[i][1]>h+.22);setWorld('time',next??worldOptionIndices('time').find(i=>i))}
+function changeWeather(){setWorld('weather',((profile.weather||0)+1)%weatherNames.length)}
+// Rain, visibility, electricity, cloud cover, gusts, snow, extreme severity.
+const atmospherePresets=[null,[0,.045,0,.16,.10,0,0],[0,.83,0,.65,.09,0,0],[.65,.30,0,.78,.32,0,0],[1,.56,1,.94,.75,0,.28],[1,.68,.12,.98,.64,0,.48],[0,.14,0,.65,.20,0,0],[.36,.12,0,.39,.22,0,0],[0,.34,0,.78,.27,.70,0],[0,.84,0,.99,1,1,1],[1,.82,1,1,1,0,1],[0,.67,0,.27,.05,0,0]];
+function resetSeasonalParticles(){
+ // A manual selection must not leave previous seasons' falling leaves,
+ // flakes or ground litter lingering around the camera.
+ if(typeof gpu!=='undefined'&&gpu&&typeof resetFoliage==='function')resetFoliage();
+ if(typeof rainCamera!=='undefined'){rainCamera=null;rainMeshAt=-99}
+}
+function applyFixedWeather(mode,reset=false){
+ const w=weatherState,[rain,fog,storm,cloud,wind,snow,extreme]=atmospherePresets[mode]||atmospherePresets[1];
+ w.rain=rain;w.fog=fog;w.storm=storm;w.cloud=cloud;w.wind=wind;w.snow=snow;w.extreme=extreme;
+ w.wet=rain;w.snowCover=snow*.96;w.frontAge=0;w.rareWeather=0;w.weatherMode=mode;
+ if(reset){w.flash=0;w.thunderDelay=0;w.nextLightning=8}
+}
+// Loading a saved fixed preset must not briefly start in clear weather,
+// then visibly morph into that preset after the first drive begins.
+if(selectedWeather())applyFixedWeather(selectedWeather(),true);
+function tickAtmosphere(dt){
+ const w=weatherState,mode=selectedWeather(),winter=weights(w.season)[3]>.58;
+ if(mode){
+   applyFixedWeather(mode,w.weatherMode!==mode);
+ }else{
+   if(w.weatherMode){w.front=0;w.frontAge=0;w.frontCycle=0;w.rareWeather=0}
+   w.weatherMode=0;
+   w.frontAge=(w.frontAge||0)+dt;
+   if(w.frontAge>78){
+     w.front=(w.front+1)%5;w.frontAge=0;w.frontCycle=(w.frontCycle||0)+1;
+     w.rareWeather=w.frontCycle%5===4?(winter?9:10):0;
+     if(stage==='drive')note(w.rareWeather?weatherNames[w.rareWeather]:['Klar','Wolkenfront',winter?'Schneefront':'Regenfront','Gewitterfront','Aufklaren'][w.front],'Wetterwechsel',1.6)
+   }
+   const dynamic=[1,6,winter?8:3,winter?8:4,7][w.front],preset=atmospherePresets[w.rareWeather||dynamic]||atmospherePresets[1];
+   const [rain,mist,storm,cloud,gust,snow,extreme]=preset;
+   w.rain=expTo(w.rain||0,rain,.155,dt);w.fog=expTo(w.fog||0,mist,.11,dt);
+   w.cloud=expTo(w.cloud??.18,cloud,.065,dt);w.wind=expTo(w.wind||0,gust,.16,dt);
+   w.extreme=expTo(w.extreme||0,extreme,.09,dt);w.snow=expTo(w.snow||0,snow,.12,dt);
+   w.snowCover=expTo(w.snowCover||0,w.snow*.96,w.snow>w.snowCover?.028:.012,dt);
+   w.wet=expTo(w.wet||0,w.rain,w.rain>w.wet?.10:.026,dt);w.storm=expTo(w.storm||0,storm,.16,dt);
+ }
+ w.flash=max(0,(w.flash||0)-dt*1.8);
+ if(w.storm>.4){w.nextLightning-=dt;if(w.nextLightning<=0){w.flash=1;w.nextLightning=8+7*(.5+.5*sin(elapsedSim*1.3));w.thunderDelay=.9+1.7*(.5+.5*cos(elapsedSim));}}
+ if(w.thunderDelay>0){w.thunderDelay-=dt;if(w.thunderDelay<=0&&typeof playSfx==='function')playSfx('thunder',.40,1,player)}
+}
+function tickWeather(dt){
+  const w=weatherState;
+  if(!profile.autoSeason){w.season=w.sTo=selectedSeason();w.age=0}
+  else{
+    if(w.sTo===w.season&&((w.age+=dt)>68)){w.sTo++;w.age=0;note(themes[wrap(w.sTo,4)],'Jahreszeitenwechsel')}
+    w.season=min(w.sTo,w.season+dt*(w.sTo-w.season>1.01?.35:1/11));
+  }
+  tickAtmosphere(dt);
+  const previousHour=wrap(w.hour,24);
+  w.sunsetStyle=expTo(w.sunsetStyle,w.sunsetTarget,1.2,dt);
+  if(w.hTo!==null) {
+    w.hour+=clamp(w.hTo-w.hour,-dt*2.5,dt*2.5);
+    if(w.hour===w.hTo){w.hour=wrap(w.hour,24);w.hTo=null}
+  }else if(w.hold>0)w.hold-=dt;
+  else if(profile.autoClock)w.hour=wrap(w.hour+dt/14,24);
+  else w.hour=wrap(profile.fixedHour,24);
+  const hour=wrap(w.hour,24);
+  if(profile.autoClock&&previousHour<9&&hour>=9&&hour<10)w.sunsetTarget=(round(w.sunsetTarget)+1+floor(Math.random()*3))%4;
+  tickFestival(dt);
+}
+const runs=[
+ {id:'free',name:'Freie Fahrt',badge:'Offene Welt',desc:'Freie Streckenwahl. Sammle beim Fahren und Driften Credits.',route:pass},
+ {id:'race',name:'Sakura Circuit',badge:'Straßenrennen',desc:'Schlage drei Rivalen auf einer Runde über den Pass und durch Minato.',route:pass,pay:3800},
+ {id:'rally',name:'Kitsune-Rallye',badge:'Zeitprüfung',desc:'Finde die schnellste Linie auf Schotter. Jedes Tor zählt.',route:gravel,pay:3400,limit:115},
+ {id:'drift',name:'Minato Drift',badge:'Drift-Challenge',desc:'Erziele in 90 Sekunden 6.000 Punkte. Halte die Kette ohne Kollisionen.',route:dock,pay:2900,limit:90},
+ {id:'chase',name:'Neonflucht',badge:'Verfolgung',desc:'Hänge zwei Streifenwagen ab. Halte 130 m Abstand für 6 Sekunden.',route:boulevard,pay:4200,limit:110},
+ {id:'osaka',name:'Osaka Circuit',badge:'Rundstreckenrennen',desc:'Eine Runde auf dem fiktiven Kansai-Kurs mit Curbs, Boxen und drei Gegnern.',route:osakaCircuit,pay:4600},
+ {id:'yuki-grand',name:'Yuki-Wald-Rallye',badge:'Wald-Zeitprüfung',desc:'Über zwei Kilometer durch verschneite Tannenwälder, schnelle Abfahrten, Kehren und lange Bergpassagen. Tiefschnee und Spurrillen fordern im Winter die Reifen.',route:yukiRally,pay:5800,limit:165}
+];
+const isCircuitRace=i=>i===1||i===5;
+const isRallyRace=i=>i===2||i===6;
+const zones=[
+ {name:'Sakura-Pass',p:pass.at(0,-2.7)}, {name:'Minato City',p:boulevard.at(545)}, {name:'Kitsune-Wald',p:gravel.at(180)},
+ {name:'Driftplatz',p:{x:plaza.x,z:plaza.z+32,a:0}},{name:'Ostgrat',p:pass.at(pass.length*.56)}, {name:'Kaihama · Sprungpark',p:rampApproach(ramps[1])}, {name:'Waldsprung',p:rampApproach(ramps[2])}, ...landmarks.slice(1).map(v=>({name:v.name,p:v.p})),...shelters.map(v=>({name:v.name,p:v})),...parkingHouses.map(v=>({name:v.name,p:parkingApproach(v)})),{name:hoshimiTrail.title,p:hoshimiTrail.at(10)},{name:fujimiTrail.title,p:fujimiTrail.at(10)},...ramps.filter((r,i)=>i!==1&&i!==2).map(r=>({name:r.name,p:rampApproach(r)}))
+];
+// District boundaries partition the full map; names and boundaries are reused
+// by the HUD, map and dispatch system.
+const districts=[
+ {name:'Fujimi-Höhen',x0:-1030,x1:110,z0:-1030,z1:-435,label:[-25,-918],speed:35},
+ {name:'Kitsune-Wald',x0:-1030,x1:-360,z0:-435,z1:116,label:[-743,-130],speed:30},
+ {name:'Sakura-Pass',x0:-360,x1:380,z0:-435,z1:116,label:[-90,-115],speed:34},
+ {name:'Ostgrat',x0:380,x1:1030,z0:-1030,z1:116,label:[770,-400],speed:35},
+ {name:'Fujimi-Ost',x0:110,x1:380,z0:-1030,z1:-435,label:[238,-770],speed:34},
+ {name:'Minato West',x0:-1030,x1:-260,z0:116,z1:665,label:[-725,505],speed:23},
+ {name:'Minato City',x0:-260,x1:380,z0:116,z1:665,label:[90,515],speed:22},
+ {name:'Kaihama',x0:380,x1:1030,z0:116,z1:665,label:[760,493],speed:27},
+ {name:'Südliches Tal',x0:-1030,x1:1030,z0:665,z1:1030,label:[15,789],speed:33},
+ {name:'Shiosai Außenring',x0:-WEDGE,x1:WEDGE+1,z0:1030,z1:WEDGE+1,label:[0,1180],speed:42},
+ {name:'Fujimi Nordring',x0:-WEDGE,x1:WEDGE+1,z0:-WEDGE,z1:-1030,label:[125,-1220],speed:42},
+ {name:'Kaihama Hochtrasse',x0:1030,x1:WEDGE+1,z0:-1030,z1:1030,label:[1250,120],speed:42},
+ {name:'Nishiyama',x0:-WEDGE,x1:-1030,z0:-1030,z1:1030,label:[-1240,-140],speed:38}
+];
+function districtAt(x,z){
+ return districts.find(d=>x>=d.x0&&x<d.x1&&z>=d.z0&&z<d.z1)||districts.at(-1)
+}
+function zone(x,z){return districtAt(x,z).name}
+const HEAT_MAX=6;
+const searchDuration=level=>12+level*3.35;
+function markSeen(r,v){
+ r.lastSeen={x:v.x,z:v.z,y:v.y,vx:v.vx,vz:v.vz,a:v.a,speed:v.speed,air:v.air,u:v.u,drift:v.drift,boosting:v.boosting,ground:v.ground,district:zone(v.x,v.z),at:r.t,model:v.id,paint:profile.cars[v.id].paint,color:paintHex(v.tune||profile.cars[v.id])};
+ r.seen=true;r.escapeClock=0;
+}
+function searchRadius(r){
+ return 28+min(145,(r.t-(r.lastSeen?.at??r.t))*9)+r.wanted*5
+}
+function timeLabel(t){return floor(t/60)+':'+String(floor(t)%60).padStart(2,'0')+'.'+floor(t%1*10)}
+function money(v){return round(v).toLocaleString('de-DE')}
+let helicopter=null;
+let player=spawn(pass.at(0)),opponents=[],race=null,stage='home',lastStage='home',record=null;
+let wall=0,elapsedSim=0,simulationTick=0,sceneryReady=false;
+const netSnapshot=(id,v,tick)=>({id,tick,x:v.x,z:v.z,yaw:v.a,vx:v.vx,vz:v.vz,steer:v.steer,drift:v.drift,braking:v.braking,boost:v.boosting,model:v.id});
+let message={text:'',sub:'',left:0};
+let cinematic=null,cinematicCooldown=0,waypoint=null,navStops=[];
+const NAV_STOP_LIMIT=8;
+function clearNavigation(){waypoint=null;navStops=[];if(typeof navMemo!=='undefined')navMemo=null}
+function navigationStops(){
+ if(navStops.length&&waypoint===navStops[0].id)return navStops;
+ const landmark=landmarks.find(l=>l.id===waypoint);
+ return landmark?[{id:landmark.id,name:landmark.name,p:landmark.p,arrival:24}]:[];
+}
+function setNavigationTarget(target,append=false){
+ if(!target||!Number.isFinite(target.p?.x+target.p?.z)||race?.index!==0)return false;
+ const list=append?navigationStops().slice():[];
+ if(list.length>=NAV_STOP_LIMIT||list.some(q=>q.id===target.id))return false;
+ list.push({id:target.id,name:target.name,p:{x:target.p.x,z:target.p.z},arrival:target.arrival||14});
+ navStops=list;waypoint=list[0].id;if(typeof navMemo!=='undefined')navMemo=null;
+ return true
+}
+function removeNavigationStop(){
+ const list=navigationStops().slice(0,-1);navStops=list;waypoint=list[0]?.id||null;if(typeof navMemo!=='undefined')navMemo=null
+}
+function navigationArrival(){
+ const list=navigationStops(),target=list[0];
+ if(!target||dist2(player,target.p)>target.arrival||player.air>1.5)return false;
+ navStops=list.slice(1);waypoint=navStops[0]?.id||null;if(typeof navMemo!=='undefined')navMemo=null;
+ note(navStops.length?'Zwischenziel erreicht':'Ziel erreicht',target.name,2.0);
+ return true
+}
+const cinematicEnabled=()=>profile.cinematic!==false&&!(typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+function resetCinematic(){cinematic=null;cinematicCooldown=0}
+function startCinematic(kind,target,impact,nx=0,nz=0){
+ if(stage!=='drive'||!cinematicEnabled()||!target)return false;
+ // A disabled pursuit unit takes priority over the player impact from the same crash.
+ if(cinematic&&(kind!=='police'||cinematic.kind==='police'))return false;
+ if(!cinematic&&cinematicCooldown>0)return false;
+ const side=nx*cos(target.a)+nz*sin(target.a);
+ cinematic={kind,target,impact,age:0,duration:kind==='police'?(target.flip?2.28:1.72):1.24,side:abs(side)>.1?sign(side):1,heading:target.a};
+ cinematicCooldown=7;return true
+}
+function advanceCinematic(dt){
+ cinematicCooldown=max(0,cinematicCooldown-dt);
+ if(!cinematic||!cinematicEnabled()||stage!=='drive'){cinematic=null;return 1}
+ cinematic.age+=dt;
+ if(cinematic.age>=cinematic.duration){cinematic=null;return 1}
+ return mix(cinematic.kind==='police'?.26:.34,1,smooth(.62,.98,cinematic.age/cinematic.duration))
+}
+function registerPlayerImpact(impact,nx=0,nz=0){
+ if(!Number.isFinite(impact)||impact<7||stage!=='drive')return;
+ const v=player;
+ if(elapsedSim-(v.impactAt??-99)<.30)return;
+ v.impactAt=elapsedSim;
+ v.damage=clamp((v.damage||0)+(impact-5)*.012,0,.84);
+ applyDirectionalDamage(v,impact,nx,nz);
+
+ v.lastCrash={impact,nx,nz,at:elapsedSim};
+ if(typeof policeRadioEvent==='function')policeRadioEvent('impact');
+ if(typeof emitCrashSparks==='function')emitCrashSparks(v,impact,nx,nz);
+ if(typeof crashSound==='function')crashSound(impact,v);
+ if(impact>=16)startCinematic('crash',v,impact,nx,nz);
+}
+function discoveryTick(){
+ if(race?.index!==0||simulationTick%12!==0)return;
+ profile.discovered??={};navigationArrival();
+ for(const poi of landmarks){
+   if(dist2(poi.p,player)>24&&dist2(poi,player)>22)continue;
+   if(poi.type==='speed'||profile.discovered[poi.id])continue;
+   profile.discovered[poi.id]=true;profile.credits+=poi.reward;
+   note(poi.name,'Entdeckt · +'+poi.reward+' CR',2.6);saveGame();
+ }
+}
+function cleanPassTick(){
+ if(race?.index!==0||profile.traffic===false||simulationTick%6!==0||player.speed<15||player.hit>.06)return;
+ for(const o of opponents){
+   if(!o.traffic||o.crashed||o.finished||o.police||dist2(o,player)>9)continue;
+   const f=localAt(player,o.x,o.z);
+   if(f.f>1.1&&f.f<6&&abs(f.s)>2.25&&abs(f.s)<4.0&&player.speed>o.speed+5)o.cleanApproach=elapsedSim;
+   if(f.f<-1.1&&f.f>-5&&abs(f.s)>2.2&&abs(f.s)<4.3&&elapsedSim-(o.cleanApproach??-999)<1.3&&elapsedSim-(o.passRewardAt??-999)>35){
+     o.passRewardAt=elapsedSim;o.cleanApproach=-99;
+     race.cleanPasses=(race.cleanPasses||0)+1;profile.credits+=35;
+     note('Sauber überholt','+35 CR',1.3);
+   }
+ }
+}
+function note(text,sub='',time=2){message={text,sub,left:time}}
+function newEvent(index,zoneIndex=0){
+ resetRoadside();
+ const run=runs[index],p=run.route,free=index===0;
+ let start=free?zones[zoneIndex].p:index===3?zones[3].p:index===4?boulevard.at(320):p.at(0);
+ player=spawn(start);helicopter=null;resetCinematic();clearNavigation();
+ race={index,run,t:0,count:free?0:3,targets:[],cp:0,drift:0,chain:0,mult:1,grace:0,distance:0,coins:0,freePoints:0,hit:0,away:0,held:0,adv:0,start,reverse:0,recovery:0,resetTimer:0,wanted:0,suspicion:0,escapeClock:0,seen:false,amnesty:9,paintProgress:0,lastSeen:null,heatTime:0,patrolClock:0,dispatchClock:0,searchAge:0};
+ if(isCircuitRace(index)||isRallyRace(index)) {
+   let n=Math.ceil(p.length/(isCircuitRace(index)?100:86));
+   for(let i=1;i<=n;i++)race.targets.push({...p.at(i*p.length/n),s:i*p.length/n});
+ }
+ opponents=[];
+ if(index===0){race.nextStreet=elapsedSim+95+50*abs(sin(elapsedSim+.54));if(profile.traffic!==false)trafficSpawn();patrolSpawn()}
+ if(isCircuitRace(index))for(let i=0;i<3;i++) {
+   let s=8+i*8, lane=(i%2===0?1:-1)*2.45;
+   let o=spawn(p.at(s,lane),[1,2,0][i]);Object.assign(o,{s,lane,pace:1+i*.082,finished:false,paint:[2,3,1][i]});opponents.push(o)
+ }
+ if(index===4){
+   race.wanted=2;race.amnesty=0;markSeen(race,player);
+   for(let i=0;i<2;i++){
+     let o=makeCop(boulevard.at(304-i*12,i?2.5:-2.5),1);opponents.push(o)
+   }
+   if(profile.autoClock){weatherState.hour=21.4;weatherState.hTo=null}
+ }
+ if(index===3&&profile.autoClock){weatherState.hour=18.5;weatherState.hTo=null}
+ stage=free?'drive':'count';simulationTick=0;message.left=0;startReplay();resetView();resetFx();releaseKeys();
+ if(free)note(zone(player.x,player.z),'Freie Fahrt',2.45)
+}
+function resetCar(){
+ if(!race)return;
+ const r=race,cp=r.cp>0?r.targets[r.cp-1]:null;
+ let pt;
+ if(r.targets.length)pt=cp||r.start;
+ else {let n=nearest(player.x,player.z,-1,true);pt=n.r.at(n.s);if(cos(pt.a-player.a)<0)pt.a+=PI}
+ let charge=player.nitro,wear={dirt:player.dirt||0,bodyWet:player.bodyWet||0,damage:player.damage,frontDamage:player.frontDamage,rearDamage:player.rearDamage,leftDamage:player.leftDamage,rightDamage:player.rightDamage,steerDamage:player.steerDamage};player=spawn(pt);Object.assign(player,wear);player.nitro=charge;
+ r.chain=0;r.grace=0;r.held=0;r.reverse=0;if(r.index!==0)r.t+=3;
+ resetCinematic();resetView();resetFx(true);note('Zurück auf der Strecke',r.index?'3 s Zeitstrafe':'',1.5)
+}
+function routeProgress(){
+ if(!race?.targets.length)return 0;
+ const r=race,p0=r.targets[r.cp-1]||r.start,p1=r.targets[r.cp];
+ if(!p1)return r.run.route.length;
+ let u=clamp(1-dist2(player,p1)/max(1,dist2(p0,p1)));
+ return mix(p0.s||0,p1.s,u);
+}
+const place=()=>isCircuitRace(race?.index)?1+opponents.filter(o=>o.finished||o.s>routeProgress()).length:1;
+function endEvent(win,why){
+ const r=race,run=r.run;let t=r.t;const resultPlace=place();
+ let pay=win?run.pay:(isCircuitRace(r.index)?[0,0,2400,1850,1250][resultPlace]:floor(run.pay*.18*clamp(r.distance/800)));
+ let score=r.index===3?floor(r.drift):t;
+ let best=profile.best[run.id],pb=!best||(r.index===3?score>best:score<best);
+ if(r.index===2&&pb)finishReplay();
+ if((win||isCircuitRace(r.index)||isRallyRace(r.index)||r.index===3)&&pb)profile.best[run.id]=score;
+ profile.credits+=pay;
+ record={win,why,pay,amount:r.index===3?money(score)+' Pkt.':timeLabel(t),pb:pb&&profile.best[run.id]===score};
+ stage='result';resetCinematic();saveGame();showResults();releaseKeys()
+}
+function updateRivals(dt){
+ let p=race.run.route;
+ for(let i=0;i<opponents.length;i++){
+   let o=opponents[i];if(o.finished)continue;
+   const bend=abs(angle(p.at(o.s+54).a-p.at(o.s+7).a));
+   const goal=clamp(38-24*bend,13,37)*o.pace;
+   o.speed=clamp(o.speed+clamp(goal-o.speed,-12*dt,6.7*o.pace*dt),0,50);
+   o.s+=o.speed*dt;
+   if(o.s>=p.length){o.finished=true;o.finishTime=race.t;continue}
+   let pos=p.at(o.s,o.lane+sin(o.s*.02+i)*.47);
+   Object.assign(o,pos);o.y=height(o.x,o.z);o.vx=sin(o.a)*o.speed;o.vz=-cos(o.a)*o.speed;
+   o.spin+=o.speed*dt/.355;o.braking=o.speed>goal+1;
+ }
+}
+// Fictional arcade damage: relative collision speed drives wear on the
+// police vehicle. Debounce overlapping contact circles to avoid double hits.
+const COP_DURABILITY=118;
+const heatCopCap=level=>[0,3,4,6,8,11,14][clamp(level,0,6)]||2;
+const policeClasses=[{name:'Patrouille',id:1,hp:136,cap:1},{name:'Interceptor',id:2,hp:156,cap:1.15},{name:'Straßensperre',id:4,hp:195,cap:.95},{name:'Schwerer Einsatz-SUV',id:4,hp:460,cap:1.05},{name:'Landpatrouille Pickup',id:4,hp:300,cap:.98},{name:'Gepanzerter Einsatzwagen',id:4,hp:610,cap:.92},{name:'Gelände-Spezialeinheit',id:4,hp:390,cap:1.06},{name:'Schwerer Rammschutz-Pickup',id:4,hp:535,cap:1.02}];
+function makeCop(p,kind=0){
+ const c=policeClasses[kind],t={...standard(c.id),engine:kind?2:1,brakes:1,driveTrain:1,neon:5,tyre:kind===4||kind===6||kind===7?1:standard(c.id).tyre},o=spawn(p,c.id,t);
+ // Roadworthy pursuit setup: slightly heavier and better planted, not invulnerable.
+ const spec=o.spec;spec.mass*=1.12;spec.acc*=1.10;spec.limit*=1.065;spec.grip*=1.12;spec.balance*=.86;spec.turn*=1.075;
+ if(kind>=3){Object.assign(o.spec,{mass:[0,0,0,3300,2650,4050,2820,3620][kind],base:2.96,limit:kind===5?61:kind===6?70:68,acc:kind===5?9.5:kind===6?11.8:11.2,grip:kind===6?1.32:1.23,hp:kind===5?560:kind===7?540:465,turn:kind===5?.86:kind===6?1.09:.96});o.heavyPolice=true;o.offroadPolice=kind===4||kind===6||kind===7;o.spec.offroadPolice=o.offroadPolice;t.wing=0;t.kit=0;t.rim=10}
+ return Object.assign(o,{police:true,copClass:kind,tune:t,integrity:c.hp,maxIntegrity:c.hp,damage:0,stuck:0,memory:0,paint:0});
+}
+// Spawn only beyond the immediate camera frustum or behind actual occluders.
+// The camera can be turned independently of the vehicle, including rear view.
+function policeSpawnHidden(p,v=player,cam=(typeof gpu!=='undefined'?gpu?.cam:null),strict=false){
+ const d=dist2(p,v);if(d<70)return false;
+ const py=driveHeight(p.x,p.z)+1.0;
+ if(opponents.some(o=>!o.finished&&dist2(o,p)<10)||solidPointBlocked(p.x,py,p.z,1.1))return false;
+ if(d>262&&!strict)return true;
+ let eye,heading,cone;
+ if(cam?.eye&&cam?.target&&hypot(cam.eye[0]-v.x,cam.eye[2]-v.z)<32){
+   eye=cam.eye;heading=atan2(cam.target[0]-eye[0],eye[2]-cam.target[2]);
+   const aspect=clamp((typeof gpu!=='undefined'?gpu?.gl?.drawingBufferWidth/max(1,gpu?.gl?.drawingBufferHeight):1.6)||1.6,.55,2.5);
+   cone=Math.atan(Math.tan((cam.fov||.95)*.5)*aspect)+.18;
+ }else{heading=v.a+(typeof cameraTurn==='number'?cameraTurn:0)+(typeof lookingBack!=='undefined'&&lookingBack?PI:0);cone=1.16;eye=[v.x,v.y+2.1,v.z]}
+ if(abs(angle(atan2(p.x-eye[0],eye[2]-p.z)-heading))>cone)return true;
+ const from={x:eye[0],y:eye[1],z:eye[2]},to={x:p.x,y:py,z:p.z};
+ if(sightBlocked(from,to,0,0))return true;
+ const n=max(2,Math.ceil(hypot(to.x-from.x,to.z-from.z)/6));
+ for(let i=1;i<n;i++){const f=i/n;if(height(mix(from.x,to.x,f),mix(from.z,to.z,f))>mix(from.y,to.y,f)+.6)return true}
+ return false
+}
+// Track the actual crossing of a spawned barrier, not just a collision
+// or a nearby player. All distances are in the fictional game world.
+function roadblockCrossings(r,v){
+ for(const block of r.roadblocks||[]){
+   if(block.breached||elapsedSim-block.at>34)continue;
+   const q=localAt(block.point,v.x,v.z),last=block.previous;
+   block.previous={f:q.f,s:q.s,x:v.x,z:v.z,y:v.y};
+   if(!last||hypot(v.x-last.x,v.z-last.z)>24||abs(v.y-block.y)>3||abs(last.y-block.y)>3)continue;
+   if(!block.approach&&abs(q.f)<20&&abs(q.s)<block.width+2&&abs(last.f)>1.2)block.approach=sign(last.f);
+   if(abs(q.f)>35)block.approach=0;
+   const crossed=block.approach&&sign(q.f)===-block.approach&&abs(q.f)>2.2&&abs(q.f)<16&&abs(q.s)<block.width+.6;
+   if(!crossed||!block.members.some(o=>elapsedSim-(o.blockHitAt??-99)<8))continue;
+   block.breached=true;block.breachedAt=elapsedSim;
+   if(typeof policeRadioEvent==='function')policeRadioEvent('breach',{position:block.point,unit:block.members.find(policeReady),seen:!!r.seen});
+   note('Straßensperre durchbrochen','Fahndung',1.8);
+ }
+ r.roadblocks=(r.roadblocks||[]).filter(b=>elapsedSim-b.at<35&&!b.breached);
+}
+function roadblockTick(dt){
+ if(!race||race.index!==0||race.wanted<3||!race.lastSeen)return;
+ const r=race;roadblockCrossings(r,player);r.blockClock=(r.blockClock||0)+dt;
+ const cap=r.wanted>=6?3:r.wanted>=4?2:1,interval=r.wanted>=6?6.5:r.wanted>=5?8.5:12;
+ if(r.blockClock<interval||!r.seen||(r.roadblocks||[]).length>=cap)return;
+ r.blockClock=0;
+ const known=r.lastSeen,rd=nearest(known.x,known.z,-1,true);
+ if(!rd.r||rd.r.width<4.6||rd.r.ground&&r.wanted<4)return;
+ const route=rd.r,dir=cos(angle(known.a-route.at(rd.s).a))>0?1:-1;
+ if(opponents.filter(o=>policeReady(o)&&!o.patrol).length+2>heatCopCap(r.wanted)+2*cap)return;
+ let station=null;
+ for(const distance of [145,190,235,280,330,390,455]){
+   const q=rd.s+dir*distance;if(!route.closed&&(q<15||q>route.length-15))continue;
+   const p=route.at(q);
+   if(dist2(p,player)>475||tunnelAt(p.x,p.z)>.1||!policeSpawnHidden(p,player,undefined,true)||roundaboutAt(p.x,p.z,14))continue;
+   if((r.roadblocks||[]).some(b=>dist2(b.point,p)<90))continue;
+   if([-1,1].every(side=>policeSpawnHidden(route.at(q,side*(route.width-2.15)),player,undefined,true))){station=q;break}
+ }
+ if(station==null){r.blockClock=max(0,interval-2);return}
+ const point=route.at(station),block={at:elapsedSim,point,width:route.width,y:driveHeight(point.x,point.z),members:[],previous:null,approach:0,breached:false};
+ for(const side of [-1,1]){
+   const q=route.at(station,side*(route.width-2.15));q.a+=PI/2;
+   const kind=route.ground?6:r.wanted>=6?(side<0?5:7):r.wanted>=5?3:2;
+   const o=makeCop(q,kind);Object.assign(o,{roadblock:true,blockAt:elapsedSim});opponents.push(o);block.members.push(o);
+ }
+ (r.roadblocks??=[]).push(block);
+ if(typeof policeRadioEvent==='function')policeRadioEvent('roadblock',{position:point,more:r.roadblocks.length>1});
+ note('Straßensperre voraus','Fahndung',1.9)
+}
+
+function policeReady(o){return !!o.police&&!o.wreck&&!o.finished}
+// Strong off-centre impacts inject angular momentum into the entire wreck.
+function policeFlipImpact(o,h){
+ const lateral=h.nx*cos(o.a)+h.nz*sin(o.a);
+ if(o.heavyPolice)return abs(lateral)>.72&&h.impact>=(o.copClass===5?39:32);
+ const extra=o.copClass==null?0:4;
+ return h.impact>=31+extra||h.impact>=16.5+extra&&abs(lateral)>.55
+}
+function startPoliceFlip(o,h){
+ if(o.flip&&!o.flip.settled||elapsedSim-(o.lastFlipAt??-99)<.5)return;
+ o.lastFlipAt=elapsedSim;
+ const lateral=h.nx*cos(o.a)+h.nz*sin(o.a),dir=sign(lateral)||sign(o.rot)||1;
+ o.flip={r:o.flip?.r||0,vr:dir*clamp(2.65+h.impact*.17,5.1,12.5),p:0,vp:clamp((h.nx*sin(o.a)-h.nz*cos(o.a))*h.impact*.044,-1.5,1.5),hop:.06,vy:clamp(1.5+(h.impact-13)*.135,1.9,5.5),age:0,settled:false,dir,contacts:0};
+ o.vy=o.flip.vy;o.air=.06;o.drift=0;o.brakeForce=0;o.handbrake=false;o.burnout=0;o.roll=0;o.pitch=0;o.heave=0;
+}
+function advancePoliceFlip(o,dt){
+ const f=o.flip;
+ f.age+=dt;
+ if(!f.settled){
+   const oldHop=f.hop;
+   f.vy-=9.81*dt;f.hop+=f.vy*dt;
+   f.r+=f.vr*dt;f.p=clamp(f.p+f.vp*dt,-.42,.42);
+   f.vr*=Math.exp(-dt*(f.hop>.02?.38:1.56));f.vp*=Math.exp(-dt*2.6);f.p*=Math.exp(-dt*1.45);
+   if(f.hop<=0){
+     if(oldHop>0&&f.vy<-1.25){
+       f.contacts++;f.vy=-f.vy*(f.contacts<3?.28:.13);f.vr*=.68;
+       if(dist2(o,player)<75){if(typeof emitCrashSparks==='function')emitCrashSparks(o,clamp(abs(f.vr)*2.6+abs(f.vy)*4,5,16),0,0,false);if(typeof crashSound==='function')crashSound(clamp(abs(f.vr)*2.4+abs(f.vy)*5,5,17),o)}
+     }else f.vy=0;
+     f.hop=0;
+   }
+   // At low energy the body falls onto its nearest supporting face.
+   if(f.hop<=.025&&(abs(f.vr)<1.1||f.age>3.4)){
+     if(f.target==null)f.target=round(f.r/(PI/2))*(PI/2);
+     f.r=expTo(f.r,f.target,8,dt);f.p=expTo(f.p,0,10,dt);f.vr=0;f.vp=0;f.hop=f.vy=0;
+     if(abs(f.r-f.target)<.012){f.r=f.target;f.p=0;f.settled=true}
+   }
+ }
+ const damping=Math.exp(-dt*(f.hop>.05?.38:f.settled?3.7:1.85));
+ o.vx*=damping;o.vz*=damping;o.speed=hypot(o.vx,o.vz);
+ if(o.speed<.09){o.vx=o.vz=o.speed=0}
+ const yaw=o.rot||0;o.a=angle(o.a+yaw*dt);o.rot=yaw*Math.exp(-dt*3);
+ o.x=clamp(o.x+o.vx*dt,-WEDGE,WEDGE);o.z=clamp(o.z+o.vz*dt,-WEDGE,WEDGE);
+ o.air=f.hop;if(o.speed>.1||!f.settled)o.ground=surface(o.x,o.z);
+ if(o.speed>.1)for(const j of [-.95,.95]){const x=o.x+j*sin(o.a),z=o.z-j*cos(o.a);for(const b of solidGrid.get(gridKey(x,z))||[])collide(o,x,z,.95,b)}
+ o.y=driveHeight(o.x,o.z,o.y)+f.hop;o.vy=f.vy;o.u=o.vx*sin(o.a)-o.vz*cos(o.a);
+ o.spin=wrap(o.spin+o.speed*dt*.6,TAU);o.drift=0;o.roll=0;o.pitch=0;o.heave=0;
+}
+function damagePolice(o,impact,byPlayer=false,contact=null){
+ if(!policeReady(o)||!Number.isFinite(impact)||impact<4.8)return false;
+ const now=elapsedSim;
+ if(now-(o.lastDamageAt??-99)<.27)return false;
+ o.lastDamageAt=now;
+ const durability=o.maxIntegrity||COP_DURABILITY;
+ const hazard=contact?.environmentHazard||0,lateral=contact?abs(contact.nx*cos(o.a)+contact.nz*sin(o.a)):0;
+ const reinforce=o.heavyPolice&&hazard<3,front=reinforce&&lateral<.48;
+ const damage=hazard>=3?clamp((impact-3)*(hazard>=4?7.8:5.7),3,durability):reinforce?clamp((impact-4)*(front?1.55:2.2),3,durability*(front?.17:.26)):clamp((impact-4)*(o.copClass==null?3.45:3.22),3,78);
+ const remaining=clamp((o.integrity??durability)-damage,0,durability);
+ // Heavy vehicles retain their structural integrity on the first hit.
+ // A catastrophic lateral rollover requires both substantial momentum
+ // and existing damage. Frontal contact never forces a rollover.
+ const flip=byPlayer&&contact&&!hazard&&policeFlipImpact(o,contact)&&(!o.heavyPolice||remaining<durability*.24);
+ o.integrity=flip?0:remaining;
+ o.damage=1-o.integrity/durability;
+ if(contact)applyDirectionalDamage(o,impact,contact.nx*(byPlayer&&!hazard?-1:1),contact.nz*(byPlayer&&!hazard?-1:1));
+ if(byPlayer&&race?.index===0){
+   if(o.patrol){o.patrol=false;o.traffic=false;o.stuck=0;o.memory=0}
+   if(!race.wanted){race.wanted=1;race.amnesty=0;race.heatTime=0}
+   markSeen(race,player);
+ }
+ if(o.integrity>0){if(typeof policeRadioEvent==='function')policeRadioEvent('unitDamage',{unit:o});return true}
+ o.wreck=true;o.patrol=false;o.traffic=false;o.knows=false;o.wreckAt=now;o.boosting=false;o.braking=false;o.memory=0;o.stuck=0;
+ o.vx*=flip?.85:.55;o.vz*=flip?.85:.55;o.rot*=.35;
+ if(flip){startPoliceFlip(o,contact);o.rot+=clamp((contact.nx*cos(o.a)+contact.nz*sin(o.a))*.8,-.8,.8)}
+ if(race){race.disabledUnits=(race.disabledUnits||0)+1;if(byPlayer)note('Streifenwagen außer Gefecht','',1.3)}
+ if(typeof policeRadioEvent==='function')policeRadioEvent('unitDown',{unit:o});
+ if(dist2(o,player)<75){
+   if(typeof emitCrashSparks==='function')emitCrashSparks(o,max(impact,18),0,0,true);
+   if(typeof crashSound==='function')crashSound(max(18,impact),o);
+   if(byPlayer||dist2(o,player)<24)startCinematic('police',o,impact,contact?.nx||0,contact?.nz||0)
+ }
+ return true
+}
+const WRECK_LIFETIME=150;
+function wreckInView(o,v=player,cam=(typeof gpu!=='undefined'?gpu?.cam:null)){
+ const points=[o,...(o.trailer?[o.trailer]:[])],maxRange=o.traffic?180:244;
+ if(points.some(p=>dist2(p,v)<28))return true;
+ let eye,heading,cone;
+ if(cam?.eye&&cam?.target){
+   if(hypot(cam.eye[0]-v.x,cam.eye[2]-v.z)>35)return true;
+   eye=cam.eye;heading=atan2(cam.target[0]-eye[0],eye[2]-cam.target[2]);
+   const aspect=clamp((typeof gpu!=='undefined'?gpu?.gl?.drawingBufferWidth/max(1,gpu?.gl?.drawingBufferHeight):1.8)||1.8,.55,3.5);
+   cone=Math.atan(Math.tan((cam.fov||.95)*.5)*aspect)+.20;
+ }else{eye=[v.x,v.y+2,v.z];heading=v.a+(typeof cameraTurn==='number'?cameraTurn:0)+(typeof lookingBack!=='undefined'&&lookingBack?PI:0);cone=1.30}
+ return points.some(p=>dist2(p,v)<maxRange&&abs(angle(atan2(p.x-eye[0],eye[2]-p.z)-heading))<cone+Math.atan2(o.truck?7:3,max(1,hypot(p.x-eye[0],p.z-eye[2]))));
+}
+function cleanupWrecks(){
+ // Recheck every simulated second. Old wrecks must remain out of the
+ // camera's padded field of view for three seconds before removal.
+ const kept=[];
+ for(const o of opponents){
+   if(!o.wreck&&!o.crashed){kept.push(o);continue}
+   const age=elapsedSim-(o.wreckAt??o.crashAt??elapsedSim);
+   if(age<WRECK_LIFETIME||o===cinematic?.target||o.speed>.20||o.flip&&!o.flip.settled||wreckInView(o)){o.hiddenWreckSince=null;kept.push(o);continue}
+   o.hiddenWreckSince??=elapsedSim;
+   if(elapsedSim-o.hiddenWreckSince<3){kept.push(o);continue}
+   for(const car of opponents)if(car.followVehicle===o||car.followTarget===o||car.followTarget===o.trailer){car.followTarget=null;car.followVehicle=null;car.goal=null}
+ }
+ opponents=kept
+}
+function moveWrecks(dt){
+ for(const o of opponents)if(o.wreck){
+   o.knows=false;o.braking=false;o.boosting=false;
+   if(o.flip){advancePoliceFlip(o,dt);continue}
+   if(o.speed>.10||o.air>0||hypot(o.vx,o.vz)>.10){
+     drive(o,{gas:0,brake:0,steer:0,hand:false},dt,weights()[3]);
+     const damp=Math.exp(-dt*2.1);o.vx*=damp;o.vz*=damp;o.speed=hypot(o.vx,o.vz);
+   }else{o.vx=o.vz=o.speed=o.u=0;o.rot=0;o.steer=0}
+ }
+ if(simulationTick%120===0)cleanupWrecks();
+}
+// A single mass-weighted body contact per pair per step. Overlapping
+// capsule samples are gathered before applying an impulse, preventing
+// four separate pushes or double damage from the same physical collision.
+function truckContactSamples(v){
+ if(!v.truck){const w=clamp(vehicleShape(v.id,v.tune||standard(v.id)).width-.05,.78,1.19),l=models[v.id].base*.43;return [-l,0,l].map(d=>({x:v.x+sin(v.a)*d,z:v.z-cos(v.a)*d,y:v.y+.65,r:w}))}
+ const parts=[{pose:v.truckPose||tractorPose(v),zs:[-1.6,0,1.6],r:1.16},...(v.trailer?[{pose:v.trailer,zs:[-4.3,-2.1,0,2.1,4.3],r:1.28}]:[])];
+ return parts.flatMap(q=>q.zs.map(z=>({...truckPoint(q.pose,0,q.pose===v.trailer?1.7:1.15,z),r:q.r})))
+}
+function truckVehicleContact(a,b){
+ if(dist2(a,b)>24)return null;
+ const A=truckContactSamples(a),B=truckContactSamples(b),rvx=a.vx-b.vx,rvz=a.vz-b.vz;let hit=null;
+ for(const p of A)for(const q of B){
+   if(abs(p.y-q.y)>2.05)continue;const dx=p.x-q.x,dz=p.z-q.z,d=hypot(dx,dz),depth=p.r+q.r-d;
+   if(depth<=0||hit&&hit.depth>=depth)continue;
+   const nx=d>.001?dx/d:cos(a.a),nz=d>.001?dz/d:sin(a.a);
+   hit={nx,nz,depth,impact:max(0,-rvx*nx-rvz*nz)}
+ }
+ if(!hit)return null;
+ const {nx,nz,depth,impact}=hit,m=a.truck?7800:a.spec?.mass||1400,n=b.truck?7800:b.spec?.mass||1400,am=n/(n+m),bm=1-am,push=max(0,depth-.01)*.85;
+ a.x+=nx*push*am;a.z+=nz*push*am;b.x-=nx*push*bm;b.z-=nz*push*bm;
+ if(impact>.02){const impulse=impact*1.16;a.vx+=nx*impulse*am;a.vz+=nz*impulse*am;b.vx-=nx*impulse*bm;b.vz-=nz*impulse*bm;for(const v of [a,b]){v.speed=hypot(v.vx,v.vz);v.u=v.vx*sin(v.a)-v.vz*cos(v.a);v.hit=max(v.hit||0,clamp(impact/30));if(v.truck&&!v.flip)updateTrailer(v,0)}}
+ return hit
+}
+function vehicleContact(a,b){
+ if(a.truck||b.truck)return truckVehicleContact(a,b);
+ if(abs(a.y-b.y)>1.55||dist2(a,b)>5.7)return null;
+ const shape=v=>v.heavyPolice?{r:1.10,l:1.38}:{r:clamp(vehicleShape(v.id,v.tune||standard(v.id)).width-.05,.78,1.19),l:models[v.id].base*.43};
+ const A=shape(a),B=shape(b),m=a.spec?.mass||1400,n=b.spec?.mass||1400;let hit=null;
+ for(const i of [-A.l,0,A.l])for(const j of [-B.l,0,B.l]){
+   const x=a.x+sin(a.a)*i-b.x-sin(b.a)*j,z=a.z-cos(a.a)*i-b.z+cos(b.a)*j,d=hypot(x,z),depth=A.r+B.r-d;
+   if(depth<=0||hit&&depth<=hit.depth)continue;
+   const rvx=a.vx-b.vx,rvz=a.vz-b.vz,l=hypot(rvx,rvz);
+   const nx=d>.001?x/d:l>.01?-rvx/l:sin(a.a),nz=d>.001?z/d:l>.01?-rvz/l:-cos(a.a);
+   hit={nx,nz,depth,impact:max(0,-rvx*nx-rvz*nz)}
+ }
+ if(!hit)return null;
+ const {nx,nz,depth,impact}=hit,am=n/(m+n),bm=m/(m+n),push=max(0,depth-.005)*.84;
+ a.x+=nx*push*am;a.z+=nz*push*am;b.x-=nx*push*bm;b.z-=nz*push*bm;
+ if(impact>.02){
+   const impulse=impact*(a.heavyPolice||b.heavyPolice?1.055:1.12);
+   a.vx+=nx*impulse*am;a.vz+=nz*impulse*am;b.vx-=nx*impulse*bm;b.vz-=nz*impulse*bm;
+   a.rot*=.78;b.rot*=.78;
+   for(const v of [a,b]){v.speed=hypot(v.vx,v.vz);v.u=v.vx*sin(v.a)-v.vz*cos(v.a);v.hit=max(v.hit||0,clamp(impact/25))}
+ }
+ return hit
+}
+// Ordinary traffic survives sideswipes and small collisions; only a heavy
+// impact or accumulated damage stops it. Cooldown prevents one contact from
+// being counted dozens of times at 120 Hz.
+function damageCivilian(o,impact,nx=0,nz=0){
+ if(o.crashed||o.wreck||impact<4.5||elapsedSim-(o.lastCivilImpact??-99)<.32)return false;
+ o.lastCivilImpact=elapsedSim;
+ o.damage=clamp((o.damage||0)+(impact-4)*.0125,0,.96);
+ applyDirectionalDamage(o,impact,nx,nz);
+ o.hit=max(o.hit||0,clamp(impact/29));
+ o.braking=true;
+ o.recoveryUntil=elapsedSim+1.45;
+ const lateral=abs(nx*cos(o.a)+nz*sin(o.a)),flip=impact>=(o.truck?39:32)||impact>=(o.truck?27:21)&&lateral>.66;
+ if(flip||impact>=34||o.damage>=.84){
+   o.crashed=true;o.crashAt=elapsedSim;o.rot+=nx*.25;o.cleanApproach=-99;
+   if(flip){o.damage=max(o.damage,.78);startPoliceFlip(o,{impact,nx,nz});if(o.truck){o.flip.vr*=.71;o.flip.vy*=.7;updateFlippedTruck(o,0)}}
+ }
+ if(impact>11&&typeof emitCrashSparks==='function')emitCrashSparks(o,impact,-nx,-nz);
+ return true
+}
+function collidePlayerCars(v){
+ for(const o of opponents)if(!o.finished&&(o.truck||abs(o.y-v.y)<1.65)&&dist2(o,v)<(o.truck?16:5.7)){
+   const strongest=vehicleContact(v,o);
+   if(!strongest||strongest.impact<.1)continue;
+   registerPlayerImpact(strongest.impact,strongest.nx,strongest.nz);
+   if(o.traffic&&!o.police)damageCivilian(o,strongest.impact,-strongest.nx,-strongest.nz);
+   if(o.police){
+     const h=strongest;
+     if(o.roadblock&&h.impact>2.8)o.blockHitAt=elapsedSim;
+     if(o.wreck&&policeFlipImpact(o,h))startPoliceFlip(o,h);
+     else damagePolice(o,h.impact,true,h)
+   }
+ }
+}
+function collidePoliceTraffic(){
+ // Only check active police versus nearby civilian cars; capped police
+ // population and broad phase keep the 120 Hz simulation predictable.
+ for(const cop of opponents)if(cop.police&&!cop.finished&&!cop.flip&&dist2(cop,player)<170)
+   for(const car of opponents)if(car!==cop&&car.traffic&&!car.police&&!car.finished&&dist2(cop,car)<(car.truck?16:5.7)){
+     const h=vehicleContact(cop,car);
+     if(h&&h.impact>7){
+       if(!cop.wreck)damagePolice(cop,h.impact,false,h);
+       damageCivilian(car,h.impact,-h.nx,-h.nz)
+     }
+   }
+}
+// Fictional arcade air support. Only a visible player updates dispatch; a
+// covered vehicle is not picked up by the aerial camera.
+function aerialLineClear(h,point,pad=1.2){
+ if(sightBlocked(h,point,-.7,pad))return false;
+ const n=max(2,Math.ceil(dist2(h,point)/12));
+ for(let i=1;i<n;i++){const t=i/n;if(height(mix(h.x,point.x,t),mix(h.z,point.z,t))>mix(h.y-.7,point.y+pad,t)+.18)return false}
+ return true
+}
+const HELI_TRACK_RATE=84;
+function updateHelicopter(dt){
+ const r=race,v=player;if(!r||r.wanted<4){helicopter=null;return false}
+ const known=r.lastSeen;if(!known)return false;
+ if(!helicopter){
+   const a=known.a+.52,x=clamp(known.x+sin(a)*102,-WEDGE+20,WEDGE-20),z=clamp(known.z-cos(a)*102,-WEDGE+20,WEDGE-20);
+   helicopter={x,z,y:height(x,z)+39,a:angle(a+PI),vx:0,vz:0,rotor:0,seen:false,orbit:a,aim:{x:known.x,z:known.z},aimClock:0,beamClear:false};note('Luftunterstützung','Fahndung',1.8)
+ }
+ const h=helicopter;
+ // The only target position used in flight is the dispatch record.
+ // Move the orbit centre ahead of the LAST confirmed velocity, never a hidden player.
+ const age=max(0,r.t-known.at),lead=clamp(.56-age*.42,0,.56);
+ // Fly visibly ahead of the last observed driving direction. On a loss
+ // of contact, fall back to an expanding search orbit around that record.
+ const fresh=age<1.7,heading=(known.speed||0)>4?atan2(known.vx,-known.vz):known.a;
+ const desiredOrbit=heading+sin(r.t*.26)*.34+.09;
+ h.orbit=angle(h.orbit+(fresh?angle(desiredOrbit-h.orbit)*min(1,dt*1.5):dt*.27));
+ const radius=fresh?clamp(103-(known.speed||0)*.12,91,105):min(103,76+age*2.5);
+ const targetX=clamp(known.x+(known.vx||0)*lead+sin(h.orbit)*radius,-WEDGE+20,WEDGE-20),targetZ=clamp(known.z+(known.vz||0)*lead-cos(h.orbit)*radius,-WEDGE+20,WEDGE-20);
+ const dx=targetX-h.x,dz=targetZ-h.z,d=hypot(dx,dz)||.001,cap=min(71,d*2.6);
+ h.vx=expTo(h.vx||0,dx/d*cap,3.9,dt);h.vz=expTo(h.vz||0,dz/d*cap,3.9,dt);
+ h.x=clamp(h.x+h.vx*dt,-WEDGE+20,WEDGE-20);h.z=clamp(h.z+h.vz*dt,-WEDGE+20,WEDGE-20);
+ const floorY=max(height(h.x,h.z)+26,height(clamp(h.x+h.vx*.6,-WEDGE+20,WEDGE-20),clamp(h.z+h.vz*.6,-WEDGE+20,WEDGE-20))+24);
+ h.y=max(height(h.x,h.z)+20,expTo(h.y,max(floorY,known.y+28)+sin(r.t*.36)*1.65,3.4,dt));
+ h.a=angle(h.a+angle(atan2(h.vx,-h.vz)-h.a)*clamp(dt*2.6));h.rotor=wrap(h.rotor+dt*43,TAU);
+ h.covered=overheadCover(v.x,v.z,v.y);
+ h.seen=!h.covered&&dist2(h,v)<152&&v.y<h.y-4&&aerialLineClear(h,v);
+ // Gimbal uses a short velocity prediction to compensate its physical lag.
+ // There is still bounded movement and a small search drift, not a perfect lock.
+ h.aimClock=(h.aimClock||0)-dt;
+ if(h.aimClock<=0||!h.aimTarget||h.aimSeen!==h.seen){
+   const point=h.seen?v:known,search=h.seen?.85:10+min(12,age*1.2),predict=h.seen?.16:0;
+   h.aimTarget={x:clamp(point.x+(point.vx||0)*predict+sin(r.t*.91+1.3)*search,-WEDGE+10,WEDGE-10),
+      z:clamp(point.z+(point.vz||0)*predict+cos(r.t*.73)*search,-WEDGE+10,WEDGE-10)};
+   h.aimSeen=h.seen;h.aimClock=h.seen?.075:.35
+ }
+ const aim=h.aim??(h.aim={x:known.x,z:known.z}),ex=h.aimTarget.x-aim.x,ez=h.aimTarget.z-aim.z,span=hypot(ex,ez);
+ const shift=min(span,dt*HELI_TRACK_RATE,span*(1-Math.exp(-dt*(h.seen?9:3.5))));
+ if(span>.001){aim.x+=ex/span*shift;aim.z+=ez/span*shift}
+ aim.y=driveHeight(aim.x,aim.z)+.3;
+ h.beamClear=!overheadCover(aim.x,aim.z,aim.y)&&dist2(h,aim)<162&&aerialLineClear(h,aim,.3);
+ h.lampPower=expTo(h.lampPower||0,h.beamClear?1:0,7,dt);
+ return h.seen
+}
+// Use road look-ahead for distant turns on the same route. This prevents
+// pursuit vehicles from trying to drive straight through a mountain bend.
+function pursuitRoadAim(o,location,d){
+ if(d<35)return null;
+ if(!o.roadAim||elapsedSim-o.roadAim.at>.17){
+   const from=nearest(o.x,o.z,-1,true),to=nearest(location.x,location.z,-1,true);
+   let aim=null;
+   if(from.r&&from.r===to.r&&from.d<from.r.width+4&&to.d<to.r.width+5){
+     const path=from.r,delta=path.closed?wrap(to.s-from.s+path.length/2,path.length)-path.length/2:to.s-from.s;
+     if(abs(delta)>25){
+       const direction=sign(delta),look=clamp(o.speed*.72+14,17,42);
+       aim=trafficPoint(path,from.s+direction*min(abs(delta),look),direction)
+     }
+   }
+   o.roadAim={at:elapsedSim,aim}
+ }
+ return o.roadAim.aim
+}
+// Fictional arcade pursuit roles. Targets are local game-world offsets
+// around the last confirmed moving car. Steering/braking still go through
+// drive(), and every contact still uses the usual vehicle collision model.
+function releaseContainment(r,cops){
+ if(!r.containment)return;
+ for(const o of r.containment.valid)o.pursuitRole=null;
+ for(const o of cops)o.pursuitRole=null;
+ r.containment=null
+}
+function containmentBasis(known){
+ const speed=hypot(known.vx||0,known.vz||0),a=speed>3.4?atan2(known.vx,-known.vz):known.a||0;
+ return {x:known.x,z:known.z,y:known.y,a,speed,fx:sin(a),fz:-cos(a),sx:cos(a),sz:sin(a)}
+}
+function containmentPoint(b,f,s){
+ return {x:b.x+b.fx*f+b.sx*s,z:b.z+b.fz*f+b.sz*s}
+}
+function containmentRoom(b,v){
+ const n=nearest(b.x,b.z),deck=bridgeAt(b.x,b.z),onDeck=deck&&abs(bridgeDeckHeight(deck.b,deck.s,b.x,b.z)-b.y)<2.5;
+ let left=true,right=true;
+ // Keep the formation on the correct road level and leave enough road
+ // surface for a whole car, especially on viaducts and narrow rally tracks.
+ if(onDeck||n.r&&n.d<n.r.width+1.2){
+   const road=onDeck?deck.b.route:n.r,lat=onDeck?deck.lat:n.lat,
+     tangent=road.at(onDeck?deck.s:n.s).a,alignment=cos(angle(b.a-tangent)),width=onDeck?deck.b.width:road.width;
+   if(abs(alignment)>.66){
+     const offset=lat*sign(alignment);
+     left=width+offset>3.45;right=width-offset>3.45
+   }else if(onDeck){left=right=false}
+ }
+ const clear=(f,s)=>{
+   const p=containmentPoint(b,f,s),h=driveHeight(p.x,p.z,b.y);
+   return abs(h-b.y)<2.4&&waterDepth(p.x,p.z)<.28&&!solidPointBlocked(p.x,h+.65,p.z,.85)
+ };
+ left=left&&clear(0,-2.7)&&clear(min(8,b.speed*.35),-2.7);
+ right=right&&clear(0,2.7)&&clear(min(8,b.speed*.35),2.7);
+ return {left,right,front:clear(6+min(6,b.speed*.14),0),rear:clear(-4.4,0)}
+}
+function containmentPlan(r,cops,v,seen){
+ const k=r.lastSeen,heat=r.wanted||1;
+ if(!seen||!k||heat<2||v.air>.6){releaseContainment(r,cops);return null}
+ const b=containmentBasis(k),prev=r.containment,now=elapsedSim;
+ // Cheap live basis each tick; plan geometry/assignment only a few times
+ // per second. Reset immediately on sharp heading reversals / jumps.
+ if(prev&&abs(angle(prev.heading-b.a))<.85&&now-prev.at<.27&&prev.valid.every(o=>policeReady(o)&&!(o.memory>0))){prev.b=b;return prev}
+ const room=containmentRoom(b,v),near=cops.filter(o=>policeReady(o)&&!o.incomingAttack&&!o.roadblock&&!(o.memory>0)&&abs(o.y-b.y)<4.0&&dist2(o,b)<88);
+ const slots={},used=new Set(),old=prev?.slots||{},frontF=5.8+min(6,b.speed*.13),sideS=heat>=5?1.87:heat>=4?2.05:2.38;
+ const shape={front:{f:frontF,s:0},rear:{f:heat>=5?-3.35:heat>=3?-3.9:-4.65,s:0},left:{f:-.3,s:-sideS},right:{f:-.3,s:sideS}};
+ // Stay with assigned units instead of changing role every tick.
+ function pick(role,valid,penalty=()=>0){
+   const target=shape[role];let best=null,bestCost=Infinity;
+   for(const o of near){
+     if(used.has(o))continue;
+     const rel=localAt(b,o.x,o.z),turn=abs(angle(o.a-b.a));
+     if(!valid(rel,turn,o))continue;
+     const cost=hypot((rel.f-target.f)*.8,(rel.s-target.s)*2.8)+turn*9+penalty(rel,o)-(old[role]?.car===o?11:0);
+     if(cost<bestCost){bestCost=cost;best=o}
+   }
+   if(best){used.add(best);slots[role]={...target,role,car:best};return best}
+   return null
+ }
+ // Ahead cars can cut speed; cars still behind may first overtake using an
+ // open side. Do not send a unit through a closed guardrail or tunnel wall.
+ let passSide=0;
+ if(near.length>=2&&room.front&&b.speed>4){
+   const front=pick('front',(q,turn)=>q.f>2&&q.f<62&&turn<1.8||heat>=4&&q.f>-27&&q.f<=2&&turn<.72&&(room.left||room.right),
+     q=>q.f<2?18:0);
+   if(front){const rel=localAt(b,front.x,front.z);if(rel.f<frontF+1.8&&abs(rel.s)>1.7||rel.f<2){
+     passSide=old.front?.car===front&&old.front?.passSide||((room.right&&(!room.left||rel.s>=0))?1:-1);
+     if(passSide>0&&!room.right||passSide<0&&!room.left)passSide=0;
+     slots.front.passSide=passSide
+   }}
+ }
+ if(room.rear)pick('rear',(q,turn)=>q.f<2&&q.f>-83&&turn<2.35,q=>q.f>-.5?8:0);
+ if(heat>=3){
+   // Lower wanted levels may use one flank. At four or more, independent
+   // left/right slots are possible. Reserve an overtake lane for the lead car.
+   const sides=[['left',-1],['right',1]].filter(([role,side])=>room[role]&&passSide!==side);
+   if(heat===3)sides.sort((a,b)=>{
+     const cost=side=>min(999,...near.filter(o=>!used.has(o)).map(o=>{const q=localAt(b,o.x,o.z);return abs(q.s-side*sideS)*2+abs(q.f)*.45}));
+     return cost(a[1])-cost(b[1])
+   });
+   for(const [role,side] of sides){
+     const car=pick(role,(q,turn)=>q.f>-49&&q.f<22&&turn<1.55,q=>q.s*side<-.65?13:0);
+     if(car&&heat===3)break
+   }
+ }
+ if(prev)for(const o of prev.valid)o.pursuitRole=null;
+ for(const o of cops)o.pursuitRole=null;
+ for(const slot of Object.values(slots))slot.car.pursuitRole=slot.role;
+ // Spare units queue behind a working formation instead of all aiming
+ // at the player's centre. Cache reserve targets with the role plan.
+ const reserves=new Map();
+ if(heat>=4&&slots.front&&slots.rear&&(slots.left||slots.right)){
+   for(const o of near){
+     if(used.has(o))continue;
+     const q=localAt(b,o.x,o.z);
+     if(q.f>=-8||q.f<=-46||abs(q.s)>=11||abs(angle(o.a-b.a))>=.85)continue;
+     const side=q.s<0?-1:1,open=side<0?room.left:room.right;
+     reserves.set(o,{role:'reserve',car:o,f:-14-reserves.size*5,s:open?side*2.6:0})
+   }
+ }
+ const plan=r.containment={b,at:now,heading:b.a,slots,room,reserves,valid:[...used]};
+ // Dispatch describes an order, not a guaranteed completed box.
+ if(heat>=3&&slots.front&&slots.rear&&(slots.left||slots.right)&&!r.containmentCalled){
+   r.containmentCalled=now||.001;
+   if(typeof policeRadioEvent==='function')policeRadioEvent('containment')
+ }
+ if(r.containmentCalled&&now-r.containmentCalled>24)r.containmentCalled=0;
+ return plan
+}
+function driveContainment(o,slot,plan,r,dt){
+ const b=plan.b,q=localAt(b,o.x,o.z),heat=r.wanted,role=slot.role,front=role==='front',rear=role==='rear',side=role==='left'||role==='right';
+ let wantF=slot.f,wantS=slot.s;
+ // Front unit passes beside the player's car, then moves into the front
+ // position. It cannot skip across the player if it has not yet overtaken.
+ if(front&&slot.passSide&&q.f<slot.f+1.2){wantF=slot.f+5.5;wantS=slot.passSide*3.15}
+ else if(front){wantF=5.8+min(6,b.speed*.13);wantS=0}
+ if(side){const lateral=abs(q.f)>9?max(abs(wantS),2.65):abs(wantS);wantS=sign(wantS)*lateral}
+ const longError=wantF-q.f,latError=wantS-q.s,align=abs(angle(o.a-b.a)),aligned=align<1.1,
+   moving=b.speed>3.2,far=hypot(longError,latError)>35;
+ let target=containmentPoint(b,wantF,wantS);
+ // For aligned cars use a forward look-ahead, not the angle to a point
+ // beside/behind the bumper: this avoids spinning while side by side.
+ if(aligned&&moving&&!far){
+   const look=clamp(5+o.speed*.31+max(0,longError)*.24,5,22);
+   target=containmentPoint(b,q.f+look,q.s+clamp(latError,-8,8))
+ }else if(far){
+   const roadAim=pursuitRoadAim(o,target,dist2(o,target));if(roadAim)target=roadAim
+ }
+ const dx=target.x-o.x,dz=target.z-o.z,dir=angle(atan2(dx,-dz)-o.a),turn=abs(dir);
+ let desired=b.speed+clamp(longError*.73,-16,28);
+ if(front&&aligned&&q.f>3.6&&q.f<24&&abs(q.s)<2.0&&!slot.passSide){
+   // A real brake input reduces the speed of the front car; no direct
+   // reduction of player velocity. Stronger pursuit levels brake harder.
+   desired=min(desired,b.speed-(heat>=5?7.8:heat>=4?5.0:3.0)+clamp((6-q.f)*.55,-3,2))
+ }
+ if(rear&&aligned&&abs(q.s)<2.1&&q.f<-2.6&&q.f>-12&&heat>=3){
+   // A controlled low-speed nudge; continue using the normal collision
+   // solver rather than welding to the player or forcing its movement.
+   desired=max(desired,b.speed+(heat>=5?3.8:2.2))
+ }
+ if(!aligned||!moving)desired=max(0,min(26,max(desired,sqrt(14*max(0,hypot(longError,latError)-1.6)))));
+ if(turn>1.12)desired=min(desired,10);else if(turn>.52)desired=min(desired,24);else if(turn>.34)desired=min(desired,38);
+ desired=clamp(desired,0,min(o.spec.limit*.99,heat>=4?72:61));
+ // Proportional throttle and brake prevents stuttering in close formation.
+ const e=desired-o.speed,gas=clamp(.15+e*.18),brake=e<-.75&&o.u>.65?clamp(-e*.18,.12,1):0;
+ // Stop instead of going into reverse while holding a slot; existing
+ // recovery remains available to the general pursuit AI on losing the slot.
+ const stop=desired<.6&&o.speed<1.3,steer=clamp(dir*2.3,-1,1);
+ o.stuck=o.speed<1.45&&desired>5&&hypot(longError,latError)>7?(o.stuck||0)+dt:0;
+ if(o.stuck>2.2){o.memory=1.12;o.stuck=0}
+ drive(o,{gas:stop||brake?0:gas,brake:stop?0:brake,steer,hand:!aligned&&turn>1.2&&o.speed>11&&o.speed<21},dt,weights()[3]);
+ return true
+}
+function updateCops(dt){
+ const r=race,v=player,cops=opponents.filter(o=>policeReady(o)&&!o.patrol);
+ // Dispatch only gets a new coordinate from a unit that can actually see the car.
+ const observers=opponents.filter(policeReady);
+ for(const o of observers)o.knows=canSpot(o,v);
+ const witnesses=observers.filter(o=>o.knows);
+ const aerial=updateHelicopter(dt);const seen=witnesses.length>0||aerial;r.seen=seen;
+ if(seen){
+   markSeen(r,v);r.searchAge=0;
+   // Patrols join when they independently identify the wanted car.
+   for(const o of witnesses)if(o.patrol&&cops.length<heatCopCap(r.wanted)){o.patrol=false;o.traffic=false;o.memory=0;o.stuck=0;cops.push(o)}
+ }else r.searchAge+=dt;
+ if(!r.lastSeen||!cops.length){releaseContainment(r,cops);r.gap=999;r.away+=dt;r.held=max(0,r.held-dt*2);return}
+ const formation=containmentPlan(r,cops,v,seen);
+ for(let i=0;i<cops.length;i++){
+   const o=cops[i],known=r.lastSeen;
+   if(!policeReady(o))continue;
+   if(o.incomingAttack&&updateIncomingSUV(o,v,r,dt))continue;
+   if(o.roadblock&&elapsedSim-(o.blockAt||0)<28){o.vx=o.vz=o.speed=o.u=0;o.braking=true;continue}o.roadblock=false;
+   let locate=known;
+   if(!seen){
+     // Travel to the last sighting, then investigate streets in the mapped search area.
+     const age=r.searchAge,lead=min(1.5,age),ahead={x:known.x+known.vx*lead,z:known.z+known.vz*lead};
+     if(dist2(o,ahead)<21||age>6){
+       const radius=min(searchRadius(r)*.78,22+age*5),bearing=known.a+i*2.4+floor(age/5)*1.31;
+       const key=floor(age/5)+':'+known.at;
+       if(o.searchKey!==key){
+         const tx=clamp(ahead.x+sin(bearing)*radius,-WEDGE+30,WEDGE-30),tz=clamp(ahead.z-cos(bearing)*radius,-WEDGE+30,WEDGE-30),road=nearest(tx,tz,-1,true);
+         o.searchPoint=road.r?{...road.r.at(road.s),vx:0,vz:0}:{x:tx,z:tz,vx:0,vz:0};o.searchKey=key
+       }
+       locate=o.searchPoint
+     }else locate={...ahead,vx:known.vx*.25,vz:known.vz*.25}
+   }
+   const slot=formation?.slots[o.pursuitRole]||formation?.reserves.get(o);
+   if(slot&&slot.car===o&&o.memory<=0){
+     driveContainment(o,slot,formation,r,dt);
+   }else{
+   let d=dist2(o,locate);
+   o.stuck=o.speed<2&&d>7?o.stuck+dt:0;
+   if(o.stuck>2.2){o.memory=1.12;o.stuck=0}
+   const heat=r.wanted||1,lead=seen?min(heat>=4?2.15:i?1.25:.45,d/50):0;
+   const flank=seen&&heat>=4&&i%3!==0&&d>11?min(heat===6?4.2:2.8,d*.16)*(i%2?-1:1):0;
+   const offroad=o.offroadPolice&&seen&&known.ground!==0;
+   let direct=offroad;
+   if(offroad&&d>10){const f=min(1,18/d),x=mix(o.x,locate.x,f),z=mix(o.z,locate.z,f),y=driveHeight(x,z,o.y);
+     direct=abs(y-o.y)<max(2,d*f*.43)&&!solidPointBlocked(x,y+1,z,1.3)}
+   const roadAim=direct?null:pursuitRoadAim(o,locate,d);
+   const dx=(roadAim?roadAim.x:locate.x+lead*locate.vx+cos(known.a||0)*flank)-o.x,dz=(roadAim?roadAim.z:locate.z+lead*locate.vz+sin(known.a||0)*flank)-o.z;
+   let dir=angle(atan2(dx,-dz)-o.a);o.memory=max(0,o.memory-dt);
+   const rev=o.memory>0,targetSpeed=hypot(locate.vx,locate.vz);
+   const cap=(abs(dir)>1?13:abs(dir)>.42?27:seen?min(heat>=4?76:64,47+i*2.4+r.wanted*2.95):29)*(policeClasses[o.copClass||0]?.cap||1);
+   const desired=min(cap,targetSpeed*(heat>=4?1.08:.98)+sqrt((heat>=4?25:20)*max(0,d-3.8))),stop=seen&&d<6.5&&targetSpeed<3.8;
+   const slow=o.speed>desired+1.6||stop;
+   drive(o,{gas:!rev&&!slow,steer:rev?(dir>0?-1:1):clamp(dir*2.4,-1,1),brake:rev||slow&&o.u>.8,hand:!rev&&abs(dir)>1.19&&o.speed>11&&o.speed<23},dt,weights()[3]);
+   }
+   for(const other of opponents)if(other!==o&&other.police&&abs(other.y-o.y)<1.65&&dist2(other,o)<5){
+     const h=collide(o,o.x,o.z,1.9,{x:other.x,z:other.z,vx:other.vx,vz:other.vz,w:.45},true);
+     if(h)damagePolice(o,h.impact*(o.heavyPolice?.49:.65),false,h)
+   }
+ }
+ const active=cops.filter(policeReady);const gap=active.length?min(...active.map(o=>hypot(dist2(o,v),(o.y-v.y)*2.4))):999;r.gap=gap;
+ r.away=gap>130?r.away+dt:max(0,r.away-dt*2);
+ r.held=gap<7.5&&v.speed<3.8&&active.some(o=>o.knows&&abs(o.y-v.y)<2.0)?r.held+dt:max(0,r.held-dt*1.5)
+}
+const STEP=1/120;
+function speedTrapTick(v,px,pz){
+ if(race?.index!==0||v.air>1.2||v.speed<5)return;
+ for(const trap of speedTraps){
+   if(hypot(v.x-trap.p.x,v.z-trap.p.z)>trap.road.width+12)continue;
+   const a=localAt(trap.p,px,pz),b=localAt(trap.p,v.x,v.z);
+   if(a.f*b.f>0||abs(a.f-b.f)<.001)continue;
+   const q=clamp(a.f/(a.f-b.f)),cross=mix(a.s,b.s,q);
+   if(abs(cross)>trap.road.width||elapsedSim-(race.trapAt?.[trap.id]??-99)<3)continue;
+   race.trapAt??={};race.trapAt[trap.id]=elapsedSim;
+   const speed=round(v.speed*3.6),records=profile.speedRecords??={},old=records[trap.id]||0,newBest=speed>old;
+   if(newBest){records[trap.id]=speed;const pay=speed>=trap.target?(old<trap.target?350:100):0;profile.credits+=pay;profile.discovered[trap.id]=true;saveGame();
+     note(trap.name+' · '+speed+' km/h','Neuer Rekord'+(pay?' · +'+pay+' CR':' · Ziel '+trap.target+' km/h'),3)}
+   else note(trap.name+' · '+speed+' km/h','Bestwert '+old+' km/h',2.3);
+   race.radarFlash=.22
+ }
+}
+function tick(dt,input){
+ let r=race,v=player;
+ if(!r||!(stage==='count'||stage==='drive'))return;
+ if(stage==='count'){
+   r.count-=dt;if(r.count<=0){stage='drive';note('LOS!','',.85)}return
+ }
+ ++simulationTick;elapsedSim+=dt;r.t+=dt;tickWeather(dt);
+ let px=v.x,pz=v.z;
+ drive(v,input,dt,weights()[3]);
+ const beforeDirt=v.dirt||0,washer=vehicleCondition(v,dt);
+ if(washer&&r.index===0&&beforeDirt>.025&&v.dirt<=.025)note('Fahrzeug gewaschen',washer.name,2);
+ speedTrapTick(v,px,pz);r.radarFlash=max(0,(r.radarFlash||0)-dt);
+ r.distance+=v.speed*dt;profile.km+=v.speed*dt/1000;stepReplay();
+ moveWrecks(dt);
+ if(r.index===0){trafficMove(dt);wantedTick(dt);stepRoadHazards(dt);}
+ if(isCircuitRace(r.index))updateRivals(dt);
+ if(r.index===4){updateCops(dt);stepRoadHazards(dt);if(!r.seen)r.escapeClock+=dt;sprayTick(dt);if(stage==='result')return;}
+ collidePlayerCars(v);if(r.index===0){collidePoliceTraffic();if(simulationTick%3===0)collideTrafficPairs()}discoveryTick();cleanPassTick();repairTick(dt);
+ if(typeof sampleTracks==='function'){
+   sampleTracks(v);
+   if(simulationTick%3===0)for(const o of opponents)if(!o.finished&&(!o.traffic||o.crashed)&&dist2(o,v)<70)sampleTracks(o,true)
+ }
+ if(v.lastJump){
+   const jump=v.lastJump;v.lastJump=null;
+   if(jump.ramp&&jump.time>.45&&r.index===0){
+     const records=profile.jumpRecords??={},old=records[jump.ramp]||0,newBest=jump.dist>old+.1;
+     if(newBest)records[jump.ramp]=round(jump.dist*10)/10;
+     const pay=min(320,round(jump.dist*3))+(newBest?75:0);profile.credits+=pay;
+     note(jump.ramp+' · '+round(jump.dist)+' m',(newBest?'Persönlicher Rekord · ':'')+'+'+pay+' CR',2.6);saveGame()
+   }else if(jump.time>.45)note('Sprung · '+round(jump.dist)+' m','',1.25)
+ }
+ r.grace-=dt;
+ if(v.hit>.05&&r.chain>0){r.grace=0;r.mult=1;r.chain=0}
+ if(v.drift>.01&&!v.hit){
+   r.mult=min(5,r.mult+dt*.41);
+   let gain=dt*(30+v.speed*6)*v.drift*r.mult*(v.ground===2?.57:1);
+   r.chain+=gain;r.drift+=gain;r.grace=1.1;
+ }else if(r.grace<=0){r.chain=0;r.mult=1}
+ if(r.index===0){
+   const coins=80*floor(r.distance/500)+50*floor(r.drift/500);
+   if(coins>r.coins){let bonus=coins-r.coins;profile.credits+=bonus;r.coins=coins;note('+'+bonus+' CR','Freie Fahrt',1.25);saveGame()}
+ }
+ if(r.targets.length){
+   let pt=r.targets[r.cp],prev=r.targets[r.cp-1]||r.start;
+   const dx=sin(pt.a),dz=-cos(pt.a),forward=(v.x-pt.x)*dx+(v.z-pt.z)*dz,lat=(v.x-pt.x)*(-dz)+(v.z-pt.z)*dx;
+   const passed=(px-pt.x)*dx+(pz-pt.z)*dz<=0&&forward>=0&&abs(lat)<r.run.route.width+3.8;
+   if(passed){
+     ++r.cp;
+     if(r.cp===r.targets.length){
+       const pos=place(),win=isCircuitRace(r.index)?pos===1:r.t<=r.run.limit;
+       endEvent(win,isCircuitRace(r.index)?pos+'. Platz':win?'Zielzeit geschafft':'Zeit überschritten');return
+     }
+     r.reverse=0;
+   }else{
+     r.reverse=forward>1.2||((pt.x-v.x)*v.vx+(pt.z-v.z)*v.vz<-3*dist2(pt,v)&&v.speed>4)?r.reverse+dt:0;
+   }
+ }
+ if(r.index===3&&r.t>=r.run.limit)endEvent(r.drift>=6000,r.drift>=6000?'Driftziel geschafft':'Ziel verpasst');
+ if(r.index===4&&(r.away>=6||r.held>=4||r.t>=r.run.limit))endEvent(r.away>=6,r.away>=6?'Entkommen':r.held>=4?'Gestellt':'Zeit abgelaufen');
+ if(abs(v.x)>WEDGE-20||abs(v.z)>WEDGE-20){if(message.left<=0)note('Kartenrand','Wenden oder zurücksetzen',1.5)}
+}
+// Distance along the active sector, restricted to a short window so a
+// nearby crossing cannot jump the player to a later part of the course.
+function alongStage(){
+ const p=race.run.route,prev=race.targets[race.cp-1]?.s||0,next=race.targets[race.cp]?.s||p.length;
+ let best=Infinity,here=prev;
+ for(let s=prev;s<=next;s+=3.5){
+   let q=p.at(s),d=dist2(q,player);
+   if(d<best){best=d;here=s}
+ }
+ return here
+}
+function paceCall(){
+ const p=race.run.route;
+ if(!race.targets.length||race.reverse>1.1)return '';
+ const start=alongStage(),look=max(105,player.speed*3.8);
+ let amount=0,dir=0,distance=0;
+ for(let n=14;n<look;n+=5){
+   const s=start+n;
+   if(s>p.length-25)break;
+   const turn=angle(p.at(s+24).a-p.at(s-10).a);
+   if(abs(turn)>amount){amount=abs(turn);dir=sign(turn);distance=n}
+   else if(amount>.27&&abs(turn)<amount*.82)break;
+ }
+ if(amount<.212)return '';
+ const grade=clamp(7-round(amount*6.55),1,6);
+ return '<b class="corner c'+grade+'">'+(dir<0?'Links ':'Rechts ')+grade+'</b><span>'+max(10,round((distance-8)/10)*10)+' m</span>'
+}
+const approachEvents=[
+ {id:1,p:pass.at(43,-5.4)}, {id:2,p:gravel.at(65,3)}, {id:3,p:zones[3].p}, {id:4,p:boulevard.at(540,-2.5)}, {id:5,p:osakaCircuit.at(0,-3.7)}, {id:6,p:yukiRally.at(15,0)}
+];
+function nearbyEvent(){
+ return race?.index===0&&!race.wanted?approachEvents.find(x=>dist2(x.p,player)<28):null
+}
+let trafficSerial=0;
+const trafficRoads=()=>roads.filter(r=>!r.ground&&!r.circuit&&!r.airport&&!r.airportAccess);
+let trafficLinks=null;
+const trafficCross=(x,z,u,v)=>x*v-z*u;
+function buildTrafficLinks(){
+ const usable=new Set(trafficRoads()),links=new Map([...usable].map(r=>[r,[]]));
+ const add=(r,s,q,t,x,z)=>{
+   if(r===q||!usable.has(r)||!usable.has(q)||roundaboutAt(x,z,5))return;
+   if(links.get(r).some(v=>v.to===q&&abs(v.s-s)<13&&abs(v.t-t)<13))return;
+   const a={from:r,s,to:q,t,x,z},b={from:q,s:t,to:r,t:s,x,z};links.get(r).push(a);links.get(q).push(b)
+ };
+ // Exact centre-line intersections, using the existing spatial road grid.
+ for(const a of roadSegments){
+   if(!usable.has(a.r))continue;
+   for(const b of roadGrid.get(gridKey(a.p.x,a.p.z))||[]){
+     if(!usable.has(b.r)||b.r.id<=a.r.id)continue;
+     const den=trafficCross(a.dx,a.dz,b.dx,b.dz);
+     if(abs(den)<.012)continue;
+     const x=b.p.x-a.p.x,z=b.p.z-a.p.z,u=trafficCross(x,z,b.dx,b.dz)/den,v=trafficCross(x,z,a.dx,a.dz)/den;
+     if(u<-.001||u>1.001||v<-.001||v>1.001)continue;
+     add(a.r,mix(a.p.s,a.q.s,clamp(u)),b.r,mix(b.p.s,b.q.s,clamp(v)),a.p.x+a.dx*u,a.p.z+a.dz*u)
+   }
+ }
+ // Some T-junctions are a metre short of a centre line: weld their endpoints,
+ // but never connect parallel roads merely because the edges overlap.
+ for(const r of usable)if(!r.closed)for(const s of [0,r.length]){
+   const p=r.at(s),near=new Map();
+   for(const b of roadGrid.get(gridKey(p.x,p.z))||[]){
+     if(b.r===r||!usable.has(b.r))continue;
+     const t=clamp(((p.x-b.p.x)*b.dx+(p.z-b.p.z)*b.dz)*b.inv),x=b.p.x+b.dx*t,z=b.p.z+b.dz*t,d=hypot(p.x-x,p.z-z);
+     if(d<5.4&&(!near.has(b.r)||d<near.get(b.r).d))near.set(b.r,{d,t:mix(b.p.s,b.q.s,t),x,z})
+   }
+   for(const [q,b] of near)add(r,s,q,b.t,(p.x+b.x)*.5,(p.z+b.z)*.5)
+ }
+ for(const list of links.values())list.sort((a,b)=>a.s-b.s);
+ return links
+}
+const trafficAhead=(r,s,target,dir)=>r.closed?wrap((target-s)*dir,r.length):(target-s)*dir;
+function trafficCurve(a,b,handleA,handleB){
+ // Cubic lane-to-lane path, sampled by distance rather than time. This
+ // preserves heading and velocity at both joins and supports tight U-turns.
+ const points=roundBezier(a,b,a.a,b.a,handleA,handleB,32);points[0].a=a.a;points.at(-1).a=b.a;
+ return {points,length:roundPathSamples(points)}
+}
+function trafficArcSample(plan,d){
+ const p=plan.points;d=clamp(d,0,plan.length);
+ let lo=0,hi=p.length-1;while(hi-lo>1){const i=(lo+hi)>>1;if(p[i].d<d)lo=i;else hi=i}
+ const a=p[lo],b=p[hi],t=clamp((d-a.d)/max(.001,b.d-a.d));
+ return {x:mix(a.x,b.x,t),z:mix(a.z,b.z,t),a:angle(a.a+angle(b.a-a.a)*t)}
+}
+function trafficPlanFor(car){
+ if(car.routeManeuver||car.crashed)return;
+ const r=car.route,dir=car.travel,links=trafficLinks??(trafficLinks=buildTrafficLinks()),serial=car.navSerial??0;
+ const left=r.closed?Infinity:dir>0?r.length-car.s:car.s;
+ const options=(links.get(r)||[]).map(j=>({j,d:trafficAhead(r,car.s,j.s,dir)})).filter(q=>q.d>=5&&q.d<36);
+ options.sort((a,b)=>a.d-b.d);
+ // Roundabout exits use the existing established entry/exit paths.
+ const turn=r.roundTurns?.find(t=>t.dir===dir&&trafficAhead(r,car.s,t.startS,dir)>=0&&trafficAhead(r,car.s,t.startS,dir)<38);
+ if(turn&&(!options.length||trafficAhead(r,car.s,turn.startS,dir)<options[0].d)){
+   const key='round:'+turn.q.x+':'+turn.q.z+':'+dir;
+   if(car.lastChoice!==key){
+     car.lastChoice=key;car.navSerial=serial+1;
+     const exits=turn.q.turns.filter(t=>t.r!==r&&(!t.r.highway||r.highway));
+     if(exits.length&&serial>0&&((serial+car.plateCode)%4===1||car.streetRacer&&serial%2===1)){
+       const out=exits[(serial+car.plateCode)%exits.length],sweep=wrap(out.exitA-turn.entryA,TAU);
+       const n=max(4,Math.ceil(sweep*turn.q.radius/.8)),arc=Array.from({length:n+1},(_,i)=>roundPoint(turn.q,turn.entryA+sweep*i/n));
+       const points=[...turn.enter.map(p=>({...p})),...arc.slice(1),...out.leave.slice(1).map(p=>({...p}))];
+       car.routeManeuver={points,length:roundPathSamples(points),startS:turn.startS,to:out.r,endS:out.endS,dir:out.dir,d:0,active:false,limit:car.truck?6.5:9,junction:{x:turn.q.x,z:turn.q.z},kind:'round'}
+     }
+   }
+   if(car.routeManeuver)return
+ }
+ if(options.length){
+   const {j,d}=options[0],key=r.id+':'+round(j.s)+':'+dir;
+   if(car.lastChoice!==key){
+     car.lastChoice=key;car.navSerial=serial+1;
+     const atEnd=!r.closed&&(dir>0?r.length-j.s:j.s)<9;
+     if(atEnd||(!car.streetRacer&&(serial+(car.plateCode||0)*3+r.id)%5<2)){
+       const target=j.to;
+       const possible=[-1,1].filter(v=>target.closed||(v>0?target.length-j.t:j.t)>17);
+       if(possible.length){
+         const a0=trafficPoint(r,j.s,dir),outDir=possible.reduce((a,b)=>abs(angle(trafficPoint(target,j.t,a).a-a0.a))<abs(angle(trafficPoint(target,j.t,b).a-a0.a))?a:b);
+         const bend=abs(angle(trafficPoint(target,j.t,outDir).a-a0.a)),reach=car.truck?13:10;
+         const lead=min(reach,max(3,d-.5)),startS=r.closed?wrap(j.s-dir*lead,r.length):clamp(j.s-dir*lead,0,r.length);
+         const endS=target.closed?wrap(j.t+outDir*reach,target.length):clamp(j.t+outDir*reach,0,target.length);
+         const a=trafficPoint(r,startS,dir),b=trafficPoint(target,endS,outDir),handle=clamp(dist2(a,b)*.40,3.0,car.truck?12:9);
+         const curve=trafficCurve(a,b,handle,handle);
+         if(curve.length>2&&bend<2.90){
+           car.routeManeuver={...curve,startS,to:target,endS,dir:outDir,d:0,active:false,limit:car.truck?6.1:bend>1.2?7.4:11,junction:j,kind:'turn'}
+           return
+         }
+       }
+     }
+   }
+ }
+ // A short radius lane-to-lane U-turn at the end, not a 180-degree teleport.
+ if(left<29&&!r.closed){
+   const back=min(car.truck?12:7.0,max(2,left-.4)),startS=clamp((dir>0?r.length:0)-dir*back,0,r.length);
+   const a=trafficPoint(r,startS,dir),b=trafficPoint(r,startS,-dir),handle=min(back+1,car.truck?10.5:6.5);
+   const curve=trafficCurve(a,b,handle,handle);
+   car.routeManeuver={...curve,startS,to:r,endS:startS,dir:-dir,d:0,active:false,limit:car.truck?3.6:5.2,junction:null,kind:'uturn'}
+ }
+}
+function trafficPose(car){
+ const m=car.routeManeuver;
+ const p=m?.active?trafficArcSample(m,m.d):trafficPoint(car.route,car.s,car.travel);
+ const bounds=trafficLaneBounds(car),offset=clamp((car.raceOffset||0)+(car.avoidOffset||0),bounds.min,bounds.max);
+ if(offset&&!m?.active&&!trafficTurnAt(car.route,car.s,car.travel)){
+   let remaining=m?trafficAhead(car.route,car.s,m.startS,car.travel):Infinity;
+   for(const t of car.route.roundTurns||[])if(t.dir===car.travel){const d=trafficAhead(car.route,car.s,t.startS,car.travel);if(d>=0)remaining=min(remaining,d)}
+   const fade=smooth(0,25,remaining);
+   p.x+=cos(p.a)*offset*fade;p.z+=sin(p.a)*offset*fade
+ }
+ return p
+}
+function advanceTrafficPath(car,meters){
+ let r=car.route,m=car.routeManeuver;
+ if(m?.active){
+   m.d+=meters;
+   if(m.d>=m.length){
+     const extra=m.d-m.length;car.route=m.to;car.travel=m.dir;car.s=m.endS;car.routeManeuver=null;car.lastChoice=null;
+     r=car.route;car.s=r.closed?wrap(car.s+car.travel*extra,r.length):clamp(car.s+car.travel*extra,0,r.length)
+   }return
+ }
+ const upcoming=m?trafficAhead(r,car.s,m.startS,car.travel):Infinity;
+ if(m&&upcoming>=-.08&&upcoming<=meters+.001){
+   m.active=true;m.d=max(0,meters-upcoming);car.s=m.startS;return
+ }
+ const turn=trafficTurnAt(r,car.s,car.travel);
+ car.s+=car.travel*meters*(turn?turn.span/turn.length:1);
+ if(r.closed)car.s=wrap(car.s,r.length);
+ else if(car.s>r.length||car.s<0){
+   car.s=clamp(car.s,0,r.length);car.routeManeuver=null;trafficPlanFor(car);
+   if(car.routeManeuver){car.routeManeuver.active=true;car.routeManeuver.d=0}else{car.travel*=-1}
+ }
+}
+// Fictional, ambient street races. They run autonomously and don't change
+// the player's event, progress, upgrades or save file.
+function spawnStreetRace(force=false){
+ if(!race||race.index!==0||race.streetEvent||profile.traffic===false&&!force)return false;
+ const n=nearest(player.x,player.z,-1,true),r=n.r;
+ if(!r||!trafficRoads().includes(r)||r.length<520||r.roundTurns?.some(t=>abs(t.startS-n.s)<36))return false;
+ const dir=cos(r.at(n.s).a-player.a)>=0?1:-1;
+ const s=r.closed?wrap(n.s-dir*155,r.length):n.s-dir*155;
+ if(!r.closed&&(s<14||s>r.length-14))return false;
+ const a=trafficPoint(r,s,dir);
+ if(!force&&(dist2(a,player)<87||opponents.some(o=>dist2(o,a)<10)||!policeSpawnHidden(a)))return false;
+ const seed=(floor(elapsedSim*37)+trafficSerial*13+7)>>>0,rand=rng(seed),racers=[];
+ for(let j=0;j<2;j++){
+   const car=makeTraffic(r,r.closed?wrap(s-j*9*dir,r.length):clamp(s-j*9*dir,2,r.length-2),dir,trafficSerial++);
+   const id=[0,2,6,9,7][floor(rand()*5)],tune={...standard(id),paint:[1,3,2,5,4][floor(rand()*5)],kit:3+floor(rand()*10),wing:1+floor(rand()*9),rim:2+floor(rand()*17),engine:2,turbo:2,neon:floor(rand()*5),finish:2,livery:2+floor(rand()*9)};
+   car.id=id;car.tune=tune;car.spec=spec(id,tune);car.paint=tune.paint;car.streetRacer=true;car.goal=car.pace;car.streetDistance=0;car.pace=48+j*5+rand()*8;car.speed=28+j*2;car.raceOffset=0;car.raceLane=j===1?-min(3.3,max(0,r.width-min(2.84,r.width*.44)-1.25)):0;car.truck=false;car.trailer=null;
+   car.vx=sin(car.a)*car.speed;car.vz=-cos(car.a)*car.speed;racers.push(car);opponents.push(car)
+ }
+ race.streetEvent={racers,started:elapsedSim,announced:false};return true
+}
+function streetRaceTick(dt){
+ if(!race||race.index!==0)return;
+ const ev=race.streetEvent;
+ if(ev){
+   if(!ev.announced&&ev.racers.some(c=>dist2(c,player)<110)){
+     ev.announced=true;note('Nachtläufer · spontanes Straßenrennen','Getunte Rivalen unterwegs',3)
+   }
+   const done=ev.racers.every(c=>c.streetDistance>1450||c.crashed||c.wreck);
+   const away=ev.racers.every(c=>c.crashed||c.wreck||dist2(c,player)>165&&!roadsideDebrisVisible({p:[c.x,c.y,c.z]}));
+   // Never convert a watched race car to slow civilian traffic mid-race.
+   if((done||elapsedSim-ev.started>100)&&away){
+     for(const c of ev.racers){if(!c.crashed&&!c.wreck)c.finished=true}
+     opponents=opponents.filter(c=>!c.finished||!ev.racers.includes(c));
+     race.streetEvent=null;race.nextStreet=elapsedSim+125+80*abs(sin(elapsedSim*.7))
+   }
+ }else if(elapsedSim>=(race.nextStreet??Infinity)){
+   if(profile.traffic!==false&&!race.wanted&&spawnStreetRace())return;
+   race.nextStreet=elapsedSim+22
+ }
+}
+function makeTraffic(path,s,travel,index=trafficSerial++){
+ const pt=trafficPoint(path,s,travel),id=index%models.length;
+ const tune={...standard(id),paint:[0,6,4,2,3,1,5][index%7],wing:0,neon:5};
+ const car=spawn(pt,id,tune);
+ Object.assign(car,{traffic:true,s:pt.s,route:path,pace:11+((index*29)%83)/10,travel,paint:tune.paint,tune,plateCode:(index*37+path.id*11)%96,goal:11,speed:8+(index%5)});
+ if(path.highway&&index%3===0){
+   car.truck=true;car.pace=18+(index%6);car.speed=min(car.speed,car.pace);car.cruisePhase=index*1.618;
+   car.spec={...car.spec,mass:18000,acc:2.7};car.trailerA=car.a;updateTrailer(car,0)
+ }
+ car.vx=sin(car.a)*car.speed;car.vz=-cos(car.a)*car.speed;
+ return car
+}
+function trafficSpawn(){
+ trafficSerial=0;
+ for(const path of trafficRoads()){
+   const count=path.viaduct?2:path===pass?12:clamp(round(path.length/240),2,6);
+   for(let i=0;i<count;i++){
+     const s=(i+.5)*path.length/count,travel=(i+path.id)%2?1:-1;
+     const v=makeTraffic(path,s,travel);
+     if(dist2(v,player)>16)opponents.push(v)
+   }
+ }
+}
+function maintainTraffic(){
+ if(profile.traffic===false||simulationTick%180!==0)return;
+ const active=opponents.filter(o=>o.traffic&&!o.police&&!o.streetRacer),near=active.filter(o=>!o.crashed&&dist2(o,player)<230);
+ if(near.length>=7)return;
+ const road=nearest(player.x,player.z,-1,true);
+ if(!road.r||road.d>100)return;
+ const paths=trafficRoads(),path=(road.r.ground||road.r.airport||road.r.airportAccess)?paths.reduce((a,b)=>nearestRoadDistance(a,player)<nearestRoadDistance(b,player)?a:b):road.r;
+ if(!path)return;
+ let anchor=path===road.r?road.s:nearestRoadPoint(path,player).s;
+ // Recycle distant traffic; create only when the global population is below its cap.
+ for(const off of [185,-185,242,-242,315,-315]){
+   let s=path.closed?wrap(anchor+off,path.length):clamp(anchor+off,5,path.length-5),p=path.at(s);
+   if(dist2(p,player)<157||dist2(p,player)>350||active.some(o=>dist2(o,p)<14))continue;
+   const old=active.find(o=>!o.crashed&&!o.wreck&&!o.flip&&dist2(o,player)>375&&!wreckInView(o));
+   const car=makeTraffic(path,s,off>0?-1:1);
+   if(old)opponents[opponents.indexOf(old)]=car;
+   else if(active.length<52)opponents.push(car);
+   return
+ }
+}
+function nearestRoadPoint(path,v){
+ let result=path.points[0],best=Infinity;
+ for(let i=0;i<path.points.length;i+=5){const p=path.points[i],d=(p.x-v.x)**2+(p.z-v.z)**2;if(d<best){best=d;result=p}}
+ return result
+}
+function nearestRoadDistance(path,v){return dist2(nearestRoadPoint(path,v),v)}
+function connectTraffic(car){
+ const old=car.route,exit=old.at(car.s),next=nearest(exit.x,exit.z,old.id,true);
+ if(!next.r||next.r.ground||next.r.airport||next.r.airportAccess||next.d>9)return false;
+ const path=next.r,p=path.at(next.s);
+ const options=[1,-1].filter(d=>path.closed||(d>0?path.length-next.s:next.s)>17);
+ if(!options.length)return false;
+ const dir=options.reduce((a,b)=>abs(angle(p.a+(a<0?PI:0)-car.a))<abs(angle(p.a+(b<0?PI:0)-car.a))?a:b);
+ car.route=path;car.s=next.s;car.travel=dir;car.speed=min(car.speed,7.5);return true
+}
+// Rigid tractor and semi-trailer share exactly one 3D fifth-wheel joint.
+// Wheelbase and axle positions match the rendered meshes (all in metres).
+const TRUCK_HITCH_Z=1.53,TRUCK_HITCH_Y=1.10,TRAILER_PIN_Z=-4.65,TRAILER_AXLE_Z=3.85;
+function truckGround(x,z){return driveHeight(x,z)+.17}
+function truckLocalGround(x,z,a,side,fwd){return truckGround(x+cos(a)*side-sin(a)*fwd,z+sin(a)*side+cos(a)*fwd)}
+function truckPoint(p,side,y,z){
+ const sa=sin(p.a),ca=cos(p.a),sr=sin(p.roll),cr=cos(p.roll),sp=sin(p.pitch),cp=cos(p.pitch);
+ const xx=side*cr-y*sr,yy=side*sr+y*cr,zz=yy*sp+z*cp;
+ return {x:p.x+ca*xx-sa*zz,y:p.y+yy*cp-z*sp,z:p.z+sa*xx+ca*zz}
+}
+function tractorPose(car){
+ const {x,z,a}=car,w=1.01,fr=-1.17,re=1.45,g=(s,f)=>truckLocalGround(x,z,a,s,f);
+ const fl=g(-w,fr),frh=g(w,fr),rl=g(-w,re),rr=g(w,re),front=(fl+frh)*.5,rear=(rl+rr)*.5;
+ const pitch=clamp(atan2(front-rear,re-fr),-.64,.64),roll=clamp(atan2(frh+rr-fl-rl,4*w),-.55,.55);
+ return {x,z,a,y:mix(front,rear,-fr/(re-fr)),pitch,roll}
+}
+function updateTrailer(car,dt){
+ if(!car.truck)return;
+ if(!Number.isFinite(car.trailerA)||abs(angle(car.a-car.trailerA))>2.4&&car.speed<2)car.trailerA=car.a;
+ const delta=angle(car.a-car.trailerA);
+ car.trailerA=angle(car.trailerA+delta*(1-Math.exp(-max(.25,car.speed/5.8)*dt)));
+ const pose=car.truckPose=tractorPose(car),hitch=truckPoint(pose,0,TRUCK_HITCH_Y,TRUCK_HITCH_Z),a=car.trailerA;
+ const length=TRAILER_AXLE_Z-TRAILER_PIN_Z,w=1.0;
+ const rearX=hitch.x-sin(a)*length,rearZ=hitch.z+cos(a)*length;
+ let left=truckLocalGround(rearX,rearZ,a,-w,0),right=truckLocalGround(rearX,rearZ,a,w,0);
+ const t={x:0,y:0,z:0,a,pitch:clamp(atan2(hitch.y-TRUCK_HITCH_Y-(left+right)*.5,length),-.7,.7),roll:clamp(atan2(right-left,2*w),-.55,.55)};
+ // Solve pitch/roll against the rear bogie while pinning the trailer to the cab.
+ // Re-sample the actual transformed tyre positions to avoid floating on crests.
+ const pin=()=>{t.x=t.y=t.z=0;const off=truckPoint(t,0,TRUCK_HITCH_Y,TRAILER_PIN_Z);t.x=hitch.x-off.x;t.y=hitch.y-off.y;t.z=hitch.z-off.z};
+ for(let i=0;i<2;i++){
+   pin();const l=truckPoint(t,-w,0,TRAILER_AXLE_Z),r=truckPoint(t,w,0,TRAILER_AXLE_Z);
+   left=truckGround(l.x,l.z);right=truckGround(r.x,r.z);
+   t.pitch=clamp(t.pitch+((l.y-left)+(r.y-right))*.5/length,-.7,.7);
+   t.roll=clamp(t.roll+((right-r.y)-(left-l.y))/(2*w),-.55,.55)
+ }
+ pin();car.trailer=t
+}
+// Anticipatory traffic: time headway, closing speed and a bounded passing
+// corridor. No forced lane jumps or movement through a roadside barrier.
+function trafficBuckets(list,cell=88){
+ const grid=new Map(),key=(x,z)=>floor(x/cell)+','+floor(z/cell);
+ for(const v of list)if(!v.finished){const k=key(v.x,v.z);if(!grid.has(k))grid.set(k,[]);grid.get(k).push(v)}
+ return {near(v,range=112){const out=[];for(let i=floor((v.x-range)/cell);i<=floor((v.x+range)/cell);i++)for(let j=floor((v.z-range)/cell);j<=floor((v.z+range)/cell);j++)for(const o of grid.get(i+','+j)||[])if(o!==v&&dist2(v,o)<range)out.push(o);return out}}
+}
+function collideTrafficPairs(){
+ const cars=opponents.filter(o=>o.traffic&&!o.police&&!o.finished),grid=trafficBuckets(cars,30),visited=new Set();
+ for(const a of cars){visited.add(a);for(const b of grid.near(a,22)){if(visited.has(b))continue;const h=vehicleContact(a,b);if(h&&h.impact>4.5){damageCivilian(a,h.impact,h.nx,h.nz);damageCivilian(b,h.impact,-h.nx,-h.nz)}}}
+}
+function truckSupport(p,w,h,l){
+ let rise=0;for(const x of [-w,w])for(const y of [0,h])for(const z of [-l,l]){const q=truckPoint(p,x,y,z);rise=max(rise,visualGround(q.x,q.z)+.045-q.y)}
+ return rise
+}
+function updateFlippedTruck(car,dt){
+ const f=car.flip;if(!f)return;
+ const cab={x:car.x,z:car.z,a:car.a,y:driveHeight(car.x,car.z),pitch:f.p,roll:angle(f.r)};
+ cab.y+=truckSupport(cab,1.13,3.25,2.35)+f.hop;
+ const t={x:0,y:0,z:0,a:angle((car.trailer?.a??car.a)+angle(car.a-(car.trailer?.a??car.a))*clamp(dt*2)),pitch:f.p,roll:cab.roll};
+ const pin=truckPoint(cab,0,TRUCK_HITCH_Y,TRUCK_HITCH_Z),off=truckPoint(t,0,TRUCK_HITCH_Y,TRAILER_PIN_Z);
+ t.x=pin.x-off.x;t.y=pin.y-off.y;t.z=pin.z-off.z;const rise=truckSupport(t,1.28,4.10,5.32);cab.y+=rise;t.y+=rise;
+ car.truckPose=cab;car.trailer=t;car.trailerA=t.a
+}
+function trafficLaneBounds(car){
+ const lane=min(2.84,car.route.width*.44),margin=car.truck?1.65:1.18;
+ return {min:lane-car.route.width-2.4,max:max(0,lane-margin-.22)};
+}
+function trafficSafety(car,goal,local,canPass){
+ const path=car.route,lane=min(2.84,path.width*.44),base=trafficPoint(path,car.s,car.travel);
+ const list=[player,...local].filter(o=>o!==car&&!o.finished&&abs(o.y-car.y)<2.1);
+ const bounds=trafficLaneBounds(car),current=clamp((car.raceOffset||0)+(car.avoidOffset||0),bounds.min,bounds.max),margin=car.truck?1.65:1.15;
+ const range=clamp(18+car.speed*1.75,32,100);
+ let lead=null,best=Infinity;
+ for(const other of list){
+   const focus=other.truck&&other.trailer&&dist2(car,other.trailer)<dist2(car,other)?other.trailer:other;
+   const q=localAt(car,focus.x,focus.z),width=other.truck?2.85:2.25;
+   if(q.f<=0||q.f>range||abs(q.s)>width+q.f*.019)continue;
+   const forward=(other.vx||0)*sin(car.a)-(other.vz||0)*cos(car.a);
+   const gap=q.f-(car.truck||other.truck?10.5:5.1);
+   const safe=max(5,car.speed*(car.streetRacer?.83:car.truck?1.7:1.40)+4.4);
+   const desired=clamp(forward+(gap-safe)*.57,0,goal);
+   const braking=sqrt(max(0,max(0,forward)**2+2*(car.streetRacer?8.0:6.6)*max(0,gap-safe*.55)));
+   const cap=min(desired,braking);
+   if(cap<best){best=cap;lead={other,focus,q,forward,gap}}
+ }
+ car.followTarget=lead?.focus||null;car.followVehicle=lead?.other||null;
+ const prior=car.avoidTarget||0;
+ // A committed lane change cannot switch sides because a new candidate appeared.
+ let target=canPass&&abs(prior)>.2&&car.passUntil>elapsedSim?clamp(prior,bounds.min,bounds.max):0;
+ if(target){
+   const corridor=(car.raceOffset||0)+target;
+   const blocker=list.find(other=>{const q=localAt(base,other.x,other.z);return q.f>0&&q.f<max(24,car.speed*1.5)&&abs(q.s-corridor)<(other.truck?3.3:2.7)});
+   if(blocker){const q=localAt(base,blocker.x,blocker.z);goal=min(goal,4.5,max(0,(q.f-7)*.20));if(abs(localAt(car,blocker.x,blocker.z).s)<2.6){car.followTarget=blocker;car.followVehicle=blocker}}
+   const originalOccupied=list.some(other=>{const q=localAt(base,other.x,other.z);return q.f>-9&&q.f<20&&abs(q.s)<2.9});
+   if(originalOccupied)car.passUntil=max(car.passUntil,elapsedSim+1.1);
+ }
+ if(canPass&&!target&&abs(car.avoidOffset||0)<.8&&!car.truck&&lead&&lead.q.f>8&&lead.q.f<range*.82&&lead.forward<car.pace*.68&&path.width>=4.5){
+   const f=lead.q.f,shift=lead.q.s+current;
+   // Only the same-direction lane and its left shoulder are candidates.
+   // Never cross the centre line merely because the opposite lane is empty.
+   const options=[shift-3.25,lane-path.width+margin,lane-path.width-1.6,lane-path.width-2.4].map(o=>clamp(o,bounds.min,bounds.max));
+   for(const o of options){
+     if(abs(o-shift)<3.0||o<bounds.min||o>bounds.max)continue;
+     let clear=true;
+     for(const other of list){
+       if(other===lead.other)continue;
+       const q=localAt(base,other.x,other.z),forward=(other.vx||0)*sin(car.a)-(other.vz||0)*cos(car.a);
+       if(q.f>-12&&q.f<max(f+25,forward<0?car.speed*2.4+35:f+18)&&abs(q.s-o)<(other.truck?3.3:2.7)){clear=false;break}
+     }
+     for(const advance of [6,10,14,18,22,26,30,34,min(62,f+9)]){
+       const p=trafficPoint(path,car.s+car.travel*advance,car.travel);
+       const x=p.x+cos(p.a)*o,z=p.z+sin(p.a)*o;
+       const h=driveHeight(x,z),off=surface(x,z)===2;
+       const grade=max(abs(height(x+1.5,z)-height(x-1.5,z)),abs(height(x,z+1.5)-height(x,z-1.5)))/3;
+       if(solidPointBlocked(x,h+.7,z,margin)||off&&(grade>.19||waterDepth(x,z)>.05||stuntStrip(x,z)||parkingAt(x,z)||tunnelAt(x,z)>.1)){clear=false;break}
+     }
+     if(clear){target=o-(car.raceOffset||0);car.passUntil=elapsedSim+5.0;break}
+   }
+ }
+ // Keep the lateral corridor until safely past, then smoothly merge back.
+ if(canPass&&!target&&car.passUntil>elapsedSim&&abs(car.avoidTarget||0)>.2){
+   const corridor=(car.raceOffset||0)+car.avoidTarget;
+   if(!list.some(other=>{const q=localAt(base,other.x,other.z);return q.f>0&&q.f<28&&abs(q.s-corridor)<2.6}))target=car.avoidTarget;
+ }
+ // Avoid a solid obstacle in the selected corridor, with a bounded
+ // shoulder deviation. Never steer into a wall or cross a tunnel shell.
+ if(canPass&&!target&&abs(car.avoidOffset||0)<.8&&!car.truck&&car.speed>2){
+   const clearAt=(o,f)=>{const p=trafficPoint(path,car.s+car.travel*f,car.travel),x=p.x+cos(p.a)*o,z=p.z+sin(p.a)*o,h=driveHeight(x,z);
+      return !solidPointBlocked(x,h+.72,z,margin)&&waterDepth(x,z)<.1&&abs(height(x+1.5,z)-height(x-1.5,z))<.57&&abs(height(x,z+1.5)-height(x,z-1.5))<.57};
+   if(!clearAt(current,10)||!clearAt(current,20)){
+     goal=min(goal,9);
+     for(const o of [-3.2,-5,bounds.min]){
+       if(o<bounds.min||o>bounds.max||list.some(other=>{const q=localAt(base,other.x,other.z);return q.f>-6&&q.f<35&&abs(q.s-o)<3.0}))continue;
+       if([6,10,14,18,22,26,30].every(f=>clearAt(o,f))){target=o-(car.raceOffset||0);car.passUntil=elapsedSim+3.8;break}
+     }
+   }
+ }
+ car.avoidTarget=clamp(target,bounds.min-(car.raceOffset||0),bounds.max-(car.raceOffset||0));
+ if(lead){
+   const passing=target&&abs(current-((car.raceOffset||0)+target))<.9&&abs(lead.q.s)>2.25;
+   if(!passing)goal=min(goal,best)
+ }
+ return goal
+}
+function trafficMove(step){
+ maintainTraffic();streetRaceTick(step);
+ const refresh=simulationTick%12===0,grid=refresh?trafficBuckets(opponents):null;
+ for(const car of opponents){
+   if(car.wreck||!car.traffic&&!car.patrol)continue;
+   const dist=dist2(car,player),remotePatrol=car.patrol&&!car.crashed&&dist>380;
+   // Distant patrols are beyond the rendered range and all player contacts.
+   // Continue their route at 30 Hz; nearby units retain the full 120 Hz tick.
+   if(remotePatrol&&simulationTick%4!==0)continue;
+   const dt=remotePatrol?step*4:step;
+   if(car.crashed){
+     if(car.flip){advancePoliceFlip(car,dt);if(car.truck)updateFlippedTruck(car,dt);continue}
+     if(car.speed>.25||hypot(car.vx,car.vz)>.25){
+       drive(car,{gas:0,brake:0,steer:0,hand:false},dt,weights()[3]);
+       const damping=Math.exp(-dt*1.45);car.vx*=damping;car.vz*=damping;car.speed=hypot(car.vx,car.vz);
+     }else{car.speed=car.u=car.vx=car.vz=0;car.braking=true}
+     updateTrailer(car,dt);continue
+   }
+   let path=car.route,turn=trafficTurnAt(path,car.s,car.travel);
+   if(refresh)trafficPlanFor(car);
+   const maneuver=car.routeManeuver,remaining=maneuver?(maneuver.active?0:trafficAhead(path,car.s,maneuver.startS,car.travel)):Infinity;
+   if(refresh||car.goal==null){
+     const local=grid?grid.near(car):opponents.filter(o=>dist2(o,car)<112);
+     const look=clamp(16+car.speed*.92,20,52),heading=path.at(car.s).a;
+     const bend=max(abs(angle(path.at(car.s+car.travel*look*.53).a-heading)),abs(angle(path.at(car.s+car.travel*look).a-heading))*.78);
+     let goal=min(car.pace,car.streetRacer?clamp(68-35*bend,15,69):clamp(24-18*bend,6,24));
+     if(car.truck){
+       const a=path.at(car.s),b=path.at(car.s+car.travel*20),grade=(driveHeight(b.x,b.z)-driveHeight(a.x,a.z))/20;
+       const cruise=car.pace*(.90+.075*sin(elapsedSim*.18+(car.cruisePhase||0))+.045*cos(car.s*.018));
+       goal=min(goal,clamp(cruise-grade*23,9,25))
+     }
+     if(car.recoveryUntil>elapsedSim)goal=min(goal,8+10*clamp(1.45-(car.recoveryUntil-elapsedSim)));
+     if(maneuver){
+       goal=min(goal,maneuver.limit+max(0,remaining-1)*.65);
+       if(!maneuver.active&&remaining<13&&maneuver.junction&&(car.yieldTime||0)<4.2){
+         const j=maneuver.junction;
+         const occupied=[player,...local].some(other=>other!==car&&abs(other.y-car.y)<2.5&&dist2(other,j)<10.5&&(other.speed>1.1||other.routeManeuver?.active)&&dist2(other,car)<26);
+         if(occupied){goal=min(goal,max(0,(remaining-2)*.8));car.yieldTime=(car.yieldTime||0)+.1}else car.yieldTime=0
+       }else if(maneuver.active)car.yieldTime=0
+     }
+     const upcoming=turn||path.roundTurns?.find(t=>t.dir===car.travel&&(t.startS-car.s)*car.travel>=0&&(t.startS-car.s)*car.travel<22);
+     if(upcoming){
+       goal=min(goal,car.truck?7.0:9.0);
+       if(turn&&!maneuver?.active){
+         const pos=sampleRoundTurn(turn,car.s),left=turn.entryLength-pos.d;
+         if(left>0&&left<12){
+           const incoming=turn.q,entry=turn.entryA;
+           // Circulating traffic has priority. Wait for an opening at the merge.
+           for(const other of [player,...opponents]){
+             if(other===car||other.finished)continue;
+             const r=dist2(other,incoming);if(r<incoming.inner+1||r>incoming.outer-.6)continue;
+             const a=atan2(other.z-incoming.z,other.x-incoming.x),arc=wrap(entry-a,TAU)*incoming.radius;
+             if((arc<10.5||arc>TAU*incoming.radius-3)&&other.speed>1){
+               goal=min(goal,max(0,(left-2.3)*.70));break
+             }
+           }
+         }
+       }
+     }
+     if(!path.closed&&!maneuver)goal=min(goal,max(3,(car.travel>0?path.length-car.s:car.s)*.74));
+     {
+       const safePass=!upcoming&&!maneuver&&bend<(car.streetRacer?.36:.22)&&(!path.closed?min(car.s,path.length-car.s)>35:true);
+       goal=trafficSafety(car,goal,local,safePass);
+     }
+     if(car.streetRacer){
+     car.slowRaceTime=car.speed<7&&goal<9?(car.slowRaceTime||0)+.10:0;
+     if(car.slowRaceTime>2.7){car.passUntil=0;car.avoidTarget=0;car.raceLane=0;car.slowRaceTime=0}
+   }
+   car.goal=goal;
+   }
+   const goal=car.goal??car.pace;
+   car.braking=goal<car.speed-.8;
+   const accelTarget=clamp((goal-car.speed)*(car.truck?1.03:2.1),-(car.truck?5.9:car.streetRacer?12:9.4),car.truck?1.75:car.streetRacer?8.2:3.5);
+   car.trafficAccel=expTo(car.trafficAccel||0,accelTarget,car.truck?2.1:5.9,dt);
+   car.speed=max(0,car.speed+car.trafficAccel*dt);
+   car.avoidOffset=expTo(car.avoidOffset||0,(turn||maneuver?0:car.avoidTarget)||0,1.25,dt);
+   const follow=car.followTarget;
+   if(follow&&abs(follow.y-car.y)<2){
+     const q=localAt(car,follow.x,follow.z),gap=car.truck||car.followVehicle?.truck?11.0:5.5;
+     if(q.f>0&&q.f<gap+2.4&&abs(q.s)<2.15){
+       const cap=max(0,(q.f-gap)/max(dt,.001));
+       car.speed=min(car.speed,cap);car.braking=true
+     }
+   }
+   if(car.streetRacer){car.streetDistance+=car.speed*dt;const nearRing=car.route.roundTurns?.some(t=>t.dir===car.travel&&trafficAhead(car.route,car.s,t.startS,car.travel)<28&&trafficAhead(car.route,car.s,t.startS,car.travel)>=0);const shift=turn||maneuver||nearRing?0:car.raceLane||0;car.raceOffset=expTo(car.raceOffset||0,shift,1.65,dt)}
+   else if(car.raceOffset)car.raceOffset=expTo(car.raceOffset,0,1.8,dt);
+   advanceTrafficPath(car,car.speed*dt);
+   const pt=trafficPose(car),dx=pt.x-car.x,dz=pt.z-car.z,dis=hypot(dx,dz),prevA=car.a;
+   // Follow a continuous target with a limited physical correction. Damage
+   // displacement and lateral evasions return gradually, not in one frame.
+   const move=min(dis,(car.speed+(follow&&car.speed<.7?0:min(car.truck?1.35:3.2,dis*3.0)))*dt);
+   const mx=dis>.0001?dx/dis*move:0,mz=dis>.0001?dz/dis*move:0;
+   const desired=dis>.025&&car.speed>.35?angle(pt.a+clamp(angle(atan2(dx,-dz)-pt.a),-.51,.51)):pt.a;
+   const yawError=angle(desired-prevA),yawRate=clamp(yawError*(car.truck?3.2:5.5),-(car.truck?.90:1.8),car.truck?.90:1.8);
+   car.a=angle(prevA+yawRate*dt*clamp(car.speed/1.3,0,1));
+   car.x+=mx;car.z+=mz;car.y=driveHeight(car.x,car.z);
+   if(!car.truck&&dist2(car,player)<55)updateWheelSuspension(car,dt,car.ground??0);
+   const steer=clamp(yawRate*(car.truck?1.05:.89),-1,1);
+   car.steer=expTo(car.steer||0,steer,car.truck?3.1:6,dt);
+   car.roll=expTo(car.roll||0,clamp(-yawRate*car.speed*(car.truck?.012:.013),-.16,.16),4.3,dt);
+   car.pitch=expTo(car.pitch||0,clamp(-(car.trafficAccel||0)*.012,-.055,.075),3.8,dt);
+   car.vx=mx/max(dt,.001);car.vz=mz/max(dt,.001);
+   car.spin=wrap(car.spin+car.speed*dt/.355,TAU);if(refresh&&dist<85){car.ground=surface(car.x,car.z);vehicleCondition(car,dt*12)}updateTrailer(car,dt)
+ }
+}
+const PATROL_CAP=8,PATROL_NEAR=3;
+function addPatrol(path,s,travel,strict=true,recycle=null){
+ if(!path.closed&&(s<12||s>path.length-12))return false;
+ const pt=trafficPoint(path,s,travel);
+ if(tunnelAt(pt.x,pt.z)>.1||roundaboutAt(pt.x,pt.z,10)||!policeSpawnHidden(pt,player,undefined,strict))return false;
+ if(opponents.some(o=>o.patrol&&!o.wreck&&dist2(o,pt)<62))return false;
+ const rural=!path.highway&&districtAt(pt.x,pt.z).speed>=30;
+ const o=makeCop(pt,rural&&(path.id+floor(s/100))%3!==0?4:0),speed=13.5;
+ Object.assign(o,{patrol:true,route:path,s:pt.s,travel,pace:19,goal:19,speed,u:speed,vx:sin(pt.a)*speed,vz:-cos(pt.a)*speed,knows:false});
+ if(recycle)opponents[opponents.indexOf(recycle)]=o;else opponents.push(o);
+ return true
+}
+function patrolSpawn(){
+ const sites=[[pass,150,1],[boulevard,390,-1],[pass,1830,1],[dock,402,1]];
+ // Retain the established routes and spread the extra cars across the map.
+ for(const r of trafficRoads())if(r!==pass&&r!==boulevard&&r!==dock&&r.length>195)sites.push([r,r.length*.42,r.id%2?1:-1]);
+ let count=opponents.filter(o=>o.patrol&&policeReady(o)).length;
+ for(const [path,s,travel] of sites){
+   if(count>=PATROL_CAP)break;
+   if(addPatrol(path,s,travel,false))count++
+ }
+ maintainPatrols(true)
+}
+function maintainPatrols(force=false){
+ if(!race||race.index!==0||!force&&simulationTick%240!==0)return;
+ const patrols=opponents.filter(o=>o.patrol&&policeReady(o)),near=patrols.filter(o=>dist2(o,player)<310);
+ if(near.length>=PATROL_NEAR||race.wanted&&opponents.filter(policeReady).length>=heatCopCap(race.wanted)+4)return;
+ const distant=patrols.filter(o=>dist2(o,player)>405&&!wreckInView(o)).sort((a,b)=>dist2(b,player)-dist2(a,player))[0];
+ if(patrols.length>=PATROL_CAP&&!distant)return;
+ const nearby=nearest(player.x,player.z,-1,true),paths=trafficRoads(),ranked=paths.map(r=>({r,at:r===nearby.r?{...nearby.r.at(nearby.s),s:nearby.s}:nearestRoadPoint(r,player)}))
+   .filter(q=>dist2(q.at,player)<250).sort((a,b)=>dist2(a.at,player)-dist2(b.at,player));
+ for(const {r,at} of ranked.slice(0,6)){
+   for(const off of [135,-135,190,-190,245,-245,290,-290]){
+     const s=at.s+off,p=r.closed?r.at(s):s>12&&s<r.length-12?r.at(s):null;
+     if(!p||dist2(p,player)<95||dist2(p,player)>315)continue;
+     if(addPatrol(r,s,off>0?-1:1,true,patrols.length>=PATROL_CAP?distant:null))return
+   }
+ }
+}
+function lineOfSight(a,b){
+ if(sightBlocked(a,b))return false;
+ let d=dist2(a,b),n=max(1,Math.ceil(d/8));
+ for(let i=1;i<n;i++){
+   let t=i/n,x=mix(a.x,b.x,t),z=mix(a.z,b.z,t);
+   if(height(x,z)>mix(a.y+1.7,b.y+1.3,t))return false
+ }
+ return true
+}
+function canSpot(o,v){
+ if(o.wreck||o.finished)return false;
+ const d=dist2(o,v);
+ if(d>116)return false;
+ const booth=nearPaint(v);
+ if(booth&&d>9){
+   const q=localAt(booth,o.x,o.z);
+   // The booth's side panels screen a parked car; its entrances stay visible.
+   if(abs(q.s)>abs(q.f)*.73+2)return false
+ }
+ return (d<24||abs(angle(atan2(v.x-o.x,o.z-v.z)-o.a))<1.12)&&lineOfSight(o,v)
+}
+function spawnIncomingSUV(r,v,active){
+ const known=r.lastSeen,rd=known&&nearest(known.x,known.z,-1,true);
+ if(!rd?.r||rd.r.ground||rd.r.airport||rd.r.circuit||rd.d>rd.r.width+12)return false;
+ const route=rd.r,travel=cos(angle((known.a||0)-route.at(rd.s).a))>=0?1:-1;
+ for(const off of [185,235,285,335,395,465]){
+   const s=rd.s+travel*off;
+   if(!route.closed&&(s<20||s>route.length-20))continue;
+   const point=trafficPoint(route,s,-travel),forward=localAt(known,point.x,point.z).f;
+   if(forward<110||dist2(point,v)<145||dist2(point,v)>500||tunnelAt(point.x,point.z)>.15||roundaboutAt(point.x,point.z,16))continue;
+   if(!policeSpawnHidden(point,v,undefined,true)||active.some(o=>dist2(o,point)<28))continue;
+   const o=makeCop(point,active.some(o=>o.copClass===3)?7:3);o.incomingAttack={route,dir:-travel,started:elapsedSim,commit:null,closest:Infinity,s:point.s};
+   o.speed=o.u=20;o.vx=sin(o.a)*20;o.vz=-cos(o.a)*20;
+   opponents.push(o);r.incomingAt=elapsedSim;note('Schwerer Einsatz-SUV voraus','Gegenverkehr · ausweichen!',2.0);return true
+ }
+ return false
+}
+function updateIncomingSUV(o,v,r,dt){
+ const a=o.incomingAttack,d=dist2(o,v);
+ if(!a||r.wanted<6||elapsedSim-a.started>21||o.wreck){o.incomingAttack=null;return false}
+ const q=localAt(o,v.x,v.z);a.closest=min(a.closest,d);
+ if(a.closest<17&&(q.f<-3||d>a.closest+12)){o.incomingAttack=null;return false}
+ // Follow road before engaging. Only a short, telegraphed commitment when
+ // the nearby car is visible; the last metres never track a player's dodge.
+ if(simulationTick%8===0||!a.target){
+   const n=nearestRoadPoint(a.route,o),s=n.s??a.s;
+   a.s=s;const look=clamp(o.speed*.76+11,14,39),p=trafficPoint(a.route,s+a.dir*look,a.dir);
+   a.target=p;
+   if(!a.commit&&d<56&&q.f>10&&o.knows){
+     const lead=clamp(d/max(19,o.speed+v.speed),.14,.66);
+     a.target={x:v.x+v.vx*lead,z:v.z+v.vz*lead};
+     if(d<30)a.commit={heading:atan2(a.target.x-o.x,o.z-a.target.z),at:elapsedSim}
+   }
+ }
+ const bearing=a.commit?a.commit.heading:atan2(a.target.x-o.x,o.z-a.target.z),turn=angle(bearing-o.a);
+ const cap=abs(turn)>.72?16:abs(turn)>.34?26:44;
+ drive(o,{gas:o.speed<cap,brake:o.speed>cap+1.8,steer:clamp(turn*2.3,-1,1),hand:false},dt,weights()[3]);return true
+}
+function reinforcements(){
+ const r=race,v=player,active=opponents.filter(o=>policeReady(o)&&!o.patrol);
+ const known=r.lastSeen;
+ if(!known)return;
+ const pursuing=active.filter(o=>!o.roadblock);
+ const needHeavy=r.wanted>=5&&pursuing.filter(o=>o.heavyPolice&&!o.offroadPolice).length<(r.wanted>=6?4:2);
+ const needArmor=r.wanted>=6&&!pursuing.some(o=>o.copClass===5);
+ const needOffroad=r.wanted>=3&&(known.ground!==0||districtAt(known.x,known.z).speed>=30)&&pursuing.filter(o=>o.offroadPolice).length<(r.wanted>=5?3:2);
+ const kindFor=p=>needOffroad?6:needArmor?5:needHeavy?3:r.wanted>=6?(pursuing.length%3===0?7:1):r.wanted>=5?(pursuing.length%3===0?3:1):r.wanted>=3?1:districtAt(p.x,p.z).speed>=30&&r.wanted<=2?4:0;
+ const add=(p)=>{const o=makeCop(p,kindFor(p));opponents.push(o);if(o.offroadPolice&&r.wanted>=3&&typeof policeRadioEvent==='function')policeRadioEvent('offroadUnit',{unit:o});return o};
+ if(pursuing.length>=heatCopCap(r.wanted))return;
+ if(r.wanted>=6&&active.filter(o=>o.incomingAttack).length<2&&elapsedSim-(r.incomingAt??-99)>5&&spawnIncomingSUV(r,v,active))return;
+ const rd=nearest(known.x,known.z,-1,true);
+ if(!rd.r)return;
+ for(let j=0;j<14;j++){
+   const travel=j%2?-1:1,s=rd.s+travel*(108+floor(j/2)*39);if(!rd.r.closed&&(s<8||s>rd.r.length-8))continue;const p=rd.r.at(s,-travel*min(2.6,rd.r.width*.44));
+   if(dist2(p,known)<76||dist2(p,known)>365||!policeSpawnHidden(p,v,undefined,true))continue;
+   if(active.some(o=>dist2(o,p)<20))continue;
+   p.a=angle(p.a+(travel<0?PI:0));
+   add(p);return
+ }
+ for(const route of roads){
+   if(route.ground||route.airport||route.circuit)continue;
+   const at=nearestRoadPoint(route,known);
+   for(const off of [-185,185,-285,285]){
+     const s=at.s+off;if(!route.closed&&(s<8||s>route.length-8))continue;
+     const p=route.at(s,off>0?2.6:-2.6);
+     if(dist2(p,known)<90||dist2(p,known)>365||!policeSpawnHidden(p,v,undefined,true)||tunnelAt(p.x,p.z)>.1)continue;
+     if(off>0)p.a=angle(p.a+PI);
+     add(p);return
+   }
+ }
+}
+function clearWanted(sprayed=false,busted=false){
+ const r=race,level=r.wanted;
+ if(level&&typeof policeRadioEvent==='function')policeRadioEvent('end',{sprayed,busted});
+ releaseContainment(r,opponents.filter(o=>o.police));r.containmentCalled=0;helicopter=null;r.blockClock=0;r.roadblocks=[];r.wanted=0;r.suspicion=0;r.escapeClock=0;r.held=0;r.seen=false;r.amnesty=15;r.paintProgress=0;r.heatTime=0;r.lastSeen=null;r.searchAge=0;r.incomingAt=-99;
+ opponents=opponents.filter(o=>!o.police||o.patrol||o.wreck);
+ if(r.index===0){
+   const pay=level*180;if(level>0&&!busted){profile.credits+=pay;note(sprayed?'Neue Identität':'Polizei abgehängt','+'+pay+' CR',2.2);saveGame()}
+   maintainPatrols(true)
+ }
+}
+function nearPaint(v=player){return paintShops.find(s=>dist2(s,v)<7.3)}
+function repairTick(dt){
+ const r=race,v=player;
+ const bay=repairAt(v),paint=!bay&&nearPaint(v);
+ if(r.index!==0||r.wanted||!(v.damage>.025)||v.air>0||(!bay&&!paint)||v.speed>(bay?24:2.8)){
+   r.repairClock=0;r.repairBay=null;return
+ }
+ const active=bay||paint;if(r.repairBay!==active){r.repairClock=0;r.repairBay=active}
+ r.repairClock=(r.repairClock||0)+dt;
+ if(r.repairClock>=(bay?.45:1.8)){
+   serviceVehicle(v,'repair');r.repairClock=0;note('Fahrzeug repariert',bay?bay.name+' · kostenlos':'Werkstatt · kostenlos',1.8)
+ }
+}
+function sprayTick(dt){
+ const r=race,v=player,shop=nearPaint();
+ if(!r.wanted||!shop||v.speed>4||v.air>0){r.paintProgress=0;return}
+ // Remaining inside the booth and out of sight completes the color change.
+ const seen=opponents.some(o=>policeReady(o)&&!o.patrol&&canSpot(o,v));
+ if(seen){r.paintProgress=0;return}
+ r.paintProgress+=dt;
+ if(r.paintProgress>=2.2){
+   let tune=profile.cars[v.id],old=tune.paint;tune.paint=(old+1+floor(r.t)%3)%paints.length;tune.customPaint="";
+   v.tune=tune;v.damage=v.frontDamage=v.rearDamage=v.leftDamage=v.rightDamage=v.steerDamage=0;saveGame();
+   if(r.index===4){endEvent(true,'Umlackiert · entkommen');return}
+   clearWanted(true)
+ }
+}
+function wantedTick(dt){
+ const r=race,v=player;
+ r.amnesty=max(0,r.amnesty-dt);
+ maintainPatrols();
+ r.patrolClock+=dt;
+ if(r.patrolClock>.22){
+   let time=r.patrolClock;r.patrolClock=0;
+   if(!r.wanted&&!r.amnesty){
+     const rd=nearest(v.x,v.z);const limit=rd.r?.highway&&rd.d<rd.r.width?43:districtAt(v.x,v.z).speed;
+     for(const o of opponents)if(o.patrol&&!o.wreck)o.knows=canSpot(o,v);
+     const patrol=opponents.find(o=>o.patrol&&!o.wreck&&o.knows&&(v.speed>limit||v.drift>.38||v.hit>.38));
+     r.suspicion=patrol?r.suspicion+time*(v.hit>.4?2.2:1):max(0,r.suspicion-time*.7);
+     if(patrol&&r.suspicion>1.05){
+       patrol.patrol=false;patrol.traffic=false;patrol.stuck=0;patrol.memory=0;r.wanted=1;markSeen(r,v);note('Fahndungsstufe 1','Polizei im Nacken',2)
+     }
+   }
+ }
+ if(!r.wanted)return;
+ updateCops(dt);
+ if(r.seen){r.escapeClock=0;r.heatTime+=dt}
+ else r.escapeClock+=dt;
+ if(r.heatTime>=([0,12,15,17,19,21,25][r.wanted]||17)&&r.wanted<HEAT_MAX){
+   r.wanted++;r.heatTime=0;if(r.wanted>=4)reinforcements();note('Fahndungsstufe '+r.wanted,r.wanted===6?'Maximale Fahndung':'Verstärkung · '+(r.lastSeen?.district||zone(v.x,v.z)),1.65)
+ }
+ if(simulationTick%(r.wanted>=6?130:r.wanted>=4?165:300)===0&&r.searchAge<8)reinforcements();
+ roadblockTick(dt);
+ if(r.escapeClock>searchDuration(r.wanted)&&(r.gap>36||!r.seen&&r.gap>5.5&&concealmentAt(v.x,v.z,v.y))){clearWanted();return}
+ if(r.held>(r.wanted>=6?2.9:r.wanted>=4?3.4:4)){
+   let fine=min(profile.credits,250+r.wanted*150);
+   profile.credits-=fine;clearWanted(false,true);note('Gestellt','-'+fine+' CR',2.1);saveGame();return
+ }
+ sprayTick(dt)
+}
+function provoke(){
+ if(race?.index!==0||race.wanted||race.amnesty>0)return;
+ let o=opponents.filter(c=>c.patrol&&!c.wreck).sort((a,b)=>dist2(a,player)-dist2(b,player))[0];
+ if(o&&dist2(o,player)<150){o.patrol=false;o.stuck=0;o.memory=0;race.wanted=1;markSeen(race,player);note('Fahndungsstufe 1','Polizei im Nacken',2)}
+}

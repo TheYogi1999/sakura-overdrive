@@ -1,0 +1,21 @@
+const fs=require('fs'),vm=require('vm'),path=require('path'),assert=require('node:assert/strict');
+const env=vm.createContext({console,assert,localStorage:{getItem(){return null},setItem(){}},releaseKeys(){},resetFx(){},showResults(){}});
+const run=s=>vm.runInContext(s,env);
+for(const f of ['sim','race','replay','graphics','landscape','vehicles','camera','tracks','foliage','litter'])run(fs.readFileSync(path.join(__dirname,'../dist',f+'.js'),'utf8'));
+run(`
+layoutWorld();newEvent(0);profile.quality=1;weatherState.season=2;weatherState.sTo=2;
+advanceGroundLitter(.033);
+const all=[...litterCells.values()].flat();
+assert(all.length>250,'pre-existing ground litter');assert(all.some(p=>p.col[0]>p.col[1]*2));
+const staticMesh=makeLitterMesh();assert(staticMesh.indices.length>0&&staticMesh.data.every(Number.isFinite));
+assert(staticMesh.data.length/12<65535);
+const nearestLeaf=all.reduce((a,b)=>dist2(a,player)<dist2(b,player)?a:b);
+player.x=nearestLeaf.x;player.z=nearestLeaf.z;player.y=height(player.x,player.z);player.speed=22;player.air=0;player.vx=13;player.vz=-16;
+advanceGroundLitter(.033);assert(loftedLitter.length>0,'car automatically lifts nearby litter');
+const p=loftedLitter[0],y=p.y;
+for(let t=0;t<9;t++)advanceGroundLitter(.033);
+assert(p.y>y+.07,'leaf physically rises');assert(![...litterCells.values()].flat().includes(p));
+player.speed=0;for(let t=0;t<180;t++)advanceGroundLitter(.033);
+assert(loftedLitter.length===0);assert([...litterCells.values()].flat().includes(p)||p.life<=0);
+console.log('PASS ground litter starts red, lifts, moves and settles');
+`);

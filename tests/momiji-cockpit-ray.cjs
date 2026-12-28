@@ -1,0 +1,42 @@
+const fs=require('fs'),vm=require('vm'),path=require('path'),assert=require('node:assert/strict');
+const env=vm.createContext({console,assert,localStorage:{getItem(){return null},setItem(){}},releaseKeys(){},resetFx(){},showResults(){}});
+const run=s=>vm.runInContext(s,env);
+for(const f of ['sim','race','replay','graphics','landscape','vehicles','camera','tracks','foliage','litter'])run(fs.readFileSync(path.join(__dirname,'../dist',f+'.js'),'utf8'));
+run(`
+layoutWorld();newEvent(0);
+assert.equal(models.length,14);assert.equal(profile.cars.length,14);
+assert.equal(models[9].name,'Shiden GTR');assert.equal(standard(9).customPaint,'#c7d0db');assert.equal(standard(9).customPaint2,'#145cba');
+assert.equal(profile.rayTracing,false);
+profile.quality=2;stage='drive';cameraMode=3;
+const draws=[];
+gpu={gl:{drawingBufferWidth:1280,drawingBufferHeight:720},upload(m){assert(m.data.every(Number.isFinite));assert(m.indices.length>0);return m},remove(){},draw(m,mat){assert(m.data.every(Number.isFinite));assert(mat.every(Number.isFinite));draws.push([...mat])}};
+for(let id=0;id<models.length;id++){
+ const v=spawn(pass.at(100),id,standard(id));v.tune=standard(id);player=v;
+ cameraTurn=0;cameraTilt=0;focusDelay=1;
+ const c=cameraFor(v,.016,{});assert(c.inside&&c.hide);assert(c.eye.every(Number.isFinite));assert(c.target.every(Number.isFinite));
+ assert.equal(cockpitMeshes(v).digits.length,11);
+ draws.length=0;renderCockpit(v);assert.equal(draws.length,5);
+ const wheel=draws[1],needle=draws[2];
+ v.steer=.75;v.speed=30;v.rpm=.8;v.gear=4;
+ draws.length=0;renderCockpit(v);assert.notDeepEqual(wheel,draws[1]);assert.notDeepEqual(needle,draws[2]);
+ cameraTurn=.7;const turned=cameraFor(v,.016,{});assert(turned.inside);assert.notDeepEqual([...turned.target],[...c.target]);
+}
+assert(cabinCache.size<=8);
+console.log('PASS physically anchored cockpit meshes and active steering and gauges on all twelve models');
+assert(landmarks.some(l=>l.id==='momiji'&&l.type==='leaves'));
+const center=mountainPeaks[0];assert(height(center.x,center.z)>110);
+for(const c of mountainPeaks)assert(height(c.x,c.z)>height(c.x+c.rx,c.z)-3);
+const grove=landmarks.find(l=>l.id==='momiji');
+weatherState.season=2;weatherState.sTo=2;
+player=spawn(grove.p,9,standard(9));
+const [ix,iz]=[floor(player.x/8),floor(player.z/8)];
+assert(leafGroveWeight(player.x,player.z)>.7);
+const dense=makeLitterCell(ix,iz,2,true);
+assert(dense.length>350,'dense grove ground cell');
+advanceGroundLitter(.033);assert([...litterCells.values()].flat().length>4000);
+player.speed=25;player.vx=25*sin(player.a);player.vz=-25*cos(player.a);
+advanceGroundLitter(.033);assert(loftedLitter.length>10&&loftedLitter.length<=340);
+const m=makeLitterMesh();assert(m.data.every(Number.isFinite));assert(m.data.length/12<54100);
+player.speed=0;for(let i=0;i<180;i++)advanceGroundLitter(.033);assert.equal(loftedLitter.length,0);
+console.log('PASS new mountain relief, Momiji forest map point, dense liftable three-dimensional leaf carpet, bounded mesh and settling');
+`);

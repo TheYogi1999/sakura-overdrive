@@ -1,0 +1,43 @@
+const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),assert=require('node:assert/strict');
+const env=vm.createContext({console,assert,localStorage:{getItem(){return null},setItem(){}},releaseKeys(){},showResults(){},document:{getElementById(){return {getContext(){return {}}}}}});
+const run=s=>vm.runInContext(s,env);
+for(const f of ['sim','race','replay','graphics','landscape','vehicles','camera','tracks','foliage','litter','effects'])run(fs.readFileSync(path.join(__dirname,'../dist',f+'.js'),'utf8'));
+run(`
+layoutWorld();newEvent(0,3);opponents=[];stage='drive';
+const pt=zones[3].p,gas={gas:1,steer:0};
+const cars=[1,2,3].map(driveTrain=>spawn(pt,0,{...standard(0),driveTrain}));
+for(let i=0;i<140;i++)for(const v of cars)drive(v,gas,STEP);
+assert.deepEqual(cars.map(v=>v.spec.drive),['AWD','RWD','FWD']);assert(cars.every(x=>x.loadFront<.51));assert(cars[0].speed>cars[2].speed);
+const braking=cars[1];for(let i=0;i<40;i++)drive(braking,{brake:1,steer:0},STEP);assert(braking.loadFront>.51);
+const fwd=spawn(pt,0,{...standard(0),driveTrain:3}),rwd=spawn(pt,0,{...standard(0),driveTrain:2});
+for(let i=0;i<31;i++)for(const x of [fwd,rwd])drive(x,{gas:1,brake:1,steer:0},STEP);
+assert(abs(angle(fwd.frontSpin-fwd.spin))>.1);assert(abs(angle(fwd.rearSpin-fwd.spin))<.001);assert(abs(angle(rwd.rearSpin-rwd.spin))>.1);
+const swapped=spec(0,{...standard(0),engineSwap:3,turbo:3});assert(swapped.hp>spec(0).hp*2);assert(swapped.mass>spec(0).mass);
+const healthy=spawn(pt),damaged=spawn(pt);damaged.damage=.72;damaged.frontDamage=.82;
+for(let i=0;i<150;i++){drive(healthy,gas,STEP);drive(damaged,gas,STEP)}
+assert(damaged.speed<healthy.speed*.80);
+player=spawn(pt);elapsedSim=10;registerPlayerImpact(23,-sin(player.a),cos(player.a));assert(player.frontDamage>.2);
+const damageBefore=player.damage;resetCar();assert.equal(player.damage,damageBefore);
+console.log('PASS FWD/AWD/RWD, load transfer, driven-wheel burnouts, engine swaps and persistent collision damage');
+profile.weather=4;for(let i=0;i<1200;i++)tickAtmosphere(.02);assert(weatherState.rain>.92&&weatherState.wet>.66&&weatherState.storm>.9);
+const wet=spawn(pt);for(let i=0;i<120;i++)drive(wet,gas,STEP);
+profile.weather=1;for(let i=0;i<10000;i++)tickAtmosphere(.02);assert(weatherState.rain<.01&&weatherState.wet<.02);
+const dry=spawn(pt);for(let i=0;i<120;i++)drive(dry,gas,STEP);assert(dry.speed>wet.speed);
+setWorld('weather',0);weatherState.frontAge=79;tickAtmosphere(.1);assert.equal(weatherState.front,1);
+const sp=expressway.at((tunnel.start+tunnel.end)/2);assert(tunnelAt(sp.x,sp.z)>.95);assert.equal(surface(sp.x,sp.z),0);
+const tile=tileFor(sp.x,sp.z),mesh=new Mesh();buildRoads(mesh,tile);assert(mesh.indices.length>2000);assert(mesh.data.some((n,i)=>i%12===9&&n===77));
+assert(roads.includes(eastExpress)&&roads.includes(touge));for(const p of [expressway.at(200),touge.at(250),eastExpress.at(100)])assert(navigationPath(pass.at(0),p).length>2);
+console.log('PASS wet-to-dry transitions, automatic fronts, additional roads, tunnel geometry, and route navigation');
+const types=[0,1,2].map(k=>makeCop(pass.at(200+k*10),k));assert(types[2].integrity>types[1].integrity&&types[1].id!==types[0].id);
+player=spawn(expressway.at(35));race.wanted=3;markSeen(race,player);race.blockClock=15;opponents=Array.from({length:8},(_,i)=>Object.assign(makeCop(bayHighway.at(120+i*90)),{patrol:true}));roadblockTick(.1);
+if(!opponents.some(o=>o.roadblock)){player.a+=PI;race.blockClock=15;roadblockTick(.1)}
+assert.equal(opponents.filter(o=>o.roadblock).length,2);
+const block=opponents.find(o=>o.roadblock);assert.equal(block.copClass,2);assert(!block.wreck);
+console.log('PASS police classes and generated roadblocks');
+const decals=normalizeStickers([{kind:8,zone:3,x:-110,y:42,scale:200,rotation:222,color:'#d329cf'}]);
+assert.equal(decals.length,3);assert.equal(decals[0].kind,4);assert.equal(decals[0].x,-100);assert.equal(decals[0].rotation,180);
+assert.equal(decals[0].color,'#d329cf');assert.equal(decals[1].kind,0);
+weatherState.rain=.95;player=spawn(pass.at(0));profile.quality=3;gpu={upload(m){assert(m.data.every(Number.isFinite));return m},remove(){},gl:{enable(){},disable(){},blendFunc(){},depthMask(){}},draw(m){assert(m.indices.length>100)}};
+drawRain({eye:[player.x,player.y+3,player.z+6],target:[player.x,player.y+1,player.z]});assert(rainMesh.indices.length>100);
+console.log('PASS independent sticker data and bounded 3D rain mesh');
+`);

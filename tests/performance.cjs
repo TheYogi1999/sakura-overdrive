@@ -1,0 +1,33 @@
+const fs=require('fs'),vm=require('vm'),path=require('path'),assert=require('node:assert/strict');
+const env=vm.createContext({console,assert,localStorage:{getItem(){return null},setItem(){}},document:{getElementById(){return {getContext(){return {}}}}},releaseKeys(){},showResults(){}});
+const run=s=>vm.runInContext(s,env);
+for(const f of ['sim','race','replay','graphics','landscape','vehicles','camera','tracks','foliage','litter','effects'])run(fs.readFileSync(path.join(__dirname,'../dist',f+'.js'),'utf8'));
+run(`
+layoutWorld();newEvent(0);player.speed=24;player.drift=.8;player.handbrake=true;player.vx=12;player.vz=-17;
+function emit(hz){debris=[];smokeRemainder=0;for(let i=0;i<hz*.8;i++)stepFx(1/hz);return debris.length}
+const n60=emit(60),n120=emit(120);assert(abs(n60-n120)<=2);assert(n120>20);assert(debris.every(p=>p.p.every(Number.isFinite)&&p.t>=0&&p.t<p.l));
+const vertices=[];
+gpu={gl:{BLEND:3042,SRC_ALPHA:770,ONE_MINUS_SRC_ALPHA:771,enable(){},disable(){},blendFunc(){},depthMask(){}},updateDynamic(m){vertices.push(...m.data);return {n:m.indices.length}},draw(){}};
+drawSmoke({eye:[player.x-5,player.y+3,player.z+8],target:[player.x,player.y,player.z]});
+assert(vertices.length>0);assert(vertices.every(Number.isFinite));
+assert(vertices.filter((_,i)=>i%12===9).every(k=>k>31&&k<31.5));
+console.log('PASS smoke emission:',n60,'at 60 Hz,',n120,'at 120 Hz; 3D smoke geometry');
+assert.equal(observedRate(Array.from({length:80},()=>1000/60)),60);
+assert.equal(observedRate(Array.from({length:80},()=>1000/120)),120);
+resizeGame=()=>{};mobilePerf=true;resetPerformance();
+for(let i=0;i<100;i++)tuneFrameRate(1/60,false);assert.equal(refreshHint,60);
+const budget=renderBudget;
+for(let i=0;i<360;i++)tuneFrameRate(1/60,true);assert.equal(renderBudget,budget,'stable mobile 60 FPS does not reduce secondary passes');
+mobilePerf=false;resetPerformance();idleCadence=[];
+for(let i=0;i<140;i++)tuneFrameRate(1/120,false);assert.equal(refreshHint,120);
+for(let i=0;i<600;i++)tuneFrameRate(1/55,true);
+assert(renderBudget>=1&&renderScale<.9,'sustained slow rendering on high-refresh browser reduces render budget');
+console.log('PASS 60/120 Hz cadence detection and adaptive render-budget governor');
+const bench=benchmarkMetrics([...Array(119).fill(1000/120),48],[2,4]);
+assert(bench.fps<120&&bench.fps>110);assert(bench.low<40);assert.equal(bench.max,48);assert.equal(bench.cpu,3);assert.equal(bench.spikes,1);
+const view=look([0,1,0],[0,1,-1]),projection=perspective(PI/2,1,.2,100),planes=frustumPlanes(mul(projection,view));
+assert(!outsideFrustum([-1,0,-7,1,2,-5],planes));assert(outsideFrustum([40,0,-7,42,2,-5],planes));
+assert(outsideFrustum([-1,0,10,1,2,15],planes));assert(!outsideFrustum([2.5,0,-5,6,2,-3],planes));
+assert(!outsideFrustum(null,planes));assert(!outsideFrustum([400,0,0,600,5,10],null));
+console.log('PASS real-frame benchmark statistics and conservative frustum bounds');
+`);

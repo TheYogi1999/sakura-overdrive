@@ -1,0 +1,32 @@
+const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),assert=require('node:assert/strict');
+const env=vm.createContext({console,assert,localStorage:{getItem:()=>null,setItem(){}},document:{}});
+const run=s=>vm.runInContext(s,env);
+for(const f of ['sim','graphics'])run(fs.readFileSync(path.join(__dirname,'../dist',f+'.js'),'utf8'));
+run(`
+assert.equal(profile.antialias,1);
+profile.quality=3;renderBudget=0;assert.equal(activeAA(),2);
+renderBudget=2;assert.equal(activeAA(),1);renderBudget=3;assert.equal(activeAA(),0);
+profile.antialias=2;assert.equal(activeAA(),1);
+profile.antialias=3;assert.equal(activeAA(),2);
+profile.antialias=0;assert.equal(activeAA(),0);
+profile.antialias=4;renderBudget=3;assert.equal(activeAA(),1);assert(aaStatus().includes('FXAA Schnell'));assert(!aaStatus().includes('Pausiert'));
+renderBudget=2;assert.equal(activeAA(),2);assert(aaStatus().includes('FXAA Hoch'));
+renderBudget=0;assert.equal(activeAA(),3);
+graphicsSafety=true;assert.equal(activeAA(),0);assert(aaStatus().includes('Schutzmodus'));graphicsSafety=false;
+
+console.log('PASS independent AA selection and auto performance policy');
+let live=new Set(),serial=0,deleted=0,draws=0,fb=null,active=0,complete=true,units=[],dimensions=[];
+const create=()=>{const o={n:++serial};live.add(o);return o};
+const remove=o=>{assert(live.delete(o),'double deletion');deleted++};
+const gl=new Proxy({FRAMEBUFFER:1,FRAMEBUFFER_COMPLETE:2,TEXTURE0:100,TEXTURE_2D:3,createFramebuffer:create,createRenderbuffer:create,createTexture:create,deleteTexture:remove,deleteRenderbuffer:remove,deleteFramebuffer:remove,bindFramebuffer(_,v){fb=v},checkFramebufferStatus(){return complete?2:0},activeTexture(v){active=v;units.push(v)},drawArrays(){draws++},uniform2f(_,x,y){dimensions=[x,y]}},{get(t,k){return k in t?t[k]:()=>{}}});
+gpu=Object.create(Graphics.prototype);gpu.gl=gl;gpu.programs={aa:{p:{},uniforms:{}}};
+assert(gpu.beginAA(1,1280,720));assert.equal(fb,gpu.aaFbo);assert.equal(live.size,3);const fbo=gpu.aaFbo;
+gpu.finishAA(1,1280,720);assert.equal(fb,null);assert.equal(active,100);assert.equal(draws,1);assert.equal(dimensions[0],1/1280);assert.equal(dimensions[1],1/720);
+assert(gpu.beginAA(2,1280,720));assert.equal(gpu.aaFbo,fbo);assert.equal(live.size,3);
+assert(gpu.beginAA(2,1920,1080));assert.equal(deleted,3);assert.equal(live.size,3);
+gpu.finishAA(2,1920,1080);assert(!gpu.beginAA(0,1920,1080));assert.equal(live.size,0);
+complete=false;assert(!gpu.beginAA(1,800,600));assert.equal(live.size,0);assert.equal(fb,null);
+const allocs=serial;assert(!gpu.beginAA(1,800,600));assert.equal(serial,allocs,'no retry every frame');
+complete=true;assert(gpu.beginAA(1,1024,768));gpu.finishAA(1,1024,768);gpu.releaseAA();assert.equal(live.size,0);
+console.log('PASS AA fullscreen pass, correct texel size, reuse, resolution changes, failure fallback and complete resource cleanup');
+`);

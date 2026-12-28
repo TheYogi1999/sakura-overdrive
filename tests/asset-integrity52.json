@@ -1,0 +1,266 @@
+{
+  "audio": [
+    {
+      "asset": "backfire-double.flac",
+      "wavBytes": 39758,
+      "flacBytes": 25421,
+      "pcmSha256": "dbd899f5d795e6a6d777e52297bf8caa4e5208ec554d287a9250779baabf4aa9",
+      "sample_rate": "32000",
+      "channels": 1,
+      "duration_ts": 19840
+    },
+    {
+      "asset": "backfire.flac",
+      "wavBytes": 17358,
+      "flacBytes": 14015,
+      "pcmSha256": "179da3851e48455066d673aad101e87f2731b0b3e7c297a2b7b64c118c241965",
+      "sample_rate": "32000",
+      "channels": 1,
+      "duration_ts": 8640
+    },
+    {
+      "asset": "crash-heavy-v2.flac",
+      "wavBytes": 194118,
+      "flacBytes": 81263,
+      "pcmSha256": "81326a868988dc5e698f207eca753d779fbfbfc16bac380897745ac61f95f9f7",
+      "sample_rate": "44100",
+      "channels": 1,
+      "duration_ts": 97020
+    },
+    {
+      "asset": "crash-heavy.flac",
+      "wavBytes": 97358,
+      "flacBytes": 55327,
+      "pcmSha256": "1035b5b58cbb9d18cda2ee1739b30b4ec683b5951a522c02ef1b2f534a4a5173",
+      "sample_rate": "32000",
+      "channels": 1,
+      "duration_ts": 48640
+    },
+    {
+      "asset": "crash-light-v2.flac",
+      "wavBytes": 105918,
+      "flacBytes": 52512,
+      "pcmSha256": "fd5839abd32ee8566a6de39e29054670e32fab753e39a9b47f2f688f47a6e6d3",
+      "sample_rate": "44100",
+      "channels": 1,
+      "duration_ts": 52920
+    },
+    {
+      "asset": "crash-light.flac",
+      "wavBytes": 74318,
+      "flacBytes": 33538,
+      "pcmSha256": "6b5d34784eb87559b536d1e3a2c4ba783c35e1054c635ba30482bf123f47d999",
+      "sample_rate": "32000",
+      "channels": 1,
+      "duration_ts": 37120
+    },
+    {
+      "asset": "crash-mid.flac",
+      "wavBytes": 53804,
+      "flacBytes": 41175,
+      "pcmSha256": "49d2d3e4af67abcc6df1cb26072247f816ecb8b6e58ad3fab385e7575b534200",
+      "sample_rate": "32000",
+      "channels": 1,
+      "duration_ts": 26880
+    },
+    {
+      "asset": "engine-load.flac",
+      "wavBytes": 279404,
+      "flacBytes": 179133,
+      "pcmSha256": "798fce7f7ecf7dcf6475ed34db5145c56eaa1ac113a5d9c7813ad25037bdfed9",
+      "sample_rate": "24000",
+      "channels": 1,
+      "duration_ts": 139680
+    },
+    {
+      "asset": "garage-ambience.flac",
+      "wavBytes": 465678,
+      "flacBytes": 272072,
+      "pcmSha256": "b9307b5f776744e930da7984ae2b51de08a630e6f307bd4783c420a0b99c7d95",
+      "sample_rate": "24000",
+      "channels": 1,
+      "duration_ts": 232800
+    },
+    {
+      "asset": "gear-shift.flac",
+      "wavBytes": 38478,
+      "flacBytes": 17104,
+      "pcmSha256": "3ff648f92134c7769df0402005e760d80fc85eb31d74967a56e1bd2c7e4cd7c6",
+      "sample_rate": "24000",
+      "channels": 1,
+      "duration_ts": 19200
+    },
+    {
+      "asset": "gravel-impact.flac",
+      "wavBytes": 30764,
+      "flacBytes": 27648,
+      "pcmSha256": "c75f37663542ac0d67f65669625b24ca7d6521693ecb0b059f3c3651edb29102",
+      "sample_rate": "32000",
+      "channels": 1,
+      "duration_ts": 15360
+    },
+    {
+      "asset": "helicopter.flac",
+      "wavBytes": 405678,
+      "flacBytes": 283755,
+      "pcmSha256": "c9f0290ef232e1c53b32bd3d4f0d720f703bfc1c52f6ff5f5a508a3e7da9c0a8",
+      "sample_rate": "24000",
+      "channels": 1,
+      "duration_ts": 202800
+    },
+    {
+      "asset": "land-heavy.flac",
+      "wavBytes": 56364,
+      "flacBytes": 33852,
+      "pcmSha256": "3cd11e24fb6593c260bd0df0d23e02f9dc4fffc9c945d5a615de5c19aadc6469",
+      "sample_rate": "32000",
+      "channels": 1,
+      "duration_ts": 28160
+    },
+    {
+      "asset": "land-light.flac",
+      "wavBytes": 35884,
+      "flacBytes": 27762,
+      "pcmSha256": "57ba5e9af104c4aeca85ae4284640aec8939121445bd4b45cfc35bdf6714bf52",
+      "sample_rate": "32000",
+      "channels": 1,
+      "duration_ts": 17920
+    },
+    {
+      "asset": "metal-pole.flac",
+      "wavBytes": 73644,
+      "flacBytes": 43464,
+      "pcmSha256": "79ea9471ad10509150d4bf68e112ec0204eea5ca0a48decf8070c7ab0305b52f",
+      "sample_rate": "32000",
+      "channels": 1,
+      "duration_ts": 36800
+    },
+    {
+      "asset": "motor.flac",
+      "wavBytes": 181004,
+      "flacBytes": 142039,
+      "pcmSha256": "37a5ef807e25784dfe02368d73f3b4e731a2506e67a3f9736ea9ff8108f67ca1",
+      "sample_rate": "24000",
+      "channels": 1,
+      "duration_ts": 90480
+    },
+    {
+      "asset": "nitro-ignite.flac",
+      "wavBytes": 61784,
+      "flacBytes": 51551,
+      "pcmSha256": "eeb43d3fd9d387dc6547e048abe6efa760f10701d6bcdd09f90406e67c9c9b87",
+      "sample_rate": "44100",
+      "channels": 1,
+      "duration_ts": 30870
+    },
+    {
+      "asset": "nitro-loop.flac",
+      "wavBytes": 151748,
+      "flacBytes": 145059,
+      "pcmSha256": "e0ab9d8a37bcc14a6d4f314c833f84dcaf739a4ddda5c32772d66b0d07d716a0",
+      "sample_rate": "44100",
+      "channels": 1,
+      "duration_ts": 75852
+    },
+    {
+      "asset": "nitro-release.flac",
+      "wavBytes": 44144,
+      "flacBytes": 40565,
+      "pcmSha256": "c4aa8dd9f2a955091adbf1f1152cc7c1df8efc6b48ff9fb4fd3716b12edfd25e",
+      "sample_rate": "44100",
+      "channels": 1,
+      "duration_ts": 22050
+    },
+    {
+      "asset": "npc-diesel.flac",
+      "wavBytes": 412460,
+      "flacBytes": 265434,
+      "pcmSha256": "1faa78fdd6accf961adc245b5f29e5506a31af029d699200e9387c4d048eb544",
+      "sample_rate": "32000",
+      "channels": 1,
+      "duration_ts": 206208
+    },
+    {
+      "asset": "npc-engine.flac",
+      "wavBytes": 417568,
+      "flacBytes": 223373,
+      "pcmSha256": "e58b631660dae55d7aaf1d227c708fb22e093ab243d709789d5e482d742c8c2e",
+      "sample_rate": "32000",
+      "channels": 1,
+      "duration_ts": 208762
+    },
+    {
+      "asset": "police-siren.flac",
+      "wavBytes": 382132,
+      "flacBytes": 191370,
+      "pcmSha256": "8d91ecc3b3a39dab77ae7c16a60a91ae04dc900a74e680fdd006cf56ea13b592",
+      "sample_rate": "32000",
+      "channels": 1,
+      "duration_ts": 191044
+    },
+    {
+      "asset": "rain-heavy.flac",
+      "wavBytes": 458478,
+      "flacBytes": 309096,
+      "pcmSha256": "81290faa775f4bffa130ae0360fc27042eb1b47a76e90c2e1185c99077e35874",
+      "sample_rate": "24000",
+      "channels": 1,
+      "duration_ts": 229200
+    },
+    {
+      "asset": "rain.flac",
+      "wavBytes": 416044,
+      "flacBytes": 291155,
+      "pcmSha256": "1fb072c10c24b11dbb9328aaaa167cf4385673651351f65a723cd003f552ef6f",
+      "sample_rate": "32000",
+      "channels": 1,
+      "duration_ts": 208000
+    },
+    {
+      "asset": "skid.flac",
+      "wavBytes": 72524,
+      "flacBytes": 60495,
+      "pcmSha256": "8519bba4fa3f5fd0fac0dc688c2e3c208b34b52bec75e6cd7eda144152e39265",
+      "sample_rate": "24000",
+      "channels": 1,
+      "duration_ts": 36240
+    },
+    {
+      "asset": "squeal.flac",
+      "wavBytes": 302126,
+      "flacBytes": 221243,
+      "pcmSha256": "228d91e5b10af969fc26985ef4e88f9769cb19cf8752091199dff9faaba68e63",
+      "sample_rate": "32000",
+      "channels": 1,
+      "duration_ts": 151041
+    },
+    {
+      "asset": "thunder.flac",
+      "wavBytes": 467244,
+      "flacBytes": 242529,
+      "pcmSha256": "285fa8d5b42dd1cf1eea4a41fff0bfae36ab405eea404814e213f761a325b0c4",
+      "sample_rate": "32000",
+      "channels": 1,
+      "duration_ts": 233600
+    },
+    {
+      "asset": "turbo-pop.flac",
+      "wavBytes": 44878,
+      "flacBytes": 23783,
+      "pcmSha256": "68e420c2d243dc193dd1834d85b1440c5837db81d9f03709915627a65cfbf5b2",
+      "sample_rate": "32000",
+      "channels": 1,
+      "duration_ts": 22400
+    },
+    {
+      "asset": "wind.flac",
+      "wavBytes": 428844,
+      "flacBytes": 320576,
+      "pcmSha256": "ff3ab3c73904184dcfa3016ce8d5b47136f779a3696dddd84c9799902134a190",
+      "sample_rate": "32000",
+      "channels": 1,
+      "duration_ts": 214400
+    }
+  ],
+  "normalRgbaSha256": "e06d02bcb3f906aef5f579f962d78e2eb8bcac71e5ac1b430f1620d7b4862235"
+}

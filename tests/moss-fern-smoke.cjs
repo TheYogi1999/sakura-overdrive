@@ -1,0 +1,38 @@
+const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),assert=require('node:assert/strict');
+const env=vm.createContext({console,assert,localStorage:{getItem(){return null},setItem(){}},releaseKeys(){},showResults(){},document:{getElementById(){return {getContext(){return {}}}}}});
+const run=s=>vm.runInContext(s,env);
+for(const f of ['sim','race','replay','graphics','landscape','vehicles','camera','tracks','foliage','litter','effects'])run(fs.readFileSync(path.join(__dirname,'../dist',f+'.js'),'utf8'));
+run(`
+layoutWorld();newEvent(0);opponents=[];stage='drive';profile.quality=2;
+const calls=[],g={ONE:1,ZERO:0,SRC_ALPHA:770,ONE_MINUS_SRC_ALPHA:771,BLEND:3042,enable(){},disable(){},depthMask(k){calls.push(['depth',k])},blendFuncSeparate(...args){calls.push(args)}};
+gpu={gl:g,upload(m){assert(m.data.every(Number.isFinite));assert(m.indices.every(i=>i>=0&&i<m.data.length/12));return m;},remove(){},draw(){}};
+transparentBlend(g);assert.deepEqual(calls[0],[770,771,1,771]);endTransparent(g);
+transparentBlend(g,'add');assert.deepEqual(calls[3],[770,1,0,1]);endTransparent(g);
+transparentBlend(g,'light');assert.deepEqual(calls[6],[1,1,0,1]);endTransparent(g);
+for(let a=.03;a<1;a+=.05)for(let d=0;d<=1;d+=.05){const alpha=a+d*(1-a);assert(alpha>=d-1e-8);if(d===1)assert(abs(alpha-1)<1e-8)}
+const poi=landmarks.find(l=>l.id==='momiji'),tile=tileFor(poi.x,poi.z);
+let f=new Mesh(),c=new Mesh();groundFern(f,poi.x,poi.z,.72,rng(51));groundCover(c,poi.x,poi.z,.38,rng(51));
+assert.equal(f.indices.length/3,48);assert.equal(c.indices.length/3,14);
+assert(f.data.every(Number.isFinite));assert(c.data.every(Number.isFinite));
+for(let i=0;i<f.data.length;i+=12)assert(f.data[i+9]===63&&abs(f.data[i+1]-terrainMeshHeight(f.data[i],f.data[i+2]))<.70);
+for(let i=0;i<c.data.length;i+=12)assert(c.data[i+9]===64&&abs(c.data[i+1]-terrainMeshHeight(c.data[i],c.data[i+2]))<.50);
+buildTile(tile);buildFlora(tile);
+const count=(m,mat)=>m.data.filter((v,i)=>i%12===9&&v===mat).length;
+const near=tile.grassChunks.flatMap(c=>[c.flora,c.meadow]);
+assert(count(tile.ground,63)>0&&count(tile.ground,64)>0);
+assert(near.reduce((n,m)=>n+count(m,63),0)>500);
+assert(near.reduce((n,m)=>n+count(m,64),0)>50);
+assert(near.reduce((n,m)=>n+m.indices.length/3,0)<85000,'bounded cached near plant geometry');
+releaseFlora(tile);assert(!tile.nearBuilt);
+console.log('PASS grounded fern ribbons and low leaves at both LODs, finite bounded plant meshes and release');
+player=spawn(zones[3].p);player.speed=2;player.burnout=1;player.throttle=1;player.brakeForce=1;player.tune=standard(player.id);
+for(let i=0;i<60;i++)stepFx(1/60);
+assert(debris.length>10);let uploaded;gpu.updateDynamic=m=>{uploaded=m;return m;};
+const cam={eye:[player.x-1,player.y+3,player.z+5],target:[player.x,player.y,player.z]};
+calls.length=0;drawSmoke(cam);assert(uploaded&&uploaded.data.length>0);
+assert.deepEqual(calls[0],[770,771,1,771]);assert.deepEqual(calls.at(-1),['depth',true]);
+assert(uploaded.data.every((v,i)=>i%12!==9||v>=31&&v<31.5));
+assert(worldFragment.includes('mossCoverage')&&worldFragment.includes('repairMask')&&worldFragment.includes('hairline'));
+assert(depthFragment.includes('fernSilhouette')&&depthFragment.includes('groundLeafSilhouette'));
+console.log('PASS burnout emits depth-tested particles using reflection-safe source-over blending, additive mask preservation and matte road/foliage materials');
+`);

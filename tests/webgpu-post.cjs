@@ -1,0 +1,41 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+(async()=>{
+ let copies=0,draws=0,destroyed=0,allocated=0,params=[];
+ const target={width:0,height:0,hidden:true,getContext(){return ctx}},source={width:1280,height:720},profile={webgpu:true};
+ let config=null,hdrSupported=true,shader='';const ctx={configure(v){config=v;},getConfiguration(){return hdrSupported?config:{...config,toneMapping:{mode:'standard'}}},unconfigure(){config=null},getCurrentTexture(){return {createView(){return {}}}}};
+ const dev={
+  createShaderModule(v){shader=v.code;return {async getCompilationInfo(){return {messages:[]}}}},createRenderPipelineAsync:async()=>({getBindGroupLayout(){return {}}}),createSampler(){return {}},
+  createBuffer(){return {destroy(){}}},createTexture(){allocated++;return {createView(){return {}},destroy(){destroyed++}}},createBindGroup(){return {}},
+  queue:{writeBuffer(b,o,values){params.push(Array.from(values))},copyExternalImageToTexture(){copies++},submit(){}},createCommandEncoder(){return {beginRenderPass(){return {setPipeline(){},setBindGroup(){},draw(){draws++},end(){}}},finish(){return {}}}},
+  destroy(){},lost:new Promise(()=>{})
+ };
+ const navigator={gpu:{requestAdapter:async()=>({requestDevice:async()=>dev}),getPreferredCanvasFormat:()=> 'bgra8unorm'}};
+ const env=vm.createContext({navigator,profile,$:id=>id==='world'?source:target,gpu:{fallback:false},tip(){},saveGame(){},GPUBufferUsage:{UNIFORM:1,COPY_DST:2},GPUTextureUsage:{TEXTURE_BINDING:1,COPY_DST:2,RENDER_ATTACHMENT:4},console});
+ vm.runInContext(fs.readFileSync(require('node:path').join(__dirname,'../dist/webgpu.js'),'utf8'),env);
+ const run=s=>vm.runInContext(s,env);
+ assert(await run('setWebGPU(true)'));run('presentWebGPU();presentWebGPU()');assert.equal(copies,2);assert.equal(draws,2);assert.equal(allocated,1);assert.equal(target.hidden,false);assert(shader.includes('Contrast-adaptive sharpening'));assert(Math.abs(params.at(-1)[0]-.30)<.001);profile.postVignette=0;run('presentWebGPU()');assert.equal(params.at(-1)[0],0);profile.postVignette=2;run('presentWebGPU()');assert(Math.abs(params.at(-1)[0]-.55)<.001);
+ source.width=900;source.height=506;run('presentWebGPU()');assert.equal(allocated,2);assert.equal(destroyed,1);
+ await run('setWebGPU(false)');assert(target.hidden);assert.equal(destroyed,2);
+ profile.webgpu=true;profile.hdr=true;assert(await run('setWebGPU(true)'));assert.equal(config.format,'rgba16float');assert.equal(config.toneMapping.mode,'extended');assert.equal(config.colorSpace,'srgb');assert.equal(run('gpuPostState.hdr'),true);assert(shader.includes('settings.lens.w'));assert(shader.includes('localContrast'));assert(!shader.includes('decoded('));run('presentWebGPU()');assert.equal(params.at(-1)[0],0);assert.equal(params.at(-1)[1],0);assert(Math.abs(params.at(-1)[3]-2.2)<.001);profile.hdrPeak=4;run('presentWebGPU()');assert.equal(params.at(-1)[3],4);profile.hdrPaperWhite=125;profile.hdrPeakScale=300;profile.hdrBlackPoint=2;run('presentWebGPU()');assert.equal(params.at(-1)[3],3);assert.equal(params.at(-1)[4],1.25);assert(Math.abs(params.at(-1)[5]-.02)<.0001);await run('setWebGPU(false)');
+ hdrSupported=false;profile.hdr=true;assert(await run('setWebGPU(true)'));assert.equal(config.format,'bgra8unorm');assert.equal(profile.hdr,false);assert.equal(run('gpuPostState.hdr'),false);
+ // Native asynchronous queue fences bound submissions and enable SDR
+ // WebGL continuity when the hybrid API is temporarily saturated.
+ const fences=[];dev.queue.onSubmittedWorkDone=()=>new Promise(resolve=>fences.push(resolve));
+ run('prepareWebGPUFrame(0);presentWebGPU();prepareWebGPUFrame(8);presentWebGPU()');
+ assert.equal(run('gpuPostState.pending'),2);
+ const copyBefore=copies;
+ run('prepareWebGPUFrame(16);presentWebGPU()');assert.equal(copies,copyBefore);assert(!target.hidden);assert.equal(run('webgpuFrameActive()'),true);
+ run('prepareWebGPUFrame(24);presentWebGPU()');assert.equal(copies,copyBefore);assert(!target.hidden);
+ run('prepareWebGPUFrame(32);presentWebGPU()');assert.equal(copies,copyBefore);assert(target.hidden);
+ assert.equal(run('webgpuFrameActive()'),false);assert.equal(run('gpuPostState.overloads'),1);
+ fences.splice(0).forEach(fn=>fn());await new Promise(resolve=>setImmediate(resolve));
+ run('prepareWebGPUFrame(400);presentWebGPU()');assert.equal(copies,copyBefore);
+ run('prepareWebGPUFrame(780);presentWebGPU();prepareWebGPUFrame(3500);presentWebGPU()');assert.equal(copies,copyBefore);assert(target.hidden);assert.equal(run('gpuPostState.suppressed'),true);
+ // Explicit re-enable is the only retry; no periodic WebGL/HDR flicker.
+ assert(await run('setWebGPU(true)'));run('prepareWebGPUFrame(3510);presentWebGPU()');assert.equal(copies,copyBefore+1);assert(!target.hidden);
+ const display={matches:false};env.matchMedia=()=>display;hdrSupported=true;profile.hdr=true;
+ assert(await run('setWebGPU(true)'));assert.equal(run('gpuPostState.hdr'),false);assert.equal(profile.hdr,false);
+ display.matches=true;profile.hdr=true;assert(await run('setWebGPU(true)'));assert.equal(run('gpuPostState.hdr'),true);run('presentWebGPU()');display.matches=false;run('prepareWebGPUFrame(4000);presentWebGPU()');assert(target.hidden);assert.equal(run('gpuPostState.suppressed'),true);
+ navigator.gpu=null;assert.equal(await run('setWebGPU(true)'),false);assert.equal(profile.webgpu,false);
+ console.log('PASS hybrid WebGPU finishing pass: toggle, rendering command, resize and resource release, unsupported-device fallback');
+})().catch(e=>{console.error(e);process.exitCode=1});

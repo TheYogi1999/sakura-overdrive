@@ -1,0 +1,27 @@
+const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),assert=require('node:assert/strict');
+const env=vm.createContext({console,assert,localStorage:{getItem(){return null},setItem(){}},releaseKeys(){},showResults(){},document:{getElementById(){return {getContext(){return {}}}}}});
+const run=s=>vm.runInContext(s,env);
+for(const f of ['sim','race','replay','graphics','landscape','vehicles','camera','tracks','foliage','litter','effects','fallback'])run(fs.readFileSync(path.join(__dirname,'../dist',f+'.js'),'utf8'));
+run(`
+const t={...standard(0),livery:1,customPaint:'#133652',customPaint2:'#9adc35',customPaint3:'#cc1234'};
+assert.equal(paintHex(t,1),'#9adc35');assert.equal(paintHex(t,2),'#cc1234');
+assert.deepEqual(fallbackPaint(t,8,.1,.8,-1),rgb('#9adc35'));
+assert.deepEqual(fallbackPaint(t,39,.23,.9,-1),rgb('#cc1234'));
+assert.deepEqual(fallbackPaint(t,39,.4,.9,-1),rgb('#133652'));
+assert.deepEqual(fallbackPaint(t,40,.4,.9,-1),rgb('#cc1234'));
+const auto={...standard(0),livery:2};assert.notEqual(paintHex(auto,1),paintHex(auto));assert.notEqual(paintHex(auto,2),paintHex(auto,1));
+assert.equal(paintHex({...auto,livery:0},1),paintHex(auto));
+assert.equal(paintHex({...auto,paint2:4},1),paints[3]);
+console.log('PASS selected secondary colours and automatic wrap presets');
+weatherState.hour=0;opponents=[];player.frame=null;
+const cam={eye:[0,1,0],target:[0,1,-1],fov:1,hide:true};
+const events=[],gm={DEPTH_TEST:1,BLEND:2,SRC_ALPHA:3,ONE:4,enable(x){events.push(['enable',x])},disable(x){events.push(['disable',x])},blendFunc(a,b){events.push(['blend',a,b])},depthMask(v){events.push(['mask',v])}};
+gpu={vp:mul(perspective(cam.fov,16/9),look(cam.eye,cam.target)),gl:gm,updateDynamic(m,last){assert(m.indices.length>0);return m},draw(m){events.push(['draw']);assert(m.data.every(Number.isFinite))}};
+lampList=[{p:[0,1,-12],c:'ff3344',r:.7},{p:[0,1,15],c:'ffffff',r:1}];
+const m=buildWorldGlow(cam,false);assert.equal(m.indices.length,6);
+assert(m.data.filter((_,i)=>i%12===9).every(k=>k>41&&k<41.5));
+assert(m.data.filter((_,i)=>i%12===2).every(z=>abs(z+12)<.1),'sprite stays at emitter depth');
+drawWorldLights(cam,false);
+assert.deepEqual(events,[['enable',1],['enable',2],['blend',3,4],['mask',false],['draw'],['mask',true],['disable',2]]);
+console.log('PASS world-space light mesh, behind-camera culling, depth-test/additive pass and restored render state');
+`);

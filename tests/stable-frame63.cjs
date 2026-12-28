@@ -1,0 +1,20 @@
+const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),assert=require('node:assert/strict');
+const env=vm.createContext({console,assert,localStorage:{getItem(){return null},setItem(){}},releaseKeys(){},resetFx(){},showResults(){},document:{}});
+const run=s=>vm.runInContext(s,env);
+for(const f of ['sim','race','replay','graphics','landscape','vehicles','camera'])run(fs.readFileSync(path.join(__dirname,'../dist',f+'.js'),'utf8'));
+run(`
+layoutWorld();newEvent(0,1);
+const v=player;v.a=PI-.03;v.x=10;v.z=12;v.y=2;v.speed=24;v.flip=null;
+captureRenderPose(v);v.x=10.2;v.z=12.4;v.y=2.2;v.a=-PI+.03;v.speed=25;
+const restore=smoothRenderPose(v,.5);assert(restore);assert(abs(v.x-10.1)<1e-8);assert(abs(v.z-12.2)<1e-8);assert(abs(abs(v.a)-PI)<1e-8);assert.equal(v.speed,24.5);restore();assert.equal(v.x,10.2);assert.equal(v.z,12.4);assert.equal(v.a,-PI+.03);assert.equal(v.speed,25);
+captureRenderPose(v);v.x+=100;assert.equal(smoothRenderPose(v,.5),null);assert.equal(v.x,110.2);
+captureRenderPose(v);resetRenderPose();assert.equal(smoothRenderPose(v,.5),null);
+captureRenderPose(v);v.flip={};assert.equal(smoothRenderPose(v,.5),null);v.flip=null;
+console.log('PASS interpolated render pose across wrapped angles, exact physics restoration, teleport and flip rejection');
+let width=1920,heightPx=1080;
+assert.equal(sceneAspect({drawingBufferWidth:1001,drawingBufferHeight:563}),16/9);
+assert.equal(sceneAspect({drawingBufferWidth:999,drawingBufferHeight:562}),16/9);
+assert(!Graphics.prototype.drawScene.toString().includes('jitterFrame'));
+assert(Graphics.prototype.drawScene.toString().includes('sceneAspect(g)'));
+console.log('PASS fixed display aspect across adaptive framebuffer sizes, no alternating projection jitter');
+`);

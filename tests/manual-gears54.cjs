@@ -1,0 +1,21 @@
+const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),assert=require('node:assert/strict');
+const env=vm.createContext({console,assert,localStorage:{getItem(){return null},setItem(){}},releaseKeys(){},showResults(){},document:{getElementById(){return {getContext(){return {}}}}}});
+const run=s=>vm.runInContext(s,env);
+for(const f of ['sim','race','replay','graphics','landscape','vehicles','camera','tracks','foliage','litter','effects'])run(fs.readFileSync(path.join(__dirname,'../dist',f+'.js'),'utf8'));
+run(`
+layoutWorld();newEvent(0,3);opponents=[];stage='drive';profile.manualShift=true;weatherState.wet=0;
+const pt=zones[3].p,gas={gas:1,steer:0},brake={brake:1,steer:0},idle={steer:0};
+player=spawn(pt);
+const advance=(command,n)=>{for(let i=0;i<n;i++)drive(player,command,STEP)};
+advance(gas,100);assert.equal(player.gear,1);assert(player.speed>2);
+queueGearShift(player,1);advance(gas,1);assert.equal(player.gear,2);assert(player.shiftCut>0);advance(gas,40);assert.equal(player.gear,2);
+queueGearShift(player,1);advance(gas,1);assert.equal(player.gear,3);advance(gas,35);assert.equal(player.gear,3);
+for(let i=0;i<8;i++){queueGearShift(player,1);advance(idle,1)}assert.equal(player.gear,6);
+player=spawn(pt);advance(brake,70);assert(player.u<-.5);assert.equal(player.gear,-1);
+advance(gas,130);assert(player.u>1);assert.equal(player.gear,1);
+player=spawn(pt);player.manualGear=4;player.vx=sin(player.a)*manualGearLimit(player,3)*1.15;player.vz=-cos(player.a)*manualGearLimit(player,3)*1.15;
+queueGearShift(player,-1);advance(idle,1);assert.equal(player.manualGear,4,'unsafe downshift');
+player=spawn(pt);player.manualGear=1;const limite=manualGearLimit(player,1);player.vx=sin(player.a)*limite;player.vz=-cos(player.a)*limite;advance({...gas,boost:true},1);assert(!player.boosting,'rev limiter');
+profile.manualShift=false;advance(gas,1);assert.equal(player.manualGear,null);assert.equal(player.gear,clamp(1+floor(player.speed/12),1,6));
+console.log('PASS manual gears, edge commands, six forward gears, protected downshift, reverse pedal, shift torque cut and preserved automatic');
+`);

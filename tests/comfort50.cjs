@@ -1,0 +1,27 @@
+const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),assert=require('node:assert/strict');
+const env=vm.createContext({console,assert,localStorage:{getItem:()=>null,setItem(){}},document:{getElementById(){return {getContext(){return {}}}}},releaseKeys(){},showResults(){}});
+const run=s=>vm.runInContext(s,env);
+for(const f of ['sim','race','replay','graphics','landscape','vehicles','camera','tracks','foliage','litter','effects'])run(fs.readFileSync(path.join(__dirname,'../dist',f+'.js'),'utf8'));
+run(`
+layoutWorld();newEvent(0);opponents=[];
+const shrine=spiritShrine,at=spiritAt(10,0,shrine);
+assert(at.p.every(Number.isFinite));
+assert.equal(spiritAt(10,12,shrine).power,0);
+const p={x:at.p[0]+20,z:at.p[2]},far={x:at.p[0]+100,z:at.p[2]};
+assert(spiritAt(10,0,p).power>.7);assert.equal(spiritAt(10,0,far).power,0);
+assert.equal(spiritAt(10,0,{x:at.p[0],z:at.p[2]}).power,0);
+assert.deepEqual(spiritAt(10,24,p),spiritAt(10,0,p));
+assert(!solidPointBlocked(at.p[0],at.p[1],at.p[2],.30),'apparition not obscured by geometry');
+player=spawn({...p,a:0});weatherState.hour=0;elapsedSim=10;
+const m=new Mesh();spiritMesh(m,{eye:[p.x,at.p[1]+2,p.z]},[0,0,1],()=>{});
+assert(m.indices.length===6&&m.data.every(Number.isFinite));
+assert(worldFragment.includes('mat==80.'));
+assert(firefliesAt(10,0).length>55);assert(firefliesAt(10,2).length<=38);
+setWorld('time',8);assert.equal(profile.fixedHour,0);assert.equal(worldSelection('time'),8);
+const original=driveHeight;driveHeight=(x,z)=>x<0&&z<0?.32:0;
+player=spawn({x:0,z:0,a:0},0,standard(0));player.y=0;
+for(let i=0;i<180;i++)updateWheelSuspension(player,1/60,1,true);
+const w=player.wheelTravel;assert(w.every(Number.isFinite));assert(max(...w)-min(...w)>.08);assert(w.every(x=>abs(x)<=.24));
+driveHeight=original;
+console.log('PASS night-only shrine encounter, depth geometry, midnight selection, bounded brighter fireflies and gravel spring travel',w);
+`);

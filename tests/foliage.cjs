@@ -1,0 +1,22 @@
+const fs=require('fs'),vm=require('vm'),path=require('path'),assert=require('node:assert/strict');
+const env=vm.createContext({console,assert,localStorage:{getItem(){return null},setItem(){}},releaseKeys(){},resetFx(){},showResults(){}});
+const run=s=>vm.runInContext(s,env);
+for(const f of ['sim','race','replay','graphics','landscape','vehicles','camera','tracks','foliage'])run(fs.readFileSync(path.join(__dirname,'../dist',f+'.js'),'utf8'));
+run(`
+layoutWorld();newEvent(0);profile.quality=1;weatherState.season=0;weatherState.sTo=0;
+advanceFoliage(.016);
+assert.equal(flyingLeaves.length,leafQty[1][0]);assert(flyingLeaves.every(p=>p.kind===0));
+const snapshot=flyingLeaves.map(p=>[p.x,p.y,p.z]);
+const cam={eye:[player.x,player.y+3,player.z+6],target:[player.x,player.y,player.z-6]};
+const mesh=makeLeafMesh(cam);assert(mesh.indices.length>0);assert(mesh.data.every(Number.isFinite));
+makeLeafMesh({eye:[player.x+4,player.y+4,player.z],target:cam.target});
+assert.deepEqual(flyingLeaves.map(p=>[p.x,p.y,p.z]),snapshot,'camera changes do not reposition leaves');
+for(let i=0;i<240;i++)advanceFoliage(1/60);
+assert(flyingLeaves.some((p,i)=>hypot(p.x-snapshot[i][0],p.y-snapshot[i][1],p.z-snapshot[i][2])>.5));
+assert(flyingLeaves.some(p=>p.rest>0),'leaves land on ground');
+assert(flyingLeaves.every(p=>Number.isFinite(p.x+p.y+p.z)&&p.y>=p.floorY-.001));
+player.x+=390;advanceFoliage(.016);assert(flyingLeaves.every(p=>hypot(p.x-player.x,p.z-player.z)<70));
+resetFoliage();weatherState.season=2;weatherState.sTo=2;advanceFoliage(.016);assert(flyingLeaves.every(p=>p.kind===2));assert(makeLeafMesh({eye:[player.x,player.y+3,player.z+6]}).data.length/12<65535);
+resetFoliage();weatherState.season=3;weatherState.sTo=3;weatherState.snow=0;advanceFoliage(.016);assert.equal(flyingLeaves.length,0);weatherState.snow=.7;advanceFoliage(.016);assert(flyingLeaves.length>0&&flyingLeaves.every(p=>p.kind===3));
+console.log('PASS world-space, moving, grounded, seasonal leaves and snow');
+`);
