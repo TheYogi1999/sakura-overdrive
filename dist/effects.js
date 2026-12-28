@@ -1067,35 +1067,52 @@ function mapReliefTexture(theme=navigationTheme()){
    g.putImageData(image,0,0);mapRelief[theme]=c;return c
  }catch{return null}
 }
-// Original unified glyph set: same linework, badge proportions and category
-// colours for the minimap, atlas and its legend. Geometry is shared with SVG.
+// Original solid map icons. The plate shape shows the category (tile: service,
+// slant: racing, circle: places, shield: police), the silhouette the detail.
+// Layers: F fill, S stroke; C fill and B stroke cut out in the plate colour.
+// Optional transform: scale, x, y, degrees. Canvas and SVG legend share this data.
+const navCircle=(x,y,r)=>`M${x-r} ${y}a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 ${-2*r} 0Z`;
+const navCar='M-4.9 -5.6h9.8l2.2 5L8.3 .8V6.4H5V4.4H-5V6.4H-8.3V.8L-7.1 -.6Z',navCarCut='M-3.8 -3.9H3.8L5 -.7H-5Z M-6.6 1.5h2.8v1.5h-2.8Z M3.8 1.5h2.8v1.5h-2.8Z';
 const navGlyphs={
- camera:[[-6,-4,6,-4,6,5,-6,5,-6,-4],[-3,-4,-2,-7,2,-7,3,-4],[-2,0,0,-2,2,0,0,2,-2,0]],
- meet:[[-7,3,-7,-3,-2,-5,2,-5,7,-3,7,3,-7,3],[-5,3,-5,6], [5,3,5,6],[-7,-1,7,-1],[-5,1,-3,1],[3,1,5,1]],
- tree:[[0,-8,-5,-1,-2,-1,-6,5,6,5,2,-1,5,-1,0,-8],[0,5,0,8]],
- leaf:[[0,7,-4,3,-5,-2,-2,-6,6,-7,6,0,3,5,0,7],[0,7,4,-3]],
- snow:[[0,-7,0,7],[-6,-3,6,3],[-6,3,6,-3],[-2,-5,0,-3,2,-5],[-2,5,0,3,2,5]],
- dunes:[[-7,4,-3,-2,0,2,3,-5,7,4],[-7,7,7,7]],
- plane:[[0,-8,2,-3,7,0,7,2,2,1,1,6,3,7,-3,7,-1,6,-2,1,-7,2,-7,0,-2,-3,0,-8]],
- pin:[[0,8,-5,1,-5,-3,-2,-6,2,-6,5,-3,5,1,0,8],[-2,-2,2,-2]],
- check:[[-5,0,-1,4,6,-4]],
- paint:[[-6,-5,6,-5,6,-1,-6,-1,-6,-5],[6,-3,8,-3,8,1,1,1,1,7,-1,7,-1,1]],
- repair:[[-5,7,-7,5,-1,-1,-2,-4,2,-7,4,-7,1,-4,4,-1,7,-4,7,-1,4,2,1,1,-5,7]],
- fuel:[[-5,7,-5,-7,3,-7,3,7],[-5,-1,3,-1],[3,-4,6,-2,6,4,4,4],[-7,7,5,7]],
- wash:[[0,-8,-5,0,-5,4,-2,7,2,7,5,4,5,0,0,-8],[-2,3,0,5,2,3]],
- ramp:[[-7,5,6,5,6,-5,-7,5],[-5,-2,1,-6,5,-6]],
- parking:[[-4,7,-4,-7,3,-7,6,-5,6,-1,3,1,-4,1]],
- shelter:[[-8,0,0,-7,8,0],[-6,-1,-6,7],[6,-1,6,7],[-6,7,6,7]],
- helicopter:[[-7,-6,7,-6],[0,-6,0,-2],[-6,-2,5,-2,7,2,3,4,-5,4,-6,-2],[-5,7,5,7],[-3,4,-3,7],[3,4,3,7]],
- police:[[-6,-5,0,-7,6,-5,5,3,0,7,-5,3,-6,-5],[-3,-1,3,-1],[-3,2,3,2]],
- block:[[-7,-4,7,-4,7,2,-7,2,-7,-4],[-5,-4,-1,2],[1,-4,5,2],[-5,2,-5,6],[5,2,5,6]],
- wreck:[[-5,-5,5,5],[-5,5,5,-5]],
- target:[[-7,0,-3,0],[3,0,7,0],[0,-7,0,-3],[0,3,0,7],[-3,-3,3,-3,3,3,-3,3,-3,-3]],
- flag:[[-5,8,-5,-7,6,-7,6,1,-5,1],[-5,-3,6,-3],[0,-7,0,1]],
- drift:[[-7,4,-4,-3,3,-4,6,0,3,4,-2,2],[-6,7,-3,6],[1,7,4,6]],
- report:[[-6,-6,6,-6,6,3,0,3,-4,7,-4,3,-6,3,-6,-6],[0,-3,0,0]],
- ghost:[[-6,6,-6,-2,-3,-6,3,-6,6,-2,6,6,3,3,0,6,-3,3,-6,6],[-3,-1,-2,-1],[2,-1,3,-1]]
+ camera:[['F','M-8 -6.5h9.5a1.2 1.2 0 0 1 1.2 1.2v5.8a1.2 1.2 0 0 1-1.2 1.2H-8a1.2 1.2 0 0 1-1.2-1.2v-5.8A1.2 1.2 0 0 1-8-6.5Z M-4.6 1.7h2.6V8.5h-2.6Z'],['C',navCircle(-3.3,-2.4,2.5)],['F',navCircle(-3.3,-2.4,1.1)],['S','M5 -5.6L8 -7.3M5.6 -2.4H9M5 .8L8 2.5',1.8]],
+ meet:[['F',navCar,0,[.72,3,-3.6]],['C',navCarCut,0,[.72,3,-3.6]],['B',navCar,3.2,[.88,-1.6,2.6]],['F',navCar,0,[.88,-1.6,2.6]],['C',navCarCut,0,[.88,-1.6,2.6]]],
+ tree:[['F','M0 -9L4.6 -3.2H2.5L6.2 1.7H3.9L7.2 5.8H1.4V8.8H-1.4V5.8H-7.2L-3.9 1.7H-6.2L-2.5 -3.2H-4.6Z']],
+ leaf:[['F','M0 -9L1.9 -4.8 4.9 -6.4 4.2 -2.4 8.6 -2.8 6.6 .4 8 2 3.2 4.1 3.7 5.9 .9 5.3V9H-.9V5.3L-3.7 5.9-3.2 4.1-8 2-6.6 .4-8.6 -2.8-4.2 -2.4-4.9 -6.4-1.9 -4.8Z']],
+ snow:[['S','M0 -8.3V8.3M-7.2 -4.15L7.2 4.15M-7.2 4.15L7.2 -4.15M-2.6 -7L0 -4.6 2.6 -7M-2.6 7L0 4.6 2.6 7M-7.5 -.9L-4 -2.3-4.6 -6M7.5 .9L4 2.3 4.6 6M-7.5 .9L-4 2.3-4.6 6M7.5 -.9L4 -2.3 4.6 -6',1.7]],
+ dunes:[['F',navCircle(4.6,-5,2.6)],['F','M-9 7.2V4C-6 2.6 -5 -3.6 -2 -4.4C-.4 -1.8 1 1.4 4 1.2C6 1 7.4 .2 9 .8V7.2Z'],['B','M-2 -4.4C-3 -.6 -.8 1.6 -2.4 7.2',1.5]],
+ plane:[['F','M0 -9.2C1.1 -9.2 1.6 -7.9 1.6 -6.6V-3L8.8 1.5V3.7L1.6 1.5V5.5L3.9 7.2V8.9L0 7.8-3.9 8.9V7.2L-1.6 5.5V1.5L-8.8 3.7V1.5L-1.6 -3V-6.6C-1.6 -7.9 -1.1 -9.2 0 -9.2Z']],
+ pin:[['F','M-9.2 -8Q0 -5.6 9.2 -8L8.3 -4.6Q0 -3.2 -8.3 -4.6Z'],['F','M-7 -1.9H7V.4H-7Z'],['F','M-5.6 -4.6H-3V8.5H-5.6Z M3 -4.6H5.6V8.5H3Z M-1.1 -4H1.1V-1.5H-1.1Z']],
+ check:[['S','M-6 .4L-1.9 4.6 6.2 -4.8',3.4]],
+ paint:[['F','M-6 -1.6Q-6 -3 -4.4 -3H.8Q2.4 -3 2.4 -1.6V7.6Q2.4 8.8 1.2 8.8H-4.8Q-6 8.8 -6 7.6Z M-4 -6H.4V-3.8H-4Z M-2.9 -8.4H.4V-6.6H-2.9Z'],['C','M-6 .6H2.4V4.4H-6Z'],['F',navCircle(3.4,-7.4,.9)+navCircle(6,-8.5,1)+navCircle(6,-5.9,1)+navCircle(8.6,-7.2,1.1)+navCircle(8.4,-4.2,1)]],
+ repair:[['S','M-5.4 5.6L2.4 -2.2',4.2],['F',navCircle(3.4,-3.4,5)],['C','M2.2 -4.8L4.8 -2.2 11 -8.4 8.4 -11Z'],['C',navCircle(-5.3,5.5,1)]],
+ fuel:[['F','M-7.5 -7.4Q-7.5 -8.6 -6.3 -8.6H.9Q2.1 -8.6 2.1 -7.4V8.6H-7.5Z'],['C','M-5.5 -6.6H.1V-3H-5.5Z M-1.7 -1.2L-5 3.4H-3L-3.9 7L-.3 2H-2.3Z'],['S','M2.1 1.2H3.6Q4.9 1.2 4.9 2.5V5Q4.9 6.6 6.4 6.6 7.9 6.6 7.9 5V-2.6L4.9 -5.8',1.7]],
+ wash:[['F',navCar,0,[.84,0,3.4]],['C',navCarCut,0,[.84,0,3.4]],['F','M-5.6 -9.2C-4.4 -7.4 -3.9 -6.6 -3.9 -5.7A1.7 1.7 0 0 1-7.3 -5.7C-7.3 -6.6 -6.8 -7.4 -5.6 -9.2Z M0 -9.8C1.3 -7.8 1.8 -7 1.8 -6A1.8 1.8 0 0 1-1.8 -6C-1.8 -7 -1.3 -7.8 0 -9.8Z M5.6 -9.2C6.8 -7.4 7.3 -6.6 7.3 -5.7A1.7 1.7 0 0 1 3.9 -5.7C3.9 -6.6 4.4 -7.4 5.6 -9.2Z']],
+ ramp:[['F','M-9 7.6L7.6 7.6V-1.2Z'],['S','M-7.8 .6L1.6 -5',2.4],['F','M-.6 -8L6.4 -7.8 2.9 -1.7Z']],
+ parking:[['F','M-5 -8.4H1.2A5.5 5.5 0 0 1 1.2 2.6H-1.5V8.4H-5Z M-1.5 -5.2V-.6H1A2.3 2.3 0 0 0 1 -5.2Z']],
+ shelter:[['F','M0 -9.2L9.6 -2.4V.8L0 -6-9.6 .8V-2.4Z'],['F',navCar,0,[.72,0,3.6]],['C',navCarCut,0,[.72,0,3.6]]],
+ helicopter:[['F','M-7.2 -7.8H9V-6.1H-7.2Z M.1 -6.4H1.8V-3.2H.1Z M-2.2 -3.6H2.8C6.2 -3.6 8.2 -.8 8.2 1.8 8.2 3.2 7.4 3.9 6 3.9H-.8C-2.8 3.9 -4 2.6 -4.4 1L-9.2 -.2V-4.2H-7.4L-6.5 -2.2Z'],['C','M2.8 -1.9C4.7 -1.7 5.8 -.4 6.2 1.1H2.8Z'],['S','M0 4V6.6M4.4 4V6.6M-2.6 7H7.2',1.6]],
+ police:[['F','M-3.8 -9H-.5V-6.6H-3.8Z M.5 -9H3.8V-6.6H.5Z'],['F',navCar,0,[1,0,1.4]],['C',navCarCut,0,[1,0,1.4]]],
+ block:[['F','M-9 -4.4H9V1.6H-9Z M-6.6 1.6H-4.2V7.8H-6.6Z M4.2 1.6H6.6V7.8H4.2Z'],['F',navCircle(-5.4,-6.8,1.6)+navCircle(5.4,-6.8,1.6)],['C','M-6.6 -4.4H-3.6L-6.6 1.6H-9V.4Z M-.8 -4.4H2.2L-.8 1.6H-3.8Z M5 -4.4H8L5 1.6H2Z']],
+ wreck:[['F',navCar,0,[.92,0,3,180]],['C',navCarCut,0,[.92,0,3,180]],['F',navCircle(-5,-5.6,1.9)+navCircle(-1.2,-7.4,1.5)+navCircle(2.2,-6.2,1.1)]],
+ target:[['F','M-9.4 0C-6.6 -4.6 -3.4 -6.4 0 -6.4S6.6 -4.6 9.4 0C6.6 4.6 3.4 6.4 0 6.4S-6.6 4.6 -9.4 0Z'],['C',navCircle(0,0,4)],['F',navCircle(0,0,2)]],
+ flag:[['F','M-8 -8.8H-6V8.8H-8Z M-6 -7.6Q-2.6 -9.4 .6 -7.6T8.6 -7.8V1.8Q5 3.2 1.6 1.8T-6 2Z'],['C','M-2.6 -8.4Q-1 -8.4 .7 -7.6V-4.6Q-1 -5.3 -2.6 -5.2Z M4.2 -6.8Q6.6 -7 8.6 -7.8V-4.7Q6.6 -3.9 4.2 -3.8Z M-6 -4.5L-2.6 -5.2V-2L-6 -1.4Z M.7 -4.6Q2.4 -3.9 4.2 -3.8V-.6Q2.4 -.7 .7 -1.4Z M-2.6 -2Q-1 -2.2 .7 -1.4V1.5Q-1 .9 -2.6 1.1Z M4.2 -.6Q6.6 -.8 8.6 -1.6V1.8Q6.4 2.6 4.2 2.4Z']],
+ drift:[['S','M-8 8.6C-7.8 4.4 -6 1.4 -3 .2M-2 9C-2 6 -.2 4.6 2.6 3.6',2.2],['F','M-2.6 -5.4Q-2.6 -7 0 -7T2.6 -5.4V5Q2.6 6.2 0 6.2T-2.6 5Z M-3.6 -4.6H-2.4V-1.8H-3.6Z M2.4 -4.6H3.6V-1.8H2.4Z M-3.6 2.2H-2.4V5H-3.6Z M2.4 2.2H3.6V5H2.4Z',0,[1,2.8,-2.6,42]],['C','M-1.8 -2.8Q0 -3.7 1.8 -2.8L1.5 -.8H-1.5Z M-1.5 2H1.5L1.8 3.6H-1.8Z',0,[1,2.8,-2.6,42]]],
+ report:[['F','M-7 -8H7Q8.4 -8 8.4 -6.6V2.4Q8.4 3.8 7 3.8H.4L-4.6 8.6V3.8H-7Q-8.4 3.8 -8.4 2.4V-6.6Q-8.4 -8 -7 -8Z'],['C','M-1.3 -6.2H1.3L.9 -1.4H-.9Z'+navCircle(0,.7,1.25)]],
+ ghost:[['F',navCar,0,[.86,2.2,.6]],['C',navCarCut,0,[.86,2.2,.6]],['S','M-9 -4.6H-5.6M-10 -.6H-7.4M-9 3.6H-7.4',1.7]]
 };
+const navPlates={round:navCircle(0,0,13.4),tile:'M-8 -12.6H8Q12.6 -12.6 12.6 -8V8Q12.6 12.6 8 12.6H-8Q-12.6 12.6 -12.6 8V-8Q-12.6 -12.6 -8 -12.6Z',
+ slant:'M-6.6 -12.4H12.6Q15.4 -12.4 14.8 -9.7L10.9 9.6Q10.3 12.4 7.4 12.4H-12.6Q-15.4 12.4 -14.8 9.7L-10.9 -9.6Q-10.3 -12.4 -6.6 -12.4Z',
+ shield:'M0 -14.6L13 -10.4V.6C13 7.6 7.6 12.2 0 15.4C-7.6 12.2 -13 7.6 -13 .6V-10.4Z'};
+const navIconKinds={paint:['tile','#d94bd0'],repair:['tile','#18b271'],fuel:['tile','#f08a1d'],wash:['tile','#1aa9e0'],parking:['tile','#3672ea'],shelter:['tile','#5b6b86'],
+ flag:['slant','#f0385f'],ramp:['slant','#f08a1d'],drift:['slant','#8b4df0'],meet:['slant','#e0359b'],tree:['slant','#17a08a'],
+ pin:['round','#e8504f'],check:['round','#7d8aa0'],leaf:['round','#e2622b'],snow:['round','#3fa7e8'],dunes:['round','#d69a2d'],plane:['round','#3672ea'],report:['round','#e0a01c'],ghost:['round','#0fa6b5'],
+ camera:['shield','#e0a01c'],police:['shield','#2f6bff'],helicopter:['shield','#2f6bff'],block:['shield','#ef3350'],target:['shield','#e0a01c'],wreck:['shield','#6b7688'],
+ stop:['round','#0b93b5'],unknown:['round','#6b7688']};
+const navStateColors={patrol:'#2f6bff',police:'#ef3350',search:'#d99412',wreck:'#6b7688'};
+function navIconStyle(type,accent){
+ const [plate,color]=navIconKinds[type]||navIconKinds.unknown;
+ return {plate,color:plate==='shield'&&navStateColors[accent]||color}
+}
 const navLegendEntries=[
  ['route','accent','Route'],['building','major','Gebäude'],['report','report','Weltmeldung / Umkreis'],
  ['paint','service','Lackierwerkstatt'],['wash','water','Waschanlage'],['repair','service','Reparaturgarage'],
@@ -1107,23 +1124,67 @@ const navLegendEntries=[
  ['police','patrol','Patrouille'],['police','police','Polizei mit Sichtkontakt'],['police','search','Polizei sucht'],
  ['block','police','Straßensperre'],['target','search','Letzte Sichtung'],['wreck','wreck','Fahruntüchtige Einheit']
 ];
-function navigationGlyphSVG(type,color,p){
- const paths=navGlyphs[type];if(!paths)return '<i class="navLegendSwatch" style="--lc:'+color+'"></i>';
- return '<svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="10.5" fill="'+p.badge+'" stroke="'+color+'" stroke-width="1.15"/>'+paths.map(a=>'<polyline points="'+a.join(' ')+'" fill="none" stroke="'+color+'" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>').join('')+'</svg>'
+function navigationGlyphSVG(type,color,accent){
+ const glyph=navGlyphs[type];if(!glyph)return '<i class="navLegendSwatch" style="--lc:'+color+'"></i>';
+ const style=navIconStyle(type,accent);
+ return '<svg viewBox="-17 -17 34 34" aria-hidden="true"><path d="'+navPlates[style.plate]+'" fill="'+style.color+'" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"/>'+glyph.map(([mode,d,width,t])=>{
+   const ink=mode==='F'||mode==='S'?'#fff':style.color,solid=mode==='F'||mode==='C';
+   return '<path d="'+d+'" fill-rule="evenodd" '+(solid?'fill="'+ink+'"':'fill="none" stroke="'+ink+'" stroke-width="'+width+'" stroke-linecap="round" stroke-linejoin="round"')+(t?' transform="translate('+t[1]+' '+t[2]+') rotate('+(t[3]||0)+') scale('+t[0]+')"':'')+'/>'
+ }).join('')+'</svg>'
 }
 function navigationLegendMarkup(theme=navigationTheme()){
- const p=mapPalettes[theme];return '<div class="mapLegend">'+navLegendEntries.map(([type,accent,label])=>'<div>'+navigationGlyphSVG(type,p[accent],p)+'<span>'+label+'</span></div>').join('')+'</div>'
+ const p=mapPalettes[theme];return '<div class="mapLegend">'+navLegendEntries.map(([type,accent,label])=>'<div>'+navigationGlyphSVG(type,p[accent],accent)+'<span>'+label+'</span></div>').join('')+'</div>'
+}
+function paintNavIcon(ctx,type,style,selected,blank){
+ const plate=new Path2D(navPlates[style.plate]);ctx.lineJoin=ctx.lineCap='round';
+ ctx.save();ctx.shadowColor='#00000080';ctx.shadowBlur=12;ctx.shadowOffsetY=4;ctx.fillStyle=style.color;ctx.fill(plate);ctx.restore();
+ ctx.strokeStyle='#fff';ctx.lineWidth=selected?3.4:1.8;ctx.stroke(plate);
+ if(blank)return;
+ const inset=style.plate==='shield'?.86:.96;ctx.scale(inset,inset);
+ for(const [mode,d,width,t] of navGlyphs[type]||navGlyphs.pin){
+   const path=new Path2D(d);ctx.save();
+   if(t){ctx.translate(t[1],t[2]);if(t[3])ctx.rotate(t[3]*PI/180);ctx.scale(t[0],t[0])}
+   const ink=mode==='F'||mode==='S'?'#fff':style.color;
+   if(mode==='F'||mode==='C'){ctx.fillStyle=ink;ctx.fill(path,'evenodd')}else{ctx.strokeStyle=ink;ctx.lineWidth=width;ctx.stroke(path)}
+   ctx.restore()
+ }
+}
+// Icons are drawn once and reused as sprites: the minimap redraws constantly.
+const navSprites=new Map(),NAV_SPRITE=120,NAV_SPRITE_SCALE=3;
+function navIconSprite(type,style,selected,blank){
+ const key=type+style.color+(selected?1:0)+(blank?1:0);
+ if(navSprites.has(key))return navSprites.get(key);
+ let sprite=null;
+ if(typeof Path2D==='function'&&typeof document.createElement==='function')try{
+   const c=document.createElement('canvas');c.width=c.height=NAV_SPRITE;const g=c.getContext('2d');
+   g.translate(NAV_SPRITE/2,NAV_SPRITE/2);g.scale(NAV_SPRITE_SCALE,NAV_SPRITE_SCALE);paintNavIcon(g,type,style,selected,blank);sprite=c
+ }catch{}
+ navSprites.set(key,sprite);return sprite
 }
 function drawNavBadge(ctx,type,p,accent,r=12,number=null,selected=false){
- const color=p[accent]||p.poi;
- ctx.save();ctx.scale(r/12,r/12);
- ctx.fillStyle=p.badge;ctx.strokeStyle=selected?p.accent:color;ctx.lineWidth=selected?2.7:1.65;
- ctx.beginPath();ctx.arc(0,0,11,0,TAU);ctx.fill();ctx.stroke();
- if(number!=null){ctx.fillStyle=color;ctx.font='700 13px Inter,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(number),0,.5)}
- else{ctx.strokeStyle=color;ctx.lineWidth=1.75;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();
-   for(const path of navGlyphs[type]||navGlyphs.pin){ctx.moveTo(path[0],path[1]);for(let i=2;i<path.length;i+=2)ctx.lineTo(path[i],path[i+1])}ctx.stroke()}
+ const style=navIconStyle(type,accent),sprite=navIconSprite(type,style,selected,number!=null),k=r/12;
+ ctx.save();ctx.scale(k,k);
+ if(sprite){const size=NAV_SPRITE/NAV_SPRITE_SCALE;ctx.drawImage(sprite,-size/2,-size/2,size,size)}
+ else{ctx.fillStyle=style.color;ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,12,0,TAU);ctx.fill();ctx.stroke()}
+ if(number!=null){ctx.fillStyle='#fff';ctx.font='700 15px Inter,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(number),0,.8);ctx.textBaseline='alphabetic'}
  ctx.restore()
 }
+// Player: a sharp two-tone arrowhead, with the car's light ahead of it.
+function drawPlayerMarker(ctx,day,scale=1){
+ ctx.save();ctx.scale(scale,scale);ctx.lineJoin='miter';ctx.miterLimit=12;
+ const light=day?'#e0287a':'#ff9cc8',beam=ctx.createLinearGradient(0,-14,0,-60);
+ beam.addColorStop(0,light+'8c');beam.addColorStop(1,light+'00');ctx.fillStyle=beam;
+ ctx.beginPath();ctx.moveTo(-4,-10);ctx.lineTo(-23,-56);ctx.quadraticCurveTo(0,-66,23,-56);ctx.lineTo(4,-10);ctx.closePath();ctx.fill();
+ // All three tips stay sharp, including the white outline.
+ const right=()=>{ctx.quadraticCurveTo(11,-8,18,18);ctx.lineTo(0,9)};
+ const arrow=()=>{ctx.beginPath();ctx.moveTo(0,-28);right();ctx.lineTo(-18,18);ctx.quadraticCurveTo(-11,-8,0,-28);ctx.closePath()};
+ arrow();ctx.strokeStyle='#2a0a1c66';ctx.lineWidth=9;ctx.stroke();
+ arrow();ctx.strokeStyle='#fff';ctx.lineWidth=5.6;ctx.stroke();ctx.fillStyle='#ff4f98';ctx.fill();
+ ctx.fillStyle='#c81e6b';ctx.beginPath();ctx.moveTo(0,-28);right();ctx.closePath();ctx.fill();
+ ctx.restore()
+}
+// Where spread icons are actually drawn, in world metres, for map taps.
+const navIconPlaces=new Map(),navPlaceKey=(x,z)=>x+','+z;
 function renderMap(ctx,big=false,route=null){
  const theme=navigationTheme(),palette=mapPalettes[theme],day=theme==='day';
  if(ctx.canvas.dataset&&ctx.canvas.dataset.mapTheme!==theme)ctx.canvas.dataset.mapTheme=theme;
@@ -1133,9 +1194,27 @@ function renderMap(ctx,big=false,route=null){
  const rot=big?0:-player.a;
  const point=(x,z)=>[(x-mid.x)*zoomLevel,(z-mid.z)*zoomLevel];
  const iconScale=big?1:clamp(190/(ctx.canvas.clientWidth||190),1,1.56);
+ // Fixed icons on the large map move apart by at most one icon width.
+ if(big)navIconPlaces.clear();
+ const placed=[],movingIcons=new Set(['police','block','wreck','helicopter','target','stop','ghost','report']);
+ function spreadIcon([x,y],r){
+   let px=x,py=y;
+   for(let pass=0;pass<4;pass++){
+     let moved=false;
+     for(const q of placed){
+       const dx=px-q.x,dy=py-q.y,d=hypot(dx,dy),gap=(r+q.r)*1.04;if(d>=gap)continue;
+       const a=d>.5?atan2(dy,dx):placed.length*2.4;px=q.x+cos(a)*gap;py=q.y+sin(a)*gap;moved=true
+     }
+     if(!moved)break
+   }
+   const d=hypot(px-x,py-y),limit=r*2;if(d>limit){px=x+(px-x)*limit/d;py=y+(py-y)*limit/d}
+   placed.push({x:px,y:py,r});return [px,py]
+ }
  function badge(x,z,type,accent,r=big?11:12,number=null,selected=false){
    if(!big&&abs(x-mid.x)+abs(z-mid.z)>620)return;
-   ctx.save();ctx.translate(...point(x,z));ctx.rotate(-rot);if(!big)ctx.scale(1,1/.78);
+   let [bx,by]=point(x,z);
+   if(big&&!movingIcons.has(type)){[bx,by]=spreadIcon([bx,by],r);navIconPlaces.set(navPlaceKey(x,z),{x:bx/zoomLevel+mid.x,z:by/zoomLevel+mid.z})}
+   ctx.save();ctx.translate(bx,by);ctx.rotate(-rot);if(!big)ctx.scale(1,1/.78);
    drawNavBadge(ctx,type,palette,accent,r*iconScale,number,selected);ctx.restore()
  }
  function label(x,z,text,offset=-18){
@@ -1316,7 +1395,7 @@ function renderMap(ctx,big=false,route=null){
  }
  if(navigation)navigation.stops.forEach((stop,i)=>{
    if(!big&&dist2(stop.p,player)>490)return;
-   badge(stop.p.x,stop.p.z,'target','accent',big?14:14,i+1,i===0);
+   badge(stop.p.x,stop.p.z,'stop','accent',14,i+1,i===0);
  });
  for(let i=0;i<worldReports.length;i++){
    const q=worldReports[i];if(!big&&dist2(q,player)>320)continue;const [x,y]=point(q.x,q.z),r=max(4,clamp(q.radius||30,5,150)*zoomLevel);
@@ -1324,9 +1403,8 @@ function renderMap(ctx,big=false,route=null){
    badge(q.x,q.z,'report','report',big?10:9,big?i+1:null);
  }
  ctx.translate(...point(player.x,player.z));ctx.rotate(player.a);
- ctx.fillStyle=palette.badge;ctx.beginPath();ctx.arc(0,0,big?19:23,0,TAU);ctx.fill();
- ctx.fillStyle=day?'#164e64':'#f8fbff';ctx.strokeStyle=day?'#f8fbf6':'#071727';ctx.lineWidth=3.4;ctx.beginPath();ctx.moveTo(0,-20);ctx.lineTo(13,13);ctx.lineTo(0,7);ctx.lineTo(-13,13);ctx.closePath();ctx.fill();ctx.stroke();
- ctx.fillStyle=day?'#27a4c3':'#38dbed';ctx.beginPath();ctx.moveTo(0,-16);ctx.lineTo(5,1);ctx.lineTo(-5,1);ctx.closePath();ctx.fill();ctx.restore();
+ if(!big)ctx.scale(1,1/.78);
+ drawPlayerMarker(ctx,day,big?.86:iconScale);ctx.restore();
  if(!big){
    // Upright compass, edge fade and route card use screen coordinates.
    ctx.save();ctx.setTransform(1,0,0,1,0,0);
