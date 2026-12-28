@@ -1,6 +1,6 @@
 # Sakura Overdrive
 
-**Japan-inspired open-world browser racing game · Version 87**
+**Japan-inspired open-world browser racing game · Version 88**
 
 [Play Sakura Overdrive](https://theyogi1999.github.io/sakura-overdrive/)
 
