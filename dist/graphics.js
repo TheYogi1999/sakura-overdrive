@@ -36,6 +36,12 @@ const sunsetLooks=[
  {sky:'716eb0',mist:'ddb1d5',fill:[.35,.33,.49],key:[.98,.60,.72],cloud:[.91,.58,1]},
  {sky:'699fb6',mist:'ffdb98',fill:[.44,.47,.47],key:[1.10,.83,.53],cloud:[1,.84,.45]}
 ];
+// Low mist gathers around dawn, late evening and after rain; wind clears it.
+function groundMistLevel(weather){
+ const h=wrap(weather.hour,24),dawn=smooth(3.6,5.4,h)*(1-smooth(7.4,9.3,h)),evening=smooth(17.6,19.4,h)*(1-smooth(22.6,24,h)*.45)*.88,night=h<4.5?.48:0;
+ const damp=clamp((weather.wet||0)*(1-(weather.rain||0)))*.35;
+ return clamp(max(dawn,evening,night)+damp)*(1-.7*clamp(weather.wind||0))*(1-.8*clamp(weather.rain||0))*(1-clamp(weather.storm||0))
+}
 function atmosphereLook(hour,weather={},seasons=[1,0,0,0],studio=false){
  const h=studio?13:wrap(hour,24);
  let a=atmosphereKeys[0],b=atmosphereKeys[1];
@@ -1813,6 +1819,23 @@ void main(){
  }
  hz=mix(hz,vec3(.12,.14,.19),uWeather.w*.83);
  vec3 result=max(vec3(0.),mix(color,hz,fog));
+ // Drifting ground mist: three bounded samples through a thin layer around
+ // the player's road height. Distance keeps the car and near road readable.
+ if(uParams.y>.02&&uBudget<2.&&uStudio<.5&&uRoadPass<.5){
+   float path=min(dist,150.),thick=0.,shine2=0.;
+   for(int k=0;k<3;k++){
+     float t=(float(k)+.62)/3.;vec3 q=uEye-V*path*t;
+     float layer=exp(-max(0.,q.y-uCar.y-1.1)*.42)*smoothstep(5.,26.,path*t);
+     vec2 flow=q.xz*.021+vec2(uTime*.011,-uTime*.007);
+     float wisp=smoothstep(.30,.78,noise(flow*3.1)*.62+noise(flow*8.3+vec2(uTime*.02,3.))*.38);
+     thick+=layer*(.22+1.15*wisp);
+     shine2+=layer*sat(.70*(headBeamAir(uHeadA,q,0.)+headBeamAir(uHeadB,q,1.)));
+   }
+   float veil=(1.-exp(-path*.026*thick*.333))*uParams.y*(1.-uWeather.w);
+   vec3 mistColor=mix(uMist,vec3(luminance(uMist)),.35)*(1.12+.12*day)+vec3(.075,.092,.125)*night+vec3(.10,.105,.12)*(dusk+day)+uKeyLight*.16*pow(max(0.,dot(-V,uSun)),4.)*(1.-night);
+   mistColor+=uHeroLamp*vec3(.64,.82,1.)*shine2*.10*max(night,dusk*.4);
+   result=mix(result,mistColor,min(.80,veil));
+ }
  if(uHDRScene>.5)result=mix(result,vec3(.65)+vec3(.33)*(1.-exp(-max(vec3(0.),result-.65)/.8)),step(vec3(.65),result));
  // The main opaque post buffer shares its alpha with the inverse
  // reflectance mask. Reserve 1.0 for plants/sky (no contact occlusion);
@@ -2328,6 +2351,40 @@ void main(){
  }
  gl_FragColor=vec4(c,1.);
 }`;
+// Light shafts: march from each pixel towards the projected sun and collect
+// unobstructed sky. Added to the reduced bloom buffer before its two blurs,
+// so no extra texture, target or full-resolution pass is needed.
+const shaftFragment=`
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform sampler2D uSource,uDepth;
+uniform vec4 uShaft; // sun UV, strength, aspect
+uniform vec3 uShaftTint;
+varying vec2 vUV;
+void main(){
+ vec2 delta=uShaft.xy-vUV;
+ float span=length(delta*vec2(uShaft.w,1.));
+ float reach=min(1.,.62/max(.001,span));
+ float jitter=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+ float light=0.,weight=1.,total=0.;
+ for(int i=0;i<20;i++){
+   vec2 uv=vUV+delta*reach*(float(i)+jitter)/20.;
+   if(min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y))>0.){
+     float open=smoothstep(.9996,.99995,texture2D(uDepth,uv).r);
+     vec2 q=(uv-uShaft.xy)*vec2(uShaft.w,1.);
+     light+=weight*open*exp(-dot(q,q)*4.2);
+   }
+   total+=weight;weight*=.965;
+ }
+ // Open sky is already bright: keep its colour and light the silhouettes.
+ float own=smoothstep(.9996,.99995,texture2D(uDepth,vUV).r);
+ light=light/total*(1.-smoothstep(.55,1.25,span))*mix(1.,.24,own);
+ light/=1.+light*.9;
+ gl_FragColor=vec4(uShaftTint*light*uShaft.z,1.);
+}`;
 const aaFragment=`
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
@@ -2823,6 +2880,7 @@ class Graphics {
    // Optional shader failure must never disable the 3D renderer.
    try{this.programs.aa=this.program(aaVertex,aaFragment)}catch(e){this.aaUnavailable=true}
    try{this.programs.bloom=this.program(aaVertex,bloomFragment)}catch(e){this.bloomUnavailable=true}
+   try{this.programs.shaft=this.program(aaVertex,shaftFragment)}catch(e){}
    this.skyBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,this.skyBuffer);
    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
    unit(0);
@@ -2848,7 +2906,7 @@ class Graphics {
    for(const t of this.bloomTargets||[]){if(t.tex)g.deleteTexture(t.tex);if(t.fbo)g.deleteFramebuffer(t.fbo)}
    this.bloomTargets=null;this.bloomSize=null;
  }
- renderBloom(w,h,quality){
+ renderBloom(w,h,quality,shaft=null){
    const g=this.gl,program=this.programs.bloom;
    if(!program||this.bloomUnavailable||!quality){if(this.bloomTargets)this.releaseBloom();return null}
    const divisor=quality>1?4:6,bw=max(1,Math.ceil(w/divisor)),bh=max(1,Math.ceil(h/divisor)),key=bw+'x'+bh;
@@ -2875,6 +2933,12 @@ class Graphics {
        const target=this.bloomTargets[pass%2];g.bindFramebuffer(g.FRAMEBUFFER,target.fbo);g.bindTexture(g.TEXTURE_2D,source);
        g.uniform1f(program.uniforms.uPass,pass);g.uniform2f(program.uniforms.uTexel,pass?1/bw:1/w,pass?1/bh:1/h);
        g.drawArrays(g.TRIANGLES,0,3);source=target.tex;
+       if(pass===0&&shaft&&this.programs.shaft&&this.aaDepthTex){
+         const s=this.programs.shaft;g.useProgram(s.p);g.enable(g.BLEND);g.blendFunc(g.ONE,g.ONE);
+         g.activeTexture(g.TEXTURE0+7);g.bindTexture(g.TEXTURE_2D,this.aaDepthTex);g.uniform1i(s.uniforms.uDepth,7);
+         g.uniform4fv(s.uniforms.uShaft,shaft.sun);g.uniform3fv(s.uniforms.uShaftTint,shaft.tint);g.drawArrays(g.TRIANGLES,0,3);
+         g.disable(g.BLEND);g.activeTexture(g.TEXTURE0+6);g.useProgram(program.p)
+       }
      }
      return source;
    }catch(e){this.releaseBloom();this.bloomFailed=key;return null}
@@ -2969,7 +3033,7 @@ class Graphics {
  }
  finishAA(mode,w,h,fx=[0,0,0,0],focus=[.5,.5,7,0],ao=0,post={}){
    const g=this.gl,{p,uniforms}=this.programs.aa;
-   const bloom=this.renderBloom(w,h,fx[3]>0?post.bloomQuality||0:0);
+   const bloom=this.renderBloom(w,h,fx[3]>0?post.bloomQuality||0:0,post.shaft);
    g.bindFramebuffer(g.FRAMEBUFFER,null);g.viewport(0,0,w,h);
    g.disable(g.DEPTH_TEST);g.disable(g.BLEND);g.useProgram(p);
    g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,this.aaTex);
@@ -3522,7 +3586,7 @@ class Graphics {
    const atlas=this.shadowAtlas,shadowLayout=atlas?[atlas.sun/atlas.w,atlas.sun/atlas.h,1/atlas.w,1/atlas.h]:[1,1,1/max(1,this.shadowSize||1),1/max(1,this.shadowSize||1)];
    const uniforms={uShadowLayout:shadowLayout,uVehicleShadow:[0,0,0,0],uVehicleShadowUV:[1,0,0,0],uFarShadow:[0,0,0,0],uFarLight:ID,uDepthLinear:0,uHeadGroundBatch:0,uHeadMode:0,uVehicleHeadReceive:0,uHeadAtlas:[0,0,0,0],uHeadVPA:ID,uHeadVPB:ID,uHeadEyeA:[0,0,0],uHeadEyeB:[0,0,0],uFreePaint:7,uFreePaintOn:0,uBrushPreview:[0,0,0,0],uBrushStyle:[0,0,0,0],uBrushColor:[1,1,1,1],uWindowColor:[.16,.23,.29,.35],uPaintSize:[1,-2.2,2.2,1.4],uNpcA:npcSrc(0),uNpcB:npcSrc(1),uNpcC:npcSrc(2),uNpcDirA:npcDir(0),uNpcDirB:npcDir(1),uNpcDirC:npcDir(2),uNpcRearA:npcData(0,"rear"),uNpcRearB:npcData(1,"rear"),uNpcRearC:npcData(2,"rear"),uNpcSpreadA:npcData(0,"spread"),uNpcSpreadB:npcData(1,"spread"),uNpcSpreadC:npcData(2,"spread"),uNpcRearDirA:npcData(0,"rearDir"),uNpcRearDirB:npcData(1,"rearDir"),uNpcRearDirC:npcData(2,"rearDir"),uAtmosphere:hero.showroom?[.12,0,0,0]:[weatherState.cloud??.18,weatherState.wind||0,weatherState.snow||0,weatherState.extreme||0],uHeadA:lightSource(0),uHeadB:lightSource(1),uTailA:lightSource(0,true),uTailB:lightSource(1,true),uLampDir:sourceLights?.direction||[sin(hero.a),-.05,-cos(hero.a)],uHDRScene:0,uTraceMask:0,uDamage:0,uDamageZones:[0,0,0,0],uWear:[0,0,0,0],uBudget:budget,uVP:vp,uModel:ID,uVehicle:0,uGhost:0,uLivery:0,uFinish:0,uSiren:0,uReflect:0,uEnv:3,uRoadMirror:4,uRoadPass:0,uRoadOn:0,uRoadPlane:[0,1,0,0],uRoadVP:ID,uEye:cam.eye,uLight:lightVP,uTime:wall,uMeteor:meteorSkyState(wall,night,weatherState,!!hero.showroom),uNoise:0,uMap:1,uSigns:2,uSurface:5,uPhotoAtlas:6,uAtlasReady:this.atlasReady?1:0,uAtlasPacked:this.normalAtlasReady?1:0,uNormalStrength:[0,.95,1.43,2.0][profile.normalDetail??1]*(budget>=2?.58:1),uStudio:hero.showroom?1:0,
     uAirLamp:(!hero.showroom&&stage!=='garage'&&typeof helicopter!=='undefined'&&helicopter?.aim)?[helicopter.aim.x,helicopter.aim.y,helicopter.aim.z,(helicopter.lampPower||0)*(.08+night*1.55+dusk*.55)]:[0,0,0,0],uAirSource:(!hero.showroom&&typeof helicopter!=='undefined'&&helicopter?.aim)?[helicopter.x,helicopter.y-1.0,helicopter.z,helicopter.covered?0:1]:[0,0,0,0],uPoliceBlueA:beacon(0,"blue"),uPoliceRedA:beacon(0,"red"),uPoliceBlueB:beacon(1,"blue"),uPoliceRedB:beacon(1,"red"),uLampA:lamp(0),uLampB:lamp(1),uLampC:lamp(2),uLampColorA:tint(0),uLampColorB:tint(1),uLampColorC:tint(2),
-    uHeroLamp:lampColor(hero.tune),uParams:[quality,0,0,0],uWeather:hero.showroom?[0,0,0,0]:[max(weatherState.wet||0,weatherState.rain||0),weatherState.fog||0,weatherState.flash||0,tunnelFog],uLampTune:[0,0,0,0],uStickerA:[0,0,0,0],uStickerB:[0,0,0,0],uStickerC:[0,0,0,0],uDecalA:[0,0,0,0],uDecalB:[0,0,0,0],uDecalC:[0,0,0,0],uState:[day,dusk,night,winter],uSeasons:w,uSky:mood.sky,uMist:mood.mist,uKeyLight:mood.key,uFillLight:mood.fill,uAmbientAdjust:ambientScale-1,uScenePixelAngle:2*Math.tan(cam.fov*.5)/max(1,g.drawingBufferHeight),uMood:mood.mood,
+    uHeroLamp:lampColor(hero.tune),uParams:[quality,hero.showroom?0:groundMistLevel(weatherState)*[0,1,1.7][profile.groundMist??1],0,0],uWeather:hero.showroom?[0,0,0,0]:[max(weatherState.wet||0,weatherState.rain||0),weatherState.fog||0,weatherState.flash||0,tunnelFog],uLampTune:[0,0,0,0],uStickerA:[0,0,0,0],uStickerB:[0,0,0,0],uStickerC:[0,0,0,0],uDecalA:[0,0,0,0],uDecalB:[0,0,0,0],uDecalC:[0,0,0,0],uState:[day,dusk,night,winter],uSeasons:w,uSky:mood.sky,uMist:mood.mist,uKeyLight:mood.key,uFillLight:mood.fill,uAmbientAdjust:ambientScale-1,uScenePixelAngle:2*Math.tan(cam.fov*.5)/max(1,g.drawingBufferHeight),uMood:mood.mood,
     uSun:lightDir,uDisc:disc,uSunsetTint:mood.sunsetTint,uGrass:palette(['799260','608052','a28a59','dce6ed'],groundWeights),
     uLeaf:palette(['59865c','427752','a96135','959895']),uPetal:palette(['f2c0d1','9bb67a','e3a957','e1e8ed']),
     uCar:[hero.x,hero.y,hero.z],uSpot:[sin(hero.a),-cos(hero.a),abs(hero.body?.lampAnchors?.[0]?.[0]??.62)],
@@ -3558,6 +3622,12 @@ class Graphics {
    const flare=budget<2&&!hero.showroom&&sun&&sun[0]>-.035&&sun[0]<1.035&&sun[1]>-.035&&sun[1]<1.035?(profile.postFlare??1)*.91*(day+dusk*.5)*(1-(weatherState.fog||0)*.84)*(1-(weatherState.rain||0)*.90)*(1-tunnelFog):0;
    const trace=profile.rayTracing&&this.sceneDepthExtension&&budget<2?(budget===1?.72:1):0;
    const post={trace,sharpen,depthRange:[depthNear,depthFar],traceProjection:[projection[0],projection[5],projection[8],projection[9]],bloomQuality:budget===0?2:1,lens:[vignette,grain,chromatic,flare],optics:[sun?.[0]??.5,1-(sun?.[1]??.5),exposure,floor(wall*24)%4096]};
+   // Shafts fade before the sun leaves the screen and with cloud, rain and tunnels.
+   if(sun&&budget<2&&!hero.showroom&&!graphicsSafety&&bloom>0&&(profile.lightShafts??1)>0){
+     const sx=sun[0],sy=1-sun[1],edge=clamp((.32-max(-sx,sx-1,-sy,sy-1,0))/.32),low=1-smooth(.35,.95,sky.el);
+     const power=edge*edge*(day+dusk*.6)*(.10+.90*low*low)*(1-.75*clamp(weatherState.cloud||0))*(1-(weatherState.rain||0))*(1-tunnelFog)*[0,3.7,5.8][profile.lightShafts??1];
+     if(sun[2]>0&&power>.02)post.shaft={sun:[sx,sy,power,width/max(1,height)],tint:mood.key.map((v,i)=>mix(v,[1,.70,.40][i],.45*low))}
+   }
    const heatMode=profile.heatHaze??1,heatScale=budget<2&&!hero.showroom?([0,.23,.62][heatMode]||0):0;
    const dry=(1-clamp(weatherState.rain||0))*(1-clamp(weatherState.snow||0))*(1-clamp(winter))*(1-clamp(tunnelFog));
    const engineHeat=hero.speed>7||hero.boosting?.72:.36;
