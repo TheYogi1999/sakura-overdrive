@@ -28,7 +28,7 @@ for(const f of ['sim','race','radio-catalog','radio-natural','police-radio'])run
  await assert.rejects(run(`radioPlay(lines[2],{sources:[],cancelled:false},()=>true,()=>{})`));
  assert(files.some(x=>x.includes('natural81-dispatch')));assert(!files.some(x=>x.includes('/dispatch-')),'a failed bank must never switch actors');
  const html=fs.readFileSync(path.join(__dirname,'../dist/index.html'),'utf8'),menus=fs.readFileSync(path.join(__dirname,'../dist/menus.js'),'utf8');
- assert(html.indexOf('radio-natural.js?v=89')<html.indexOf('police-radio.js?v=89'));
+ assert(html.indexOf('radio-natural.js?v=90')<html.indexOf('police-radio.js?v=90'));
  assert(menus.includes("policeRadioVoice:()=>"));
  console.log('PASS natural default, three distinct full-utterance voice banks, dynamic metadata, no-repeat history, classic setting for new units and no actor-changing fallback');
 })().catch(e=>{console.error(e);process.exitCode=1});
