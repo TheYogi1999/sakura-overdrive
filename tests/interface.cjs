@@ -3,6 +3,8 @@ const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),asse
 const file=f=>fs.readFileSync(path.join(__dirname,'../dist',f),'utf8'),html=file('index.html');
 const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
 assert.equal(ids.length,new Set(ids).size,'duplicate DOM IDs');
+assert(!ids.includes('padHud'),'no controller status badge');
+assert.equal((html.match(/data-action="worldQuick"/g)||[]).length,1,'one world quick tile');
 for(const tag of html.matchAll(/(?:href|src)="([^"#?]+)[^"]*"/g))assert(fs.existsSync(path.join(__dirname,'../dist',tag[1])),tag[1]);
 for(const fallback of [false,true]){
  const frames=[],events={},windowEvents={},store={},errors=[],els={},elements=[];
@@ -172,15 +174,25 @@ for(const fallback of [false,true]){
  standardPad.buttons[9]={pressed:true,value:1};step();test('stage','paused');standardPad.buttons[9]={pressed:false,value:0};step();standardPad.buttons[9]={pressed:true,value:1};step();test('stage','drive');pads.length=0;step();test('gamepadPresent',false);
  for(let j=0;j<4;j++){click('camera');step()}
  const expectedSeason=run('wrap(round(weatherState.sTo)+1,4)');click('season');click('time');step();test('weatherState.sTo',expectedSeason);test('profile.autoSeason',false);
- // Both HUD and settings use the native select change listener.
- const oldWeather=run('worldSelection("weather")'),oldSeason=run('worldSelection("season")');
+ // One compact world tile, immediate preview, persistent selections and keyboard close.
+ const oldWeather=run('worldSelection("weather")'),oldSeason=run('worldSelection("season")'),oldTime=run('worldSelection("time")');
  const pickWorld=(k,v)=>{const el=new Element('select');el.dataset.worldSelect=k;el.value=String(v);events.change({target:el})};
- pickWorld('season',4);pickWorld('weather',1);step(5);
- test('weatherState.season',3);test('weatherState.snow',0);test('currentWorldStatus().weather','Klar');test('currentWorldStatus().season','Winter');
- pickWorld('season',2);pickWorld('weather',9);step(5);
+ click('worldQuick');test('stage','paused');test('liveSettingsActive()',true);
+ assert(els.modal.classList.contains('worldQuickOpen'));assert.equal(els.worldQuickButton.attrs['aria-expanded'],'true');
+ for(const k of ['time','weather','season'])assert.equal((els.popBody.content.match(new RegExp('data-world-select="'+k+'"','g'))||[]).length,1);
+ const worldFrozen=run('JSON.stringify([race.t,player.x,player.z])');
+ pickWorld('time',6);pickWorld('season',4);pickWorld('weather',1);step(3);
+ test('weatherState.hour',22);test('weatherState.season',3);test('weatherState.snow',0);test('currentWorldStatus().weather','Klar');test('currentWorldStatus().season','Winter');
+ assert.equal(els.liveTime.textContent,'22:00');assert.equal(els.liveWeather.textContent,'Klar');
+ test('JSON.stringify([race.t,player.x,player.z])',worldFrozen);
+ pickWorld('season',2);pickWorld('weather',9);step(3);
  test('weatherState.season',1);test('currentWorldStatus().weather','Schneesturm');test('currentWorldStatus().season','Sommer');
  assert.equal(JSON.parse(store['sakura-garage-v3']).weather,9);
- pickWorld('season',oldSeason);pickWorld('weather',oldWeather);
+ pickWorld('season',oldSeason);pickWorld('weather',oldWeather);pickWorld('time',oldTime);
+ key('Escape');test('stage','drive');assert(!els.modal.classList.contains('worldQuickOpen'));assert.equal(els.worldQuickButton.attrs['aria-expanded'],'false');
+ click('worldQuick');click('resume');test('stage','drive');test('liveSettingsActive()',false);
+ click('pause');assert(els.popBody.content.includes('data-action="worldQuick"'));click('worldQuick');click('back');test('stage','paused');assert(!els.modal.classList.contains('worldQuickOpen'));click('resume');test('stage','drive');
+ console.log('PASS single world quick tile, live preview, preset persistence, keyboard close and pause-menu access');
 
  click('map');assert(els.popBody.content.includes('Entdeckungen'));assert(els.popBody.content.includes('Waschanlagen'));click({wash:'0'});test('waypoint','wash:0');click({waypoint:'view'});test('stage','paused');test('waypoint','view');
  click({mapMode:'append'});click({waypoint:'meet'});test('navigationStops().length',2);click('mapUndo');test('navigationStops().length',1);
