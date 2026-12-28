@@ -1169,12 +1169,9 @@ function drawNavBadge(ctx,type,p,accent,r=12,number=null,selected=false){
  if(number!=null){ctx.fillStyle='#fff';ctx.font='700 15px Inter,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(number),0,.8);ctx.textBaseline='alphabetic'}
  ctx.restore()
 }
-// Player: a sharp two-tone arrowhead, with the car's light ahead of it.
-function drawPlayerMarker(ctx,day,scale=1){
+// Player: a sharp two-tone arrowhead.
+function drawPlayerMarker(ctx,scale=1){
  ctx.save();ctx.scale(scale,scale);ctx.lineJoin='miter';ctx.miterLimit=12;
- const light=day?'#e0287a':'#ff9cc8',beam=ctx.createLinearGradient(0,-14,0,-60);
- beam.addColorStop(0,light+'8c');beam.addColorStop(1,light+'00');ctx.fillStyle=beam;
- ctx.beginPath();ctx.moveTo(-4,-10);ctx.lineTo(-23,-56);ctx.quadraticCurveTo(0,-66,23,-56);ctx.lineTo(4,-10);ctx.closePath();ctx.fill();
  // All three tips stay sharp, including the white outline.
  const right=()=>{ctx.quadraticCurveTo(11,-8,18,18);ctx.lineTo(0,9)};
  const arrow=()=>{ctx.beginPath();ctx.moveTo(0,-28);right();ctx.lineTo(-18,18);ctx.quadraticCurveTo(-11,-8,0,-28);ctx.closePath()};
@@ -1404,7 +1401,7 @@ function renderMap(ctx,big=false,route=null){
  }
  ctx.translate(...point(player.x,player.z));ctx.rotate(player.a);
  if(!big)ctx.scale(1,1/.78);
- drawPlayerMarker(ctx,day,big?.86:iconScale);ctx.restore();
+ drawPlayerMarker(ctx,big?.6:iconScale*.68);ctx.restore();
  if(!big){
    // Upright compass, edge fade and route card use screen coordinates.
    ctx.save();ctx.setTransform(1,0,0,1,0,0);
@@ -1413,7 +1410,7 @@ function renderMap(ctx,big=false,route=null){
    const north=-player.a;ctx.translate(w-33,33);
    ctx.fillStyle=palette.panel;ctx.beginPath();ctx.arc(0,0,24,0,TAU);ctx.fill();ctx.strokeStyle=palette.buildingEdge;ctx.lineWidth=1.6;ctx.stroke();
    ctx.rotate(north);ctx.fillStyle=palette.ink;ctx.beginPath();ctx.moveTo(0,-16);ctx.lineTo(6,7);ctx.lineTo(0,4);ctx.lineTo(-6,7);ctx.closePath();ctx.fill();ctx.restore();
-   ctx.fillStyle=palette.ink;ctx.font='700 17px Inter,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('N',w-33,65);ctx.textBaseline='alphabetic';
+   ctx.textBaseline='alphabetic';
    if(navigation){
      const text=navigationDistanceText(navigation.activeDistance),next=navigation.pin.name;
      ctx.fillStyle=palette.panel;ctx.fillRect(0,h-64,w,64);ctx.fillStyle=palette.accent;ctx.fillRect(0,h-64,w,2);
