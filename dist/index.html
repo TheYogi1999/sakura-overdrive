@@ -8,7 +8,7 @@
 <link rel="preload" as="image" href="assets/pass.png">
 <link rel="preload" as="font" href="assets/Signage.woff" type="font/woff" crossorigin>
 <link rel="preload" as="font" href="assets/BarlowCondensed_700Bold_Italic.ttf" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="style.css?v=86">
+<link rel="stylesheet" href="style.css?v=87">
 </head>
 <body data-stage="home">
 <svg width="0" height="0" aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -96,7 +96,17 @@
  <div id="policeRadioHud" lang="en" hidden><div class="radioCaptionHead"><svg aria-hidden="true"><use href="#siren"/></svg><span id="policeRadioSpeaker"></span><span class="radioSignal" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div><div id="policeRadioText"></div></div>
  <div id="combo"></div>
  <button id="radar" data-action="map" title="Karte öffnen (M)" aria-label="Karte öffnen"><canvas id="mini" width="402" height="402"></canvas><span id="district"></span></button>
- <div id="dials"><div id="gear">1</div><div id="kmh">000</div><div id="unit">KM/H</div><div id="signalControls" aria-label="Blinker"><button id="signalLeft" data-action="signalLeft" title="Links blinken (Z)" aria-label="Links blinken">◀</button><button id="signalHazard" data-action="signalHazard" title="Warnblinker (U)" aria-label="Warnblinker">△</button><button id="signalRight" data-action="signalRight" title="Rechts blinken (X)" aria-label="Rechts blinken">▶</button></div>
+ <div id="dials"><div id="engineCondition" role="meter" aria-label="Motorzustand" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100 % · Gut" data-engine-state="good" title="Motorzustand: 100 % · Gut">
+   <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+    <circle class="engineDisc" cx="24" cy="24" r="23"/>
+    <circle class="engineTrack" cx="24" cy="24" r="20.5"/>
+    <circle id="engineConditionArc" cx="24" cy="24" r="20.5" pathLength="100" stroke-dasharray="100" stroke-dashoffset="0" transform="rotate(-90 24 24)"/>
+    <path class="engineShape" d="M14 18h5l3-4h8v4h4v5h4v8h-4v3H21l-5-5h-4v-6h2z M22 11h9 M26.5 11v3 M9 20v11 M9 25.5h3"/>
+    <path class="engineDetail" d="M20 24h9m-9 4h6"/>
+    <path class="engineAlert" d="M25 22v4m0 3v.5"/>
+    <path class="engineCross" d="m21 22 8 8m0-8-8 8"/>
+   </svg>
+  </div><div id="gear">1</div><div id="kmh">000</div><div id="unit">KM/H</div><div id="signalControls" aria-label="Blinker"><button id="signalLeft" data-action="signalLeft" title="Links blinken (Z)" aria-label="Links blinken">◀</button><button id="signalHazard" data-action="signalHazard" title="Warnblinker (U)" aria-label="Warnblinker">△</button><button id="signalRight" data-action="signalRight" title="Rechts blinken (X)" aria-label="Rechts blinken">▶</button></div>
  <div id="revs"><div></div></div><div class="nitroGauge"><svg><use href="#bolt"/></svg><div><i id="nitroFill"></i></div><span id="ground"></span></div></div>
  <div id="keyHint"><span><kbd>WASD</kbd> Fahren</span><span><kbd>Leertaste</kbd> Driften</span><span><kbd>Shift</kbd> Nitro</span><span><kbd>M</kbd> Karte</span><span><kbd>Esc</kbd> Menü</span></div>
  <div id="touch">
@@ -118,8 +128,8 @@
 <div id="loading" hidden role="status" aria-live="polite"><div class="loadingBackdrop"></div><div class="loadingTop"><span>サクラ・オーバードライブ</span></div><div class="loadingContent"><div class="loadingTitle">SAKURA <em>OVERDRIVE</em></div><div class="loadingPhase" id="loadingPhase">Welt wird vorbereitet</div><div class="loadingTrack"><i id="loadingFill"></i></div><div class="loadingMeta"><span id="loadingTip">Karte · Wähle Ziele und Zwischenziele im Navi.</span><b id="loadingPercent">0%</b></div></div></div>
 </main>
 <noscript>Bitte JavaScript für das Spiel aktivieren.</noscript>
-<script src="sim.js?v=86"></script><script src="race.js?v=86"></script><script src="replay.js?v=86"></script>
-<script src="graphics.js?v=86"></script><script src="landscape.js?v=86"></script>
-<script src="vehicles.js?v=86"></script><script src="camera.js?v=86"></script>
-<script src="tracks.js?v=86"></script><script src="foliage.js?v=86"></script><script src="litter.js?v=86"></script><script src="effects.js?v=86"></script><script src="radio-catalog.js?v=86"></script><script src="radio-natural.js?v=86"></script><script src="radio-pursuit.js?v=86"></script><script src="police-radio.js?v=86"></script><script src="fallback.js?v=86"></script><script src="menus.js?v=86"></script><script src="webgpu.js?v=86"></script><script src="game.js?v=86"></script>
+<script src="sim.js?v=87"></script><script src="race.js?v=87"></script><script src="replay.js?v=87"></script>
+<script src="graphics.js?v=87"></script><script src="landscape.js?v=87"></script>
+<script src="vehicles.js?v=87"></script><script src="camera.js?v=87"></script>
+<script src="tracks.js?v=87"></script><script src="foliage.js?v=87"></script><script src="litter.js?v=87"></script><script src="effects.js?v=87"></script><script src="radio-catalog.js?v=87"></script><script src="radio-natural.js?v=87"></script><script src="radio-pursuit.js?v=87"></script><script src="police-radio.js?v=87"></script><script src="fallback.js?v=87"></script><script src="menus.js?v=87"></script><script src="webgpu.js?v=87"></script><script src="game.js?v=87"></script>
 </body></html>
