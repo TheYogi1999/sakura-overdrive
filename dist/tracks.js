@@ -29,7 +29,7 @@ function bareTrackHeight(x,z,y){
    const access=near.r===airportAccess&&near.d<airportAccess.width*1.065?.122+airportAccess.id*.004:0;
    return airport.level+max(airportY,access)+.055;
  }
- const bridge=bridgeDrivingHeight(x,z,y);if(bridge!=null){const q=bridgeAt(x,z),j=junctionPad(x,z);return bridge+(j?.deckY!=null?junctionSurfaceOffset(j,x,z):.122+(q?.b.route.id??0)*.004)+.036}
+ const bridge=bridgeDrivingHeight(x,z,y);if(bridge!=null){const q=bridgeAt(x,z),j=junctionPad(x,z);return bridge+(j?.deckY!=null?junctionSurfaceOffset(j,x,z):.122+(q?roadLift(q.b.route):0))+.036}
  const garage=parkingSurface(x,z,y);if(garage)return garage.h+.185;if(parkingAt(x,z))return visualGround(x,z)+.17;
  const ramp=rampSurface(x,z);if(ramp)return height(x,z)+ramp.h+.046;
  const q=roundaboutAt(x,z,8);if(q){const surf=roundaboutPavement(x,z);if(surf!=null)return height(x,z)+(surf===2?.273:.205)}
@@ -39,7 +39,7 @@ function bareTrackHeight(x,z,y){
    if(typeof gravelRoadVisualHeight==='function'){
      const exact=gravelRoadVisualHeight(x,z,near);if(Number.isFinite(exact))return exact+.042
    }
-   return height(x,z)+(near.r.ground?.086:.122)+near.r.id*.004+.036+roadRelief(x,z,near.r.ground?1:0)
+   return height(x,z)+(near.r.ground?.086:.122)+roadLift(near.r)+.036+roadRelief(x,z,near.r.ground?1:0)
  }
  if(landmarkPad(x,z))return height(x,z)+.129;
  const x0=floor(x/4)*4,z0=floor(z/4)*4,u=(x-x0)/4,v=(z-z0)/4;

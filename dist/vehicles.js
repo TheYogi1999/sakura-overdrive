@@ -1220,7 +1220,7 @@ function carAssets(v,low=false){
  const asset=vehicles.get(tag);vehicles.delete(tag);vehicles.set(tag,asset);return asset
 }
 function groundCarFrame(v){
- const {a,x,y,z}=v,bridge=!v.showroom&&bridgeAt(x,z),lift=v.showroom?0:bridge&&bridgeDrivingHeight(x,z,y)!=null?.146+bridge.b.route.id*.004:v.ground===0?.148:v.ground===1?.114:.046;
+ const {a,x,y,z}=v,bridge=!v.showroom&&bridgeAt(x,z),lift=v.showroom?0:bridge&&bridgeDrivingHeight(x,z,y)!=null?.146+roadLift(bridge.b.route):v.ground===0?.148:v.ground===1?.114:.046;
  let slope=0,cant=0,settle=0;
  if(v.air>0){
    slope=clamp(v.flightPitch??Math.atan2(v.vy,max(7,v.speed))*.78,-.65,.65);cant=v.roll*.55

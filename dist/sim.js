@@ -227,7 +227,7 @@ const circuitLink=lane('Osaka Zufahrt',[[632,-428],[599,-482],[615,-665]],6.6);
 const hoshimiTrail=lane('Hoshimi-Waldschleife',[[-839,-482],[-933,-408],[-943,-300],[-882,-203],[-790,-218],[-725,-318],[-706,-401]],4.4,1);
 // Separate forest trail from the neighbouring panorama asphalt. Join
 // only at the northern junction and at the existing roundabout.
-const fujimiTrail=lane('Fujimi-Kammweg',[[-65,-883],[-30,-853],[-45,-785],[-96,-773],[-142,-790],[-192,-810],[-181,-768],[-149,-736]],4.7,1);
+const fujimiTrail=lane('Fujimi-Kammweg',[[-65,-883],[-30,-853],[-45,-785],[-96,-768],[-132,-767],[-150,-755],[-149,-736]],4.7,1);
 const airportAccess=lane('Shiosai Airport-Zufahrt',[[-165,812],[-124,835],[-110,858],[-110,922]],6.8);
 airportAccess.airportAccess=true;
 const airportLane=(name,nodes,width)=>{const r=lane(name,nodes,width);r.airport=true;return r};
@@ -249,22 +249,19 @@ const yukiRally=lane('Yuki-Wald-Rallye',[
 ],5.4,1);
 // New long-distance motorway routes join the existing network at its nodes.
 const shiosaiEntry=harborRoad.at(302),kaihamaEntry=coastRoad.at(350),fujimiEntry=bayHighway.at(752);
-const shiosaiSkyway=lane('Shiosai Skyway',[[shiosaiEntry.x,shiosaiEntry.z],[-770,855],[-958,997],[-1160,1150],[-1100,1290],[-840,1340],[-420,1330],[0,1300]],9.7);
-const kaihamaSkyway=lane('Kaihama Skyway',[[0,1300],[440,1270],[805,1220],[1050,1080],[1230,930],[1220,802],[1040,762],[970,699],[900,654],[kaihamaEntry.x,kaihamaEntry.z]],9.7);
-const fujimiSkyway=lane('Fujimi Skyway',[[fujimiEntry.x,fujimiEntry.z],[1005,-228],[1120,-340],[1240,-555],[1300,-890],[1265,-1100],[1040,-1260],[690,-1335],[369,-1265],[176,-1120],[112,-850]],9.7);
+const shiosaiSkyway=lane('Shiosai Skyway',[[shiosaiEntry.x,shiosaiEntry.z],[-770,855],[-958,997],[-1080,1090],[-1172,1162],[-1208,1194]],8.4);
+const kaihamaSkyway=lane('Kaihama Skyway',[[1382,818],[1336,808],[1262,800],[1190,826],[1118,836],[1052,806],[1000,740],[958,694],[900,654],[kaihamaEntry.x,kaihamaEntry.z]],8.4);
+const fujimiSkyway=lane('Fujimi Skyway',[[fujimiEntry.x,fujimiEntry.z],[970,-206],[1040,-222],[1102,-184],[1160,-112],[1215,-42],[1272,6],[1340,18],[1388,20]],8.4);
 const skyways=[shiosaiSkyway,kaihamaSkyway,fujimiSkyway];
 for(const r of skyways){r.highway=true;r.viaduct=true}
 const nearestRouteS=(r,x,z)=>r.points.reduce((a,p)=>hypot(p.x-x,p.z-z)<hypot(a.x-x,a.z-z)?p:a,r.points[0]).s;
-const westAnchor=shiosaiSkyway.at(nearestRouteS(shiosaiSkyway,-1156,1140));
-const northAnchor=fujimiSkyway.at(nearestRouteS(fujimiSkyway,897,-1308));
-const northEastAnchor=fujimiSkyway.at(nearestRouteS(fujimiSkyway,1265,-1100));
 const westExit=expressway.at(expressway.length*.86),southExit=eastExpress.at(eastExpress.length*.68);
 // Approach Minato from the south with a distinct ramp and junction,
 // instead of the old almost-parallel elevated ribbon across both roads.
-const westRamp=lane('Nishiyama Abfahrt',[[westAnchor.x,westAnchor.z],[-1260,1060],[-1325,900],[-1315,702],[-1185,610],[-965,608],[-870,629],[-808,669],[-753,688],[-715,669],[westExit.x,westExit.z]],5.8);
-const southLink=lane('Shiosai Südverbindung',[[0,1300],[180,1170],[440,1100],[534,1000],[555,870],[southExit.x,southExit.z]],6.8);
-const northRamp=lane('Fujimi Nord-Abfahrt',[[northAnchor.x,northAnchor.z],[904,-1345],[897,-1373],[880,-1398]],5.5);
-const northEastRamp=lane('Fujimi Ost-Abfahrt',[[northEastAnchor.x,northEastAnchor.z],[1340,-1150],[1378,-1264],[1294,-1388]],5.5);
+const westRamp=lane('Nishiyama Abfahrt',[[-1399,384],[-1351,392],[-1270,410],[-1180,470],[-1085,560],[-965,608],[-870,629],[-808,669],[-753,688],[-715,669],[westExit.x,westExit.z]],6.6);
+const southLink=lane('Shiosai Südverbindung',[[0,1373],[0,1325],[24,1240],[180,1165],[440,1100],[534,1000],[555,870],[southExit.x,southExit.z]],6.8);
+const northRamp=lane('Fujimi Nord-Abfahrt',[[905,-1168],[900,-1215],[893,-1262],[886,-1330],[880,-1398]],6.4);
+const northEastRamp=lane('Fujimi Ost-Abfahrt',[[905,-1168],[985,-1128],[1090,-1112],[1176,-1160],[1238,-1262],[1294,-1388]],6.0);
 const northLink=lane('Fujimi Nordring',[[880,-1398],[1010,-1400],[1135,-1398],[1294,-1388]],6.4);
 const newRamps=[westRamp,northRamp,northEastRamp],newRoads=[...newRamps,southLink,northLink];
 // Reported northern settlements and southern industrial estate. Both ends
@@ -273,21 +270,35 @@ const northVillageWest=lane('Fujimi Westsiedlung',[[880,-1398],[823,-1398],[787,
 const northVillageEast=lane('Fujimi Ostsiedlung',[[1135,-1398],[1152,-1356],[1205,-1337],[1259,-1351],[1294,-1388]],4.8);
 const industrialRoad=lane('Shiosai Industriepark',[[-628,765],[-617,818],[-618,916],[-568,951],[-489,945],[-470,884],[-455,851],[-400,837]],5.7);
 const industrialCross=lane('Shiosai Werkstraße',[[-618,916],[-565,902],[-504,901],[-470,884]],4.7);
-const villageJunctionRoad=lane('Fujimi Dorfstraße',[[-222,-805],[-192,-810],[-154,-833],[-115,-837],[-83,-816],[-45,-785]],4.6);
+const villageJunctionRoad=lane('Fujimi Dorfstraße',[[-222,-805],[-195,-801],[-160,-806],[-120,-814],[-82,-806],[-45,-785]],4.6);
 const districtRoads=[northVillageWest,northVillageEast,industrialRoad,industrialCross,villageJunctionRoad];
-const nishiFork=westRamp.at(nearestRouteS(westRamp,-1292,671));
 const yamabikoMerge=touge.at(nearestRouteS(touge,-815,-524));
-const nishiNorthLink=lane('Nishiyama Bergautobahn',[[nishiFork.x,nishiFork.z],[-1365,602],[-1380,410],[-1370,185],[-1335,-64],[-1320,-282],[-1268,-465],[-1160,-561],[-1020,-608],[-935,-590],[-865,-550],[yamabikoMerge.x,yamabikoMerge.z]],7.4);
+const nishiNorthLink=lane('Nishiyama Bergautobahn',[[-1393,-524],[-1345,-530],[-1240,-552],[-1130,-588],[-1020,-608],[-935,-590],[-865,-550],[yamabikoMerge.x,yamabikoMerge.z]],7.4);
 nishiNorthLink.highway=true;nishiNorthLink.viaduct=true;
 newRoads.push(nishiNorthLink);
 const driftEntrance=lane('Minato Driftzufahrt',[[-309,210],[-309,232],[-310,254],[-314,276]],4.6);
 
-for(const r of newRamps){r.highway=true;r.viaduct=true;r.rampRoad=true}
+for(const r of newRamps)r.highway=true;
+// Sakura-Ring: a continuous, grade-separated motorway around the whole map.
+// Three lanes per direction plus median and shoulders. It never crosses
+// another road at grade: feeders pass beneath and slip roads do the rest.
+const northFeeder=lane('Fujimi Nordzubringer',[[112,-850],[108,-970],[88,-1100],[66,-1210],[58,-1297],[56,-1346]],7.2);northFeeder.highway=true;
+const ringway=lane('Sakura-Ringautobahn',[
+ [0,1325],[330,1318],[640,1300],[900,1250],[1120,1145],[1270,1000],[1336,808],[1350,560],[1345,300],[1340,40],[1345,-180],[1345,-365],
+ [1330,-620],[1315,-860],[1285,-1060],[1200,-1205],[1060,-1262],[893,-1262],[640,-1292],[380,-1305],[151,-1300],[-150,-1292],[-450,-1285],
+ [-720,-1262],[-980,-1195],[-1190,-1060],[-1310,-860],[-1345,-530],[-1350,-250],[-1352,50],[-1350,350],[-1350,632],[-1325,880],[-1250,1085],
+ [-1130,1205],[-930,1290],[-600,1325],[-300,1328]],11.2,0,true);
+Object.assign(ringway,{highway:true,viaduct:true,motorway:true,lift:.19});
+newRoads.push(northFeeder,ringway);
+const slipRoads=[],interchanges=[];
+const roadLift=r=>r.lift??r.id*.004;
+// Inner lane centre of the driving direction (traffic keeps left).
+const laneBase=r=>r.motorway?2.45:r.slip?0:min(2.84,r.width*.44);
 const elevatedInterchanges=[];
 const bridgeCell=48;
-function createBridge(route,a,b,name,rise=0,style=0){
+function createBridge(route,a,b,name,rise=0,style=0,range=null){
  const closest=pt=>route.points.reduce((best,q)=>hypot(q.x-pt[0],q.z-pt[1])<hypot(best.x-pt[0],best.z-pt[1])?q:best,route.points[0]);
- const first=closest(a),last=closest(b),start=min(first.s,last.s),end=max(first.s,last.s);
+ const first=range?{s:range[0]}:closest(a),last=range?{s:range[1]}:closest(b),start=min(first.s,last.s),end=max(first.s,last.s);
  const points=route.points.filter(q=>q.s>=start&&q.s<=end),width=route.width*1.09+.48;
  const bridge={route,name,start,end,width,rise,style,h0:height(points[0].x,points[0].z),h1:height(points.at(-1).x,points.at(-1).z),
  x0:min(...points.map(q=>q.x))-width-3,x1:max(...points.map(q=>q.x))+width+3,z0:min(...points.map(q=>q.z))-width-3,z1:max(...points.map(q=>q.z))+width+3,segments:[]};
@@ -305,47 +316,105 @@ function createBridge(route,a,b,name,rise=0,style=0){
 }
 const bridges=[createBridge(fujimiBridgeRoad,[425,-520],[497,-520],'Fujimi-Talbrücke',.15,0),
  createBridge(harborConnector,[-177,647],[-145,711],'Shiosai-Kanalbrücke',1.18,1)];
-function createViaduct(route,style,anchor=null){
- const b=createBridge(route,route.nodes[0],route.nodes.at(-1),route.title,10,style);
- b.viaduct=true;b.pierSpacing=route.rampRoad?32:39;b.wallHeight=1.58;b.joints=[];if(anchor){b.h0=anchor.h;b.joints.push({s:0,h:anchor.h})}
- const n=Math.ceil(route.length/9),ds=route.length/n,ys=[];
+// Feeders stay on the ground where they pass beneath the motorway; "from"
+// and "to" mark the elevated part of the route.
+function createViaduct(route,style,from=0,to=route.length){
+ from=route.points.find(p=>p.s>=from-.001).s;to=route.points.findLast(p=>p.s<=to+.001).s;
+ const b=createBridge(route,null,null,route.title,10,style,[from,to]);
+ b.viaduct=true;b.pierSpacing=route.rampRoad?32:39;b.wallHeight=1.58;b.joints=[];b.gaps=[];
+ const length=to-from,n=Math.ceil(length/9),ds=length/n,ys=[],closed=route.closed;
  for(let i=0;i<=n;i++){
-   const s=i*ds,p=route.at(s),a=route.at(s,-b.width),c=route.at(s,b.width);
+   const s=i*ds,p=route.at(from+s),a=route.at(from+s,-b.width),c=route.at(from+s,b.width);
    const base=max(visualGround(p.x,p.z),visualGround(a.x,a.z),visualGround(c.x,c.z));
-   const ramp=smooth(0,205,s)*smooth(0,205,route.length-s);
-   ys.push(max(base+(route.rampRoad?0:10+2*sin(s*.0016+style))*ramp,anchor?mix(anchor.h,base,smooth(0,min(175,route.length*.78),s)):-Infinity))
+   const ramp=closed?1:smooth(0,205,s)*smooth(0,205,length-s);
+   ys.push(base+(10+2*sin(s*(closed?TAU*3/length:.0016)+style))*ramp)
  }
- for(let k=0;k<4;k++){
-   const prev=ys.slice();for(let i=1;i<n;i++)ys[i]=max(prev[i],(prev[i-1]+2*prev[i]+prev[i+1])*.25)
+ const at=i=>closed?wrap(i,n):clamp(i,0,n);
+ for(let k=0;k<(closed?26:4);k++){
+   const prev=ys.slice();for(let i=closed?0:1;i<n;i++)ys[i]=max(closed&&k>17?-Infinity:prev[i],(prev[at(i-1)]+2*prev[i]+prev[at(i+1)])*.25)
+   if(closed)ys[n]=ys[0]
  }
- const slope=.112;
- for(let i=1;i<=n;i++)ys[i]=max(ys[i],ys[i-1]-slope*ds);
- for(let i=n-1;i>=0;i--)ys[i]=max(ys[i],ys[i+1]-slope*ds);
- for(let i=0;i<=n;i++){
-   const s=i*ds;
-   const gradeLimit=min(b.h0+.112*s,b.h1+.112*(route.length-s));
-   ys[i]=min(ys[i],gradeLimit);
+ const slope=closed?.062:.095;
+ for(let pass=0;pass<(closed?2:1);pass++){
+   for(let i=1;i<=n;i++)ys[i]=max(ys[i],ys[i-1]-slope*ds);if(closed)ys[0]=max(ys[0],ys[n]);
+   for(let i=n-1;i>=0;i--)ys[i]=max(ys[i],ys[i+1]-slope*ds);if(closed)ys[n]=max(ys[n],ys[0])
  }
- b.profile={ds,ys};return b
+ if(!closed)for(let i=0;i<=n;i++){
+   // Leave the ground gently, then hold a constant grade above the slopes.
+   const s=i*ds,rise=d=>.105*d*d/(d+26);ys[i]=min(ys[i],b.h0+rise(s),b.h1+rise(length-s))
+ }
+ b.closed=closed;b.direct=!closed;b.profile={ds,ys};return b
 }
-skyways.forEach((r,i)=>bridges.push(createViaduct(r,i)));
-for(const [parent,anchor,ramp] of [[shiosaiSkyway,westAnchor,westRamp],[fujimiSkyway,northAnchor,northRamp],[fujimiSkyway,northEastAnchor,northEastRamp]]){
- const b=parent.bridge,h=bridgeDeckHeight(b,anchor.s,anchor.x,anchor.z),joint={x:anchor.x,z:anchor.z,h,roads:[parent,ramp]};
- b.joints.push({s:anchor.s,h});elevatedInterchanges.push(joint);bridges.push(createViaduct(ramp,2,joint))
+function projectRoute(r,x,z){
+ let best=Infinity,out=null;
+ for(let i=1;i<r.points.length;i++){
+   const p=r.points[i-1],q=r.points[i],dx=q.x-p.x,dz=q.z-p.z,l=dx*dx+dz*dz,t=clamp(((x-p.x)*dx+(z-p.z)*dz)/l),d=hypot(x-p.x-dx*t,z-p.z-dz*t);
+   if(d<best){best=d;out={d,s:mix(p.s,q.s,t),lat:((z-p.z)*dx-(x-p.x)*dz)/sqrt(l)}}
+ }
+ return out
 }
-// Continuous interchange from the viaduct into the new northbound
-// branch. Build the child after the parent height profile is available.
-{
- const b=westRamp.bridge,h=bridgeDeckHeight(b,nishiFork.s,nishiFork.x,nishiFork.z),joint={x:nishiFork.x,z:nishiFork.z,h,roads:[westRamp,nishiNorthLink]};
- b.joints.push({s:nishiFork.s,h});elevatedInterchanges.push(joint);
- bridges.push(createViaduct(nishiNorthLink,1,joint))
+bridges.push(createViaduct(ringway,0));
+bridges.push(createViaduct(shiosaiSkyway,1,0,shiosaiSkyway.length-125),createViaduct(kaihamaSkyway,2,112),
+ createViaduct(fujimiSkyway,0,0,fujimiSkyway.length-125),createViaduct(nishiNorthLink,1,112));
+// Every interchange is a diamond: two exits and two entries, each with a
+// parallel lane beside the motorway before it separates and descends.
+const SLIP={width:4,reach:48,taper:385,full:318,part:262,meet:40};
+function buildInterchange(name,feeder){
+ let cross=null;
+ for(const p of feeder.points){const q=projectRoute(ringway,p.x,p.z);if(!cross||q.d<cross.q.d)cross={q,p}}
+ const node={name,x:cross.p.x,z:cross.p.z,s:cross.q.s,feeder,ramps:[]},half=ringway.width*1.09,deck=half+.48,slipDeck=SLIP.width*1.09+.48;
+ const beside=half+SLIP.width*1.09,flush=deck-slipDeck;
+ for(const side of [-1,1]){
+   let end=null,off=Infinity;
+   for(let s=max(0,cross.p.s-130);s<=min(feeder.length,cross.p.s+130);s+=.5){
+     const p=feeder.at(s),q=projectRoute(ringway,p.x,p.z),d=abs(q.lat*side-SLIP.reach);if(d<off){off=d;end={p,q}}
+   }
+   // On the outer side the feeder simply ends at the two slip roads.
+   for(const p of [feeder.points[0],feeder.points.at(-1)]){
+     const q=projectRoute(ringway,p.x,p.z);if(q.lat*side>30&&q.lat*side<66&&dist2(p,cross.p)<130)end={p:feeder.at(p.s),q}
+   }
+   for(const e of [-1,1]){
+     const exit=e===side,nodes=[];
+     for(let u=SLIP.taper;u>8;u-=u>SLIP.meet?14:11){
+       const l=u>SLIP.part?mix(flush,beside,smooth(SLIP.taper,SLIP.full,u)):mix(beside,abs(end.q.lat),smooth(SLIP.part,SLIP.meet,u));
+       const p=ringway.at(end.q.s+e*u,side*l);nodes.push([p.x,p.z])
+     }
+     nodes.push([end.p.x,end.p.z]);if(!exit)nodes.reverse();
+     const r=lane(name+(exit?' · Ausfahrt':' · Auffahrt'),nodes,SLIP.width);
+     Object.assign(r,{highway:true,viaduct:true,rampRoad:true,slip:exit?'exit':'entry',parent:ringway,feeder,travelDir:-side,lift:.196,interchange:node});
+     // Relation of every ramp point to the motorway edge.
+     for(const p of r.points){
+       const q=projectRoute(ringway,p.x,p.z);p.ringS=q.s;p.ringLat=q.lat;
+       p.inner=sign(-side*(cos(p.a)*cos(ringway.at(q.s).a)+sin(p.a)*sin(ringway.at(q.s).a)));
+       p.clip=clamp((abs(q.lat)-half)/(SLIP.width*1.09),-1,1);p.joined=abs(q.lat)-slipDeck<deck+.30&&abs(angle((q.s-end.q.s)/ringway.length*TAU))*ringway.length/TAU>60
+     }
+     const b=createBridge(r,null,null,r.title,0,2,[0,r.length]),n=Math.ceil(r.length/6),ds=r.length/n,ys=[];
+     const joined=r.points.filter(p=>p.joined),gate=exit?joined.at(-1):joined[0],gateDeck=bridgeDeckHeight(ringway.bridge,gate.ringS,gate.x,gate.z);
+     const span=(exit?r.length-gate.s:gate.s)-14,foot=r.at(exit?r.length:0),footY=visualGround(foot.x,foot.z);
+     for(let i=0;i<=n;i++){
+       const s=i*ds,p=r.at(s),q=projectRoute(ringway,p.x,p.z),along=exit?s-gate.s:gate.s-s;
+       const parent=bridgeDeckHeight(ringway.bridge,q.s,p.x,p.z);
+       // Even descent with rounded crest and sag, instead of following every hill.
+       const t=clamp(along/span),fall=t<.15?t*t/.255:t>.85?1-(1-t)*(1-t)/.255:(t-.075)/.85;
+       const edge=[-1,0,1].map(k=>r.at(s,k*b.width)).reduce((h,c)=>max(h,visualGround(c.x,c.z)),-Infinity);
+       ys.push(along<=0?parent:max(edge,mix(mix(parent,gateDeck,smooth(0,24,along)),footY,fall)))
+     }
+     Object.assign(b,{viaduct:true,slip:true,pierSpacing:32,wallHeight:1.58,joints:[],profile:{ds,ys},groundEnd:exit?r.length:0,ringEnd:exit?0:r.length,
+       gaps:joined.length?[{side:gate.inner,a:joined[0].s-2,b:joined.at(-1).s+.01}]:[]});
+     bridges.push(b);r.gate=gate.s;
+     const ring=joined.map(p=>wrap(p.ringS-end.q.s+ringway.length*.5,ringway.length)-ringway.length*.5);
+     ringway.bridge.gaps.push({side,a:end.q.s+min(...ring)+(e>0?0:0),b:end.q.s+max(...ring)});
+     slipRoads.push(r);node.ramps.push(r)
+   }
+ }
+ interchanges.push(node)
 }
-function viaductWallFade(b,s){
- // An elevated junction supplies its own outer parapet. Retain full
- // height up to its boundary, rather than tapering to a long empty gap.
- const anchored=(b.joints||[]).some(j=>j.s<1);
- let f=(anchored?1:smooth(13,29,s-b.start))*smooth(19,36,b.end-s);
- return f
+for(const [name,feeder] of [['Shiosai Süd',southLink],['Kaihama',kaihamaSkyway],['Ostgrat',fujimiSkyway],['Fujimi Nordring',northRamp],['Fujimi',northFeeder],['Yamabiko',nishiNorthLink],['Nishiyama',westRamp],['Shiosai West',shiosaiSkyway]])buildInterchange(name,feeder);
+function viaductWallFade(b,s,side=0){
+ if(side&&b.gaps?.some(g=>g.side===side&&(b.closed?wrap(s-g.a,b.route.length)<=g.b-g.a:s>=g.a&&s<=g.b)))return 0;
+ if(b.closed)return 1;
+ if(b.slip){const rest=abs(s-b.groundEnd);return smooth(17,31,rest)}
+ return smooth(13,29,s-b.start)*smooth(19,36,b.end-s)
 }
 function bridgeAt(x,z,pad=0){
  let found=null,dist=Infinity;
@@ -358,16 +427,21 @@ function bridgeAt(x,z,pad=0){
      const rx=x-q.p.x,rz=z-q.p.z,t=clamp((rx*q.dx+rz*q.dz)*q.inv),d=(rx-q.dx*t)**2+(rz-q.dz*t)**2;
      if(d<best){best=d;s=mix(q.p.s,q.q.s,t);lat=(rz*q.dx-rx*q.dz)*sqrt(q.inv)}
    }
-   if(best<(b.width+pad)**2&&best<dist){dist=best;found={b,s,lat}}
+   // Compare distance to the deck edge, so a wide motorway and its slip road
+   // each own their half of a shared seam.
+   const edge=sqrt(best)-b.width;if(edge<pad&&edge<dist){dist=edge;found={b,s,lat}}
  }
  return found
 }
 function bridgeDeckHeight(b,s,x,z){
  const t=clamp((s-b.start)/max(1,b.end-b.start)),base=height(x,z);
  if(b.profile){
-   const p=b.profile,k=clamp((s-b.start)/p.ds,0,p.ys.length-1),i=min(p.ys.length-2,floor(k));
+   const p=b.profile,k=clamp((b.closed?wrap(s,b.route.length):s-b.start)/p.ds,0,p.ys.length-1),i=min(p.ys.length-2,floor(k));
    const ground=visualGround(x,z);
    let y=mix(p.ys[i],p.ys[i+1],k-i);
+   if(b.closed)return max(ground,y);
+   if(b.slip)return max(ground,mix(ground,y,smooth(6,34,abs(s-b.groundEnd))));
+   if(b.direct)return max(ground,mix(ground,y,smooth(0,18,s-b.start)*smooth(0,18,b.end-s)));
    const first=b.joints?.find(j=>j.s<1);
    if(!first)y=mix(ground,y,smooth(21,132,s-b.start));
    y=mix(ground,y,smooth(21,132,b.end-s));
@@ -395,16 +469,16 @@ function guardViaduct(v,oldX,oldZ,oldY,dt=1/120){
  // from terrain or an adjacent elevated lane. Never pull it onto a deck.
  const from=bridgeAt(oldX,oldZ,5),to=bridgeAt(v.x,v.z,5);
  const b=from?.b?.viaduct?from.b:to?.b?.viaduct?to.b:null;if(!b||!to||to.b!==b)return null;
- const s=to.s,r=b.route,p=r.at(s),a=p.a,fade=viaductWallFade(b,s);
+ const s=to.s,r=b.route,p=r.at(s),a=p.a;
  const j=junctionPad(p.x,p.z,1);if(j?.deckY!=null&&j.roads.has(r))return null;
- if(fade<.40)return null;
  const lat=(v.x-p.x)*cos(a)+(v.z-p.z)*sin(a),old=r.at(from?.b===b?from.s:s);
  const before=(oldX-old.x)*cos(old.a)+(oldZ-old.z)*sin(old.a);
- const side=sign(before)||sign(lat)||1,nx=side*cos(a),nz=side*sin(a);
+ const side=sign(before)||sign(lat)||1,nx=side*cos(a),nz=side*sin(a),fade=viaductWallFade(b,s,side);
+ if(fade<.40)return null;
  const half=v.heavyPolice?1.08:v.id>=10?.69:.91,axle=v.heavyPolice?1.23:v.id>=10?.75:.97;
  const radius=half+abs(sin(v.a-a))*axle;
  const inner=b.width-.48,outer=b.width;
- const wallY=bridgeDeckHeight(b,s,p.x+nx*outer,p.z+nz*outer)+(r.ground?.086:.122)+r.id*.004;
+ const wallY=bridgeDeckHeight(b,s,p.x+nx*outer,p.z+nz*outer)+(r.ground?.086:.122)+roadLift(r);
  // The upper deck is not an invisible wall on the ground underneath.
  const bodyLow=min(oldY,v.y),bodyHigh=max(oldY,v.y)+1.16;
  if(bodyHigh<wallY-.06||bodyLow>wallY+b.wallHeight*fade+.18)return null;
@@ -425,6 +499,17 @@ function guardViaduct(v,oldX,oldZ,oldY,dt=1/120){
  wallScrape(v,normalX,normalZ,closing,dt);
  return b
 }
+// Height of a road at its own station, independent of roads above or below.
+function roadLevel(r,s,x,z){const b=r.bridge;return b&&s>=b.start-.01&&s<=b.end+.01?bridgeDeckHeight(b,s,x,z):height(x,z)}
+// No concrete pier may stand on a road that passes beneath the deck.
+function pierBlocked(b,mid){
+ for(const seg of roadGrid.get(gridKey(mid.x,mid.z))||[]){
+   if(seg.r===b.route||seg.r.parent===b.route||seg.r===b.route.parent)continue;
+   const t=clamp(((mid.x-seg.p.x)*seg.dx+(mid.z-seg.p.z)*seg.dz)*seg.inv);
+   if(hypot(mid.x-seg.p.x-seg.dx*t,mid.z-seg.p.z-seg.dz*t)<seg.r.width*1.13+3.2&&roadLevel(seg.r,mix(seg.p.s,seg.q.s,t),mid.x,mid.z)<bridgeDeckHeight(b,mid.s,mid.x,mid.z)-1.5)return true
+ }
+ return false
+}
 function canalAt(x,z){return x>-195&&x<-118&&abs(z-680)<15&&terrainMeshHeight(x,z)<-.85}
 
 // City and forest roundabouts. Keep the original road IDs and event distances,
@@ -433,7 +518,8 @@ const roundabouts=[
  {name:'Minato Kreisel',x:0,z:210,inner:8.2,outer:19.4,radius:13.6,style:0},
  {name:'Kōyō Kreisel',x:0,z:327,inner:8.2,outer:19.4,radius:13.6,style:1},
  {name:'Shinmachi Kreisel',x:154,z:327,inner:9,outer:20.2,radius:14.5,style:2},
- {name:'Fujimi Waldkreisel',x:-192,z:-810,inner:5.9,outer:13.5,radius:9.7,style:1,allowGravel:true}
+ {name:'Hafenkreisel',x:0,z:580,inner:8.2,outer:19.4,radius:13.6,style:0},
+ {name:'Fujimi Waldkreisel',x:-222,z:-805,inner:7.2,outer:17,radius:12.1,style:1,allowGravel:true}
 ];
 function roundaboutAt(x,z,pad=0){
  for(const q of roundabouts){const dx=x-q.x,dz=z-q.z;if(dx*dx+dz*dz<(q.outer+pad)**2)return q}return null
@@ -452,7 +538,7 @@ function roundPathSamples(points){
  return length
 }
 for(const q of roundabouts){
- q.turns=[];q.arms=[];
+ q.turns=[];q.arms=[];q.ends=[];
  for(const r of roads){
    if(r.ground&&!q.allowGravel||r.highway||r.circuit)continue;
    let best=Infinity,center=0;
@@ -473,6 +559,20 @@ for(const q of roundabouts){
      q.turns.push(turn);q.arms.push(atan2(start.z-q.z,start.x-q.x));(r.roundTurns??=[]).push(turn)
    }
  }
+ // Streets that end at the island get their own entry and exit arms.
+ for(const r of roads){
+   if(r.closed||r.highway||r.circuit||r.ground&&!q.allowGravel)continue;
+   for(const tail of [false,true]){
+     const tip=r.at(tail?r.length:0);if(hypot(tip.x-q.x,tip.z-q.z)>3)continue;
+     const reach=q.outer+7.5,s=tail?r.length-reach:reach,inDir=tail?1:-1,dir=-inDir,lane=min(2.84,r.width*.44);
+     const start=r.at(s,-inDir*lane),end=r.at(s,-dir*lane),entryA=atan2(start.z-q.z,start.x-q.x)+.49,exitA=atan2(end.z-q.z,end.x-q.x)-.49;
+     const entry=roundPoint(q,entryA),exit=roundPoint(q,exitA);
+     const enter=roundBezier(start,entry,start.a+(inDir<0?PI:0),entry.a,6.4,4.8),leave=roundBezier(exit,end,exit.a,end.a+(dir<0?PI:0),4.8,6.4);
+     const entryLength=roundPathSamples(enter);roundPathSamples(leave);
+     const arm={q,r,inDir,dir,startS:s,endS:s,entryA,exitA,entry,exit,entryLength,enter,leave};
+     q.ends.push(arm);q.arms.push(atan2(start.z-q.z,start.x-q.x));(r.roundEnds??=[]).push(arm)
+   }
+ }
 }
 function trafficTurnAt(r,s,dir){
  return r.roundTurns?.find(t=>t.dir===dir&&(s-t.startS)*dir>=0&&(t.endS-s)*dir>=0)||null
@@ -484,13 +584,13 @@ function sampleRoundTurn(t,s){
 }
 function trafficPoint(r,s,dir){
  const t=trafficTurnAt(r,s,dir);if(t)return sampleRoundTurn(t,s);
- const p=r.at(s,-dir*min(2.84,r.width*.44));p.a=angle(p.a+(dir<0?PI:0));return p
+ const p=r.at(s,-dir*laneBase(r));p.a=angle(p.a+(dir<0?PI:0));return p
 }
 function roundaboutPavement(x,z){
  const q=roundaboutAt(x,z,8);if(!q)return null;
  const d=hypot(x-q.x,z-q.z);if(d<q.outer)return d<q.inner?2:0;
  // Only the flared entry/exit strips outside the annulus need an extra check.
- for(const t of q.turns)for(const pts of [t.enter,t.leave])for(let j=1;j<pts.length;j++){
+ for(const t of [...q.turns,...q.ends])for(const pts of [t.enter,t.leave])for(let j=1;j<pts.length;j++){
    const p=pts[j-1],r=pts[j],dx=r.x-p.x,dz=r.z-p.z,k=clamp(((x-p.x)*dx+(z-p.z)*dz)/(dx*dx+dz*dz));
    if((x-p.x-dx*k)**2+(z-p.z-dz*k)**2<3.0**2)return 0
  }
@@ -639,6 +739,7 @@ function planWashShops(){
  }
  return washShops
 }
+const requestedWorkshops=[['Osaka Pit Service',854.6,-859.7],['Minato West Service',-777.8,242.4],['Sakura-Pass Service',514.4,-196.9],['Fujimi Nordring Service',1007.4,-1380.9],['Yamabiko Service',-781,-465.6]];
 function planRepairShops(){
  repairShops.length=0;
  for(const [name,road,frac] of [['Minato Auto Service',boulevard,.42],['Shiosai Pit Service',harborRoad,.62],['Kaihama Speed Service',coastRoad,.81],['Fujimi Rally Service',northRoad,.08]]){
@@ -657,6 +758,23 @@ function planRepairShops(){
      if(found)break
    }
    if(found)repairShops.push(found)
+ }
+ // Player-requested sites: closest suitable frontage to the reported point.
+ for(const [name,x,z] of requestedWorkshops){
+   const near=nearest(x,z,-1,true);let best=null;
+   for(let delta=-170;delta<=170;delta+=6)for(const side of [-1,1])for(const back of [10.5,13,16]){
+     const s=near.r.closed?wrap(near.s+delta,near.r.length):near.s+delta;if(!near.r.closed&&(s<28||s>near.r.length-28))continue;
+     const p=near.r.at(s,side*(near.r.width+back));let clear=true,lo=Infinity,hi=-Infinity;
+     for(const f of [-12,0,12])for(const lateral of [-5.5,0,5.5]){
+       const q=rampPoint(p,f,lateral),h=height(q.x,q.z),n=nearest(q.x,q.z);
+       if(reservedLand(q.x,q.z,2)||stuntStrip(q.x,q.z)||n.r&&n.d<n.r.width+1||max(abs(q.x),abs(q.z))>1420)clear=false;
+       lo=min(lo,h);hi=max(hi,h)
+     }
+     if(!clear)continue;
+     const score=hypot(p.x-x,p.z-z)+(hi-lo)*30;
+     if(!best||score<best.score)best={...p,name,w:5.1,l:10.5,road:near.r,roadS:s,score,rise:hi-lo}
+   }
+   if(best)repairShops.push(best)
  }
  return repairShops
 }
@@ -924,7 +1042,7 @@ const junctionPads=[],junctionGrid=new Map();
 function planJunctionPads(){
  const centers=[];
  const add=(x,z,r,q)=>{
-   if(r===q||r.airport||q.airport||roundaboutAt(x,z,10)||inPlaza(x,z))return;
+   if(r===q||r.airport||q.airport||r.parent===q||q.parent===r||roundaboutAt(x,z,10)||inPlaza(x,z))return;
    const authored=elevatedInterchanges.some(k=>hypot(k.x-x,k.z-z)<15&&k.roads.includes(r)&&k.roads.includes(q));
    if(!authored&&(r.viaduct||q.viaduct)){
      const elev=road=>{if(!road.bridge)return height(x,z);const s=nearestRouteS(road,x,z);return bridgeDeckHeight(road.bridge,s,x,z)};
@@ -962,7 +1080,7 @@ function planJunctionPads(){
        const k=5.0,h=max(k-abs(v-d),0)/k;v=min(v,d)-h*h*k*.25
      }return v
    };
-   j.radius=reach;j.outline=[];j.segments=segments;j.allDirt=[...j.roads].every(r=>r.ground);j.mixed=!j.allDirt&&[...j.roads].some(r=>r.ground);j.topOffset=max(.17,...[...j.roads].map(r=>(r.ground?.086:.122)+r.id*.004+.045));
+   j.radius=reach;j.outline=[];j.segments=segments;j.allDirt=[...j.roads].every(r=>r.ground);j.mixed=!j.allDirt&&[...j.roads].some(r=>r.ground);j.topOffset=max(.17,...[...j.roads].map(r=>(r.ground?.086:.122)+roadLift(r)+.045));
    const N=72;
    for(let i=0;i<N;i++){
      const a=i*TAU/N,dx=cos(a),dz=sin(a);let lo=0,hi=reach;
@@ -1032,7 +1150,7 @@ function elevatedJunctionEdges(j){
 }
 function junctionSurfaceOffset(j,x,z){
  const edge=junctionBoundary(j,x,z).distance,n=nearest(x,z);
- const near=n.r?(n.r.ground?.086:.122)+n.r.id*.004:.14;
+ const near=n.r?(n.r.ground?.086:.122)+roadLift(n.r):.14;
  const kind=j.allDirt?1:0;
  return mix(near,j.topOffset,smooth(0,3.8,edge))+roadRelief(x,z,kind)*.60
 }
@@ -1084,6 +1202,7 @@ const roadsideTypes={
  cone:{w:.31,l:0,h:.69,threshold:.8,drag:.045,kind:'cone'},
  roadSign:{w:.38,l:0,h:2.15,threshold:3.0,drag:.135,kind:'sign'},
  workBarrier:{w:.87,l:.25,h:.88,threshold:4.7,drag:.20,kind:'barrier'},
+ policeBarricade:{w:1.02,l:.30,h:1.12,threshold:.8,drag:.09,kind:'barricade'},
  woodCrate:{w:.47,l:.42,h:.75,threshold:3.8,drag:.16,kind:'wood'},
  roadBarrel:{w:.34,l:0,h:.88,threshold:3.1,drag:.15,kind:'barrel'},
  streetBin:{w:.34,l:.32,h:.91,threshold:2.8,drag:.12,kind:'bin'},
