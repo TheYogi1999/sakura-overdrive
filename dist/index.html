@@ -8,7 +8,7 @@
 <link rel="preload" as="image" href="assets/pass.webp">
 <link rel="preload" as="font" href="assets/Signage.woff" type="font/woff" crossorigin>
 <link rel="preload" as="font" href="assets/BarlowCondensed_700Bold_Italic.ttf" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="style.css?v=90">
+<link rel="stylesheet" href="style.css?v=91">
 </head>
 <body data-stage="home">
 <svg width="0" height="0" aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -86,9 +86,7 @@
  </div>
  <div id="navInfo"></div><div id="paceNote"></div><div id="jumpHud" hidden></div><button id="localEvent" data-action="localEvent" hidden></button>
  <div class="tools driveTools">
-   <label class="hudBtn worldQuick" title="Jahreszeit"><svg><use href="#bloom"/></svg><select id="season" data-world-select="season" aria-label="Jahreszeit"></select></label>
-   <label class="hudBtn worldQuick" title="Wetter"><svg><use href="#cloudIcon"/></svg><select id="weatherHud" data-world-select="weather" aria-label="Wetter"></select></label>
-   <label class="hudBtn worldQuick" title="Tageszeit"><svg><use href="#clock"/></svg><select id="hour" data-world-select="time" aria-label="Tageszeit"></select></label>
+   <button id="worldQuickButton" class="iconBtn" data-action="worldQuick" title="Tageszeit, Wetter und Jahreszeit" aria-label="Tageszeit, Wetter und Jahreszeit" aria-haspopup="dialog" aria-controls="popup" aria-expanded="false"><svg><use href="#cloudIcon"/></svg></button>
    <button class="iconBtn" data-action="reportHere" title="Stelle melden (J)" aria-label="Stelle melden"><svg><use href="#reportIcon"/></svg></button><button class="iconBtn" data-action="camera" title="Kamera (C)" aria-label="Kamera"><svg><use href="#camera"/></svg></button>
    <button class="iconBtn" data-action="pause" title="Pause (Esc)" aria-label="Pause"><svg><use href="#pause"/></svg></button>
  </div>
@@ -115,7 +113,7 @@
    <div class="pedalGroup"><button data-hold="hand" class="touchAction drift" aria-label="Drift"><svg><use href="#driftIcon"/></svg><span>DRIFT</span></button><button data-hold="boost" class="touchAction boost" aria-label="Boost"><svg><use href="#bolt"/></svg><span>BOOST</span></button><button data-hold="brake" class="touchAction brake" aria-label="Bremse und Rückwärtsfahren"><span>BRAKE</span></button></div>
  </div>
 </section>
-<div id="photoControls" hidden><div class="photoHeader"><strong>FOTOMODUS</strong><small>R3 / F2 zurück · X/Quadrat Foto · Y/Dreieck Drohne · rechter Stick Kamera · LT/RT Zoom/Fahrt · LB/RB Drohnenhöhe · Simulation pausiert</small></div><div class="photoButtons"><button id="droneToggle" class="action" data-action="drone">Drohne</button><button class="action" data-action="photoWide">FOV +</button><button class="action" data-action="photoNarrow">FOV −</button><button class="action" data-action="photoLeft">Links</button><button class="action" data-action="photoRight">Rechts</button><button class="action" data-action="photoUp">Höher</button><button class="action" data-action="photoDown">Tiefer</button><button class="action" data-action="photoIn">Näher</button><button class="action" data-action="photoOut">Weiter</button><button class="action primary" data-action="photoSave">Foto speichern</button><button class="action" data-action="photoExit">Zurück</button></div><div class="photoService"><button id="photoClean" class="action" data-action="photoClean" aria-pressed="false"><svg><use href="#paintIcon"/></svg> Auto reinigen</button><button id="photoRepair" class="action" data-action="photoRepair" aria-pressed="false"><svg><use href="#wrench"/></svg> Auto reparieren</button><small id="photoServiceStatus" role="status"></small></div></div><div id="padHud" hidden><svg><use href="#gamepadIcon"/></svg><span>Controller</span></div>
+<div id="photoControls" hidden><div class="photoHeader"><strong>FOTOMODUS</strong><small>R3 / F2 zurück · X/Quadrat Foto · Y/Dreieck Drohne · rechter Stick Kamera · LT/RT Zoom/Fahrt · LB/RB Drohnenhöhe · Simulation pausiert</small></div><div class="photoButtons"><button id="droneToggle" class="action" data-action="drone">Drohne</button><button class="action" data-action="photoWide">FOV +</button><button class="action" data-action="photoNarrow">FOV −</button><button class="action" data-action="photoLeft">Links</button><button class="action" data-action="photoRight">Rechts</button><button class="action" data-action="photoUp">Höher</button><button class="action" data-action="photoDown">Tiefer</button><button class="action" data-action="photoIn">Näher</button><button class="action" data-action="photoOut">Weiter</button><button class="action primary" data-action="photoSave">Foto speichern</button><button class="action" data-action="photoExit">Zurück</button></div><div class="photoService"><button id="photoClean" class="action" data-action="photoClean" aria-pressed="false"><svg><use href="#paintIcon"/></svg> Auto reinigen</button><button id="photoRepair" class="action" data-action="photoRepair" aria-pressed="false"><svg><use href="#wrench"/></svg> Auto reparieren</button><small id="photoServiceStatus" role="status"></small></div></div>
 <div id="graphicsRecovery" hidden><span>3D-Grafik unterbrochen · Ersatzgrafik aktiv</span><button data-action="retryGraphics">3D neu starten</button></div>
 <div id="fpsHud" aria-label="Bildrate" hidden>– FPS</div><div id="benchmarkHud" hidden aria-label="Benchmark"></div><div id="gpuTimingHud" hidden aria-label="GPU-Passzeiten"></div>
 <div id="modal" hidden>
@@ -128,8 +126,8 @@
 <div id="loading" hidden role="status" aria-live="polite"><div class="loadingBackdrop"></div><div class="loadingTop"><span>サクラ・オーバードライブ</span></div><div class="loadingContent"><div class="loadingTitle">SAKURA <em>OVERDRIVE</em></div><div class="loadingPhase" id="loadingPhase">Welt wird vorbereitet</div><div class="loadingTrack"><i id="loadingFill"></i></div><div class="loadingMeta"><span id="loadingTip">Karte · Wähle Ziele und Zwischenziele im Navi.</span><b id="loadingPercent">0%</b></div></div></div>
 </main>
 <noscript>Bitte JavaScript für das Spiel aktivieren.</noscript>
-<script src="sim.js?v=90"></script><script src="race.js?v=90"></script><script src="replay.js?v=90"></script>
-<script src="graphics.js?v=90"></script><script src="landscape.js?v=90"></script>
-<script src="vehicles.js?v=90"></script><script src="camera.js?v=90"></script>
-<script src="tracks.js?v=90"></script><script src="foliage.js?v=90"></script><script src="litter.js?v=90"></script><script src="effects.js?v=90"></script><script src="radio-catalog.js?v=90"></script><script src="radio-natural.js?v=90"></script><script src="radio-pursuit.js?v=90"></script><script src="police-radio.js?v=90"></script><script src="fallback.js?v=90"></script><script src="menus.js?v=90"></script><script src="webgpu.js?v=90"></script><script src="game.js?v=90"></script>
+<script src="sim.js?v=91"></script><script src="race.js?v=91"></script><script src="replay.js?v=91"></script>
+<script src="graphics.js?v=91"></script><script src="landscape.js?v=91"></script>
+<script src="vehicles.js?v=91"></script><script src="camera.js?v=91"></script>
+<script src="tracks.js?v=91"></script><script src="foliage.js?v=91"></script><script src="litter.js?v=91"></script><script src="effects.js?v=91"></script><script src="radio-catalog.js?v=91"></script><script src="radio-natural.js?v=91"></script><script src="radio-pursuit.js?v=91"></script><script src="police-radio.js?v=91"></script><script src="fallback.js?v=91"></script><script src="menus.js?v=91"></script><script src="webgpu.js?v=91"></script><script src="game.js?v=91"></script>
 </body></html>

@@ -65,7 +65,7 @@ function readWorldReports(){try{const list=JSON.parse(localStorage.getItem(REPOR
 let worldReports=readWorldReports(),reportSequence=0;
 function makeReportDraft(p,source='Fahrzeug'){
  const x=clamp(p.x,-WEDGE,WEDGE),z=clamp(p.z,-WEDGE,WEDGE),n=nearest(x,z);
- return {id:'r-'+Date.now().toString(36)+'-'+(++reportSequence).toString(36),x,z,y:Number.isFinite(p.y)?p.y:driveHeight(x,z),heading:p.a||0,district:zone(x,z),road:n.r?.title||'',roadDistance:round(n.d||0),source,conditions:currentWorldStatus(),car:models[player.id]?.name||'',created:new Date().toISOString(),version:90,category:REPORT_CATEGORIES[0],radius:30,comment:''}
+ return {id:'r-'+Date.now().toString(36)+'-'+(++reportSequence).toString(36),x,z,y:Number.isFinite(p.y)?p.y:driveHeight(x,z),heading:p.a||0,district:zone(x,z),road:n.r?.title||'',roadDistance:round(n.d||0),source,conditions:currentWorldStatus(),car:models[player.id]?.name||'',created:new Date().toISOString(),version:91,category:REPORT_CATEGORIES[0],radius:30,comment:''}
 }
 function persistWorldReports(){try{localStorage.setItem(REPORT_KEY,JSON.stringify(worldReports));return true}catch(e){return false}}
 function clearAllWorldReports(){
@@ -88,7 +88,7 @@ function storeWorldReport(draft,comment,category,radius){
  const i=worldReports.findIndex(o=>o.id===r.id);if(i>=0)worldReports[i]=r;else if(worldReports.length<150)worldReports.push(r);else return null;
  return {report:r,persisted:persistWorldReports()};
 }
-function exportWorldReports(){return JSON.stringify({game:'Sakura Overdrive',schema:1,version:90,coordinateSystem:'Spielwelt, X/Z in Metern; Y Höhe',reports:worldReports},null,2)}
+function exportWorldReports(){return JSON.stringify({game:'Sakura Overdrive',schema:1,version:91,coordinateSystem:'Spielwelt, X/Z in Metern; Y Höhe',reports:worldReports},null,2)}
 function worldSelection(k){
  if(k==='weather')return selectedWeather();
  if(k==='season')return profile.autoSeason?0:1+selectedSeason();
@@ -123,13 +123,14 @@ function setWorld(k,i){
      w.season=w.sTo=wrap(round(w.season),4)
    }
  }
- // The settings preview must respond now, not after unpausing physics.
+ // The settings and quick-world previews must respond now, not after unpausing physics.
  // Only explicit user selections are applied; the automatic world clock
  // and events do not progress while the settings panel is open.
  if(typeof liveSettingsActive==='function'&&liveSettingsActive()&&i){
    if(k==='time'){w.hour=timePresets[i][1];w.hTo=null;w.sunsetStyle=w.sunsetTarget}
  }
- note(worldOptions[k][i],{weather:'Wetter',time:'Tageszeit',season:'Jahreszeit'}[k],1.5);saveGame();syncWorldSelects()
+ note(worldOptions[k][i],{weather:'Wetter',time:'Tageszeit',season:'Jahreszeit'}[k],1.5);saveGame();syncWorldSelects();
+ if(typeof updateWorldReadout==='function')updateWorldReadout()
 }
 function changeSeason(){setWorld('season',1+wrap(round(weatherState.sTo)+1,4))}
 function changeTime(){const h=wrap(weatherState.hTo??weatherState.hour,24),next=worldOptionIndices('time').find(i=>i&&timePresets[i][1]>h+.22);setWorld('time',next??worldOptionIndices('time').find(i=>i))}

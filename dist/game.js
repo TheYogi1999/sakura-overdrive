@@ -64,9 +64,7 @@ function padState(){
  let pads;try{pads=navigator.getGamepads?.()}catch{}
  const p=pads&&Array.from(pads).find(g=>g&&g.connected&&g.mapping==='standard')||Array.from(pads||[]).find(g=>g&&g.connected&&g.buttons?.length>=10&&g.axes?.length>=2);
  gamepadPresent=!!p;document.body.classList.toggle('padActive',!!p);
- const badge=$('padHud');badge.hidden=!p;
  if(!p){gamepadButtons=[];padMoveDir=0;return null}
- badge.title=p.id||'Standard-Controller';
  const buttons=Array.from(p.buttons,b=>!!b?.pressed||Number(b?.value)>.58),value=k=>clamp(Number(p.buttons[k]?.value||0)||Number(!!p.buttons[k]?.pressed)),axis=k=>deadAxis(p.axes?.[k]||0);
  const tapped=k=>buttons[k]&&!gamepadButtons[k];
  const manual=profile.manualShift===true;
@@ -371,6 +369,10 @@ function updateEngineHUD(v){
  engine.title='Motorzustand: '+percent+' % · '+label;
  arc.setAttribute('stroke-dashoffset',String(100-percent))
 }
+function updateWorldReadout(){
+ const live=currentWorldStatus();
+ for(const [id,value] of [['liveWeather',live.weather],['liveTime',live.time],['liveSeason',live.season]]){const field=$(id);if(field&&field.textContent!==value)field.textContent=value}
+}
 function updateHUD(){
  updateSignalHUD();
  if(!race||!isPlaying())return;
@@ -385,13 +387,7 @@ function updateHUD(){
  updateEngineHUD(v);
  $('ground').textContent=['Asphalt','Schotter',weights()[3]>.65?'Schnee':'Wiese'][v.ground]+(weatherState.wet>.35?' · Nass':'');
  $('nitroFill').style.transform='scaleX('+v.nitro/v.spec.nitro+')';
- for(const k of ['weather','season','time']){
-   const el=$(k==='weather'?'weatherHud':k==='time'?'hour':'season');
-   if(el&&el.tagName==='SELECT'&&!el.options.length)el.innerHTML=worldOptionIndices(k).map(i=>'<option value="'+i+'">'+worldOptions[k][i]+'</option>').join('');
- }
- syncWorldSelects();
- const live=currentWorldStatus();for(const [id,value] of [['liveWeather',live.weather],['liveTime',live.time],['liveSeason',live.season]]){const field=$(id);if(field&&field.textContent!==value)field.textContent=value}
- const hour=wrap(weatherState.hour,24);$('hour').title=String(floor(hour)).padStart(2,'0')+':'+String(floor((hour%1)*60)).padStart(2,'0');
+ updateWorldReadout();
  $('district').textContent=zone(v.x,v.z);
  const theme=navigationTheme(),mapThemeLabel=$('mapThemeIndicator');if(mapThemeLabel.textContent!==(theme==='day'?'TAG':'NACHT'))mapThemeLabel.textContent=theme==='day'?'TAG':'NACHT';
  $('modeLabel').textContent=run.badge;

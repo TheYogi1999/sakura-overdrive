@@ -3,7 +3,8 @@ const icon=name=>'<svg aria-hidden="true"><use href="#'+name+'"/></svg>';
 const btn=(label,action,ico='',primary=false)=>'<button class="action'+(primary?' primary':'')+'" data-action="'+action+'">'+(ico?icon(ico):'')+label+'</button>';
 const menuBox=$('modal'),popup=$('popup');
 let showroomOnly=false,settingsTile=-1,calibrationDirty=false;
-function liveSettingsActive(){return !menuBox.hidden&&dialogs.at(-1)==='settings'}
+function liveSettingsActive(){return !menuBox.hidden&&['settings','worldQuick'].includes(dialogs.at(-1))}
+function setWorldQuickOpen(open){menuBox.classList.toggle('worldQuickOpen',open);$('worldQuickButton').setAttribute('aria-expanded',String(open))}
 function flushCalibration(){if(calibrationDirty){calibrationDirty=false;saveGame()}}
 function calibrationLabel(key,value=calibrationValue(key)){
  return key==='hdrPeakScale'?(value/100).toFixed(2)+'×':key==='hdrBlackPoint'?value.toFixed(1)+' %':Math.round(value)+' %'
@@ -142,7 +143,7 @@ function refreshBalance(){
  sound.setAttribute('aria-pressed',profile.sound?'true':'false')
 }
 function switchScreen(id){
- flushCalibration();document.body.classList.remove("liveSettings");
+ flushCalibration();document.body.classList.remove("liveSettings");setWorldQuickOpen(false);
  for(let k of ['home','drive','events','garage'])$(k).hidden=k!==id;
  document.body.dataset.stage=id;menuBox.hidden=true;dialogs.length=0;
  for(const k of ['home','events','drive','garage'])$(k).inert=false;
@@ -155,7 +156,7 @@ function home(){
  resetCinematic();clearNavigation();helicopter=null;stage='home';race=null;opponents.length=0;garageReturn='home';switchScreen('home');resetFx();saveGame();audioMix();
 }
 function closeDialog(){
- flushCalibration();document.body.classList.remove("liveSettings");
+ flushCalibration();document.body.classList.remove("liveSettings");setWorldQuickOpen(false);
  menuBox.hidden=true;
  for(const id of ['home','events','drive','garage'])$(id).inert=false;
  dialogs.length=0;
@@ -199,7 +200,7 @@ function showPop(title,contents,wide=false,close=true){
  const same=$('popTitle').textContent===title,was=same?padFocusKey():null;
  const live=title==='Einstellungen',scroll=live&&same?popup.scrollTop:0;
  if(!live)flushCalibration();
- document.body.classList.toggle('liveSettings',live);
+ document.body.classList.toggle('liveSettings',live);setWorldQuickOpen(title==='Welt & Atmosphäre');
  popup.classList.toggle('wide',wide);popup.classList.toggle('mapOpen',title==='Karte');$('popTitle').textContent=title;
  $('popBody').innerHTML=contents;popup.querySelector('header button').hidden=!close;
  popup.scrollTop=scroll;menuBox.hidden=false;
@@ -217,12 +218,13 @@ function dialog(type){
  if(type==='reportExport')showReportExport();
  if(type==='reportDeleteAll')showPop('Alle Weltmeldungen löschen?','<p>'+worldReports.length+' gespeicherte Weltmeldungen werden endgültig aus diesem Browser entfernt. Bei Bedarf vorher als JSON exportieren. Spielstand, Fahrzeuge und Einstellungen bleiben erhalten.</p><div class="actions">'+btn('Abbrechen','back','',true)+'<button class="action danger" data-action="reportConfirmDeleteAll">Alle endgültig löschen</button></div>');
  if(type==='reportDelete')showPop('Meldung löschen?','<p>Diese lokale Meldung endgültig löschen?</p><div class="actions">'+btn('Abbrechen','back')+btn('Löschen','reportConfirmDelete','resetIcon')+'</div>');
- if(type==='pause')showPop('Pause','<div class="actions">'+btn('Weiterfahren','resume','play',true)+btn('Karte','map','mapIcon')+btn('Weltmeldungen','reports','reportIcon')+btn('Garage &amp; Tuning','garage','wrench')+(race.index===0&&!race.wanted?btn('Auto reinigen','serviceClean','paintIcon')+btn('Auto reparieren','serviceRepair','wrench'):'')+btn('Fotomodus','photo','camera')+((profile.cars[player.id]?.headlight||0)>=14?btn('Klappscheinwerfer wechseln','popupLights','viewIcon'):'')+btn('Zurück auf die Straße','recover','resetIcon')+(race.index?btn('Event neu starten','restart','raceFlag'):'')+btn('Steuerung','controls','keys')+btn('Einstellungen','settings','sliders')+btn('Hauptmenü','home')+'</div>');
+ if(type==='pause')showPop('Pause','<div class="actions">'+btn('Weiterfahren','resume','play',true)+btn('Karte','map','mapIcon')+btn('Welt & Atmosphäre','worldQuick','cloudIcon')+btn('Weltmeldungen','reports','reportIcon')+btn('Garage &amp; Tuning','garage','wrench')+(race.index===0&&!race.wanted?btn('Auto reinigen','serviceClean','paintIcon')+btn('Auto reparieren','serviceRepair','wrench'):'')+btn('Fotomodus','photo','camera')+((profile.cars[player.id]?.headlight||0)>=14?btn('Klappscheinwerfer wechseln','popupLights','viewIcon'):'')+btn('Zurück auf die Straße','recover','resetIcon')+(race.index?btn('Event neu starten','restart','raceFlag'):'')+btn('Steuerung','controls','keys')+btn('Einstellungen','settings','sliders')+btn('Hauptmenü','home')+'</div>');
  if(type==='controls'){
    const pairs=[['Beschleunigen','W / ↑'],['Bremsen & rückwärts','S / ↓'],['Manuell hoch / runter','Bild ↑ / Bild ↓'],['Burnout (im Stand)','W + S'],['Lenken','A D / ← →'],['Handbremse & Drift','Leertaste'],['Nitro','Umschalt'],['Kamera wechseln','C'],['Fotomodus','F2 / R3'],['Blinker links / rechts','Z / X'],['Warnblinker','U'],['Klappscheinwerfer','L (bei Klapplampen)'],['Wetter wechseln','V'],['Umsehen','Ziehen / Q E'],['Nach hinten schauen','B'],['Karte & Schnellreise','M'],['Stelle melden','J'],['Zurücksetzen','R'],['Jahreszeit','T'],['Uhrzeit','N'],['Garage','G'],['Event vor Ort','Enter'],['Pause','Esc / P']];
    showPop('Steuerung','<div class="keys">'+pairs.map(([a,k])=>'<div>'+a+'<kbd>'+k+'</kbd></div>').join('')+'</div><p class="helpText">Kurvenhinweise reichen von 1 (eng) bis 6 (schnell). Halte S oder LT/L2 nach dem Bremsen für den Rückwärtsgang – auch bei manueller Schaltung. Die sechs Vorwärtsgänge werden bei manueller Schaltung mit Bild ↑/↓ oder RB/LB gewechselt. Halte Gas und Bremse gleichzeitig bei niedriger Geschwindigkeit für einen Burnout. Lenke in eine Kurve ein und tippe die Handbremse an, um einen Drift einzuleiten. Gegenlenken stabilisiert das Auto.</p><p class="helpText">Touch: Joystick nach oben für Gas, seitlich zum Lenken, nach unten zum Bremsen und Rückwärtsfahren. Rechts liegen Brake, Boost und Drift. Ziehe in der Spielwelt, um dich umzusehen. Controller (Xbox/PlayStation): linker Stick lenkt, rechter Stick schaut. A/Kreuz driftet, X/Quadrat aktiviert Boost, Y/Dreieck schaut nach hinten (halten), R3 öffnet und schließt den Fotomodus. Steuerkreuz oben wechselt die Kamera, links/rechts blinkt, unten schaltet Warnblinker. B/Kreis startet ein Event vor Ort. Start pausiert, Select/Touchpad öffnet die Karte. RT/R2 Gas, LT/L2 Bremse und rückwärts in beiden Schaltmodi. Manuell: RB/R1 hochschalten, LB/L1 runterschalten. Die Automatik behält LB/L1 als zusätzliche Boost-Taste. Im Menü wählst du per D-Pad/Stick und A/Kreuz aus; links/rechts ändert Dropdowns und Regler, B/Kreis geht zurück.</p>',true)
  }
  if(type==='settings'){settingsTile=0;settingsPanel()}
+ if(type==='worldQuick')showPop('Welt & Atmosphäre','<div class="worldQuickOptions">'+worldSelect('time','Tageszeit','clock')+worldSelect('weather','Wetter','cloudIcon')+worldSelect('season','Jahreszeit','bloom')+btn('Weiterfahren','resume','play',true)+'</div>');
  if(type==='resetAll')showPop('Spielstand löschen?','<p>Alle Credits, erworbenen Autos und Teile, Tuning-Setups, Bestzeiten, Entdeckungen und Einstellungen dieses Browsers werden gelöscht. Das kann nicht rückgängig gemacht werden.</p><div class="actions">'+btn('Abbrechen','back','',true)+'<button class="action danger" data-action="resetAll">Alles endgültig löschen</button></div>');
 
  if(type==='gameBenchmark')gameBenchmarkPanel();
@@ -633,6 +635,7 @@ function togglePopupLights(){
  t.popupMode=t.popupMode===1?0:1;if(player.tune)player.tune.popupMode=t.popupMode;saveGame();note(t.popupMode?'Scheinwerfer eingeklappt':'Scheinwerfer ausgeklappt','Licht',1.7)
 }
 const menuActions={
+ worldQuick:()=>dialog('worldQuick'),
  resetCalibration:()=>{for(const key of Object.keys(calibrationRanges))profile[key]=calibrationRanges[key].def;profile.hdrPeak=2;calibrationDirty=false;saveGame();settingsPanel()},
  popupLights:togglePopupLights,
  retryGraphics:()=>retryGraphics(),graphicsSafety:()=>{toggleGraphicsSafety();if(dialogs.at(-1)==='settings')settingsPanel()},
