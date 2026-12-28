@@ -1469,10 +1469,12 @@ try {
   let pb=Number(localStorage.getItem('sakuraBest'));if(pb>0)profile.legacy=pb;
 }catch(e){saveOK=false}
 function saveGame(){try{localStorage.setItem('sakura-garage-v3',JSON.stringify(profile));saveOK=true}catch(e){saveOK=false}}
+// Small arcade balance adjustment, applied after each car and tune modifier.
+const roadPerformance={speed:.95,acceleration:1.045};
 function spec(i=profile.active,c=profile.cars[i]){
  const m=models[i],e=engines[c.engineSwap]||engines[0],t=turbos[c.turbo]||turbos[0],mass=m.mass+e.mass;
  const drivetrain=c.driveTrain===1?'AWD':c.driveTrain===2?'RWD':c.driveTrain===3?'FWD':m.drive;
- return {...m,mass,drive:drivetrain,hp:round(m.hp*(1+.12*c.engine)*e.hp*t.hp),limit:(m.limit+4.2*c.engine)*Math.pow(e.hp*t.hp,.34)*(c.gears===1?.91:c.gears===2?1.10:1),acc:m.acc*(1+c.engine*.113)*e.torque*(m.mass/mass)*(c.gears===1?1.16:c.gears===2?.94:1),turbo:t,brake:14.6+c.brakes*1.65,spring:12+c.susp*2.1,turn:1+.055*c.susp,tyre:c.tyre,
+ return {...m,mass,drive:drivetrain,hp:round(m.hp*(1+.12*c.engine)*e.hp*t.hp),limit:(m.limit+4.2*c.engine)*Math.pow(e.hp*t.hp,.34)*(c.gears===1?.91:c.gears===2?1.10:1)*roadPerformance.speed,acc:m.acc*(1+c.engine*.113)*e.torque*(m.mass/mass)*(c.gears===1?1.16:c.gears===2?.94:1)*roadPerformance.acceleration,turbo:t,brake:14.6+c.brakes*1.65,spring:12+c.susp*2.1,turn:1+.055*c.susp,tyre:c.tyre,
    grip:m.grip*(1+.038*c.susp),nitro:100+c.boost*26,extra:8+1.6*c.boost};
 }
 function spawn(pt,car=profile.active,tune=profile.cars[car]){
