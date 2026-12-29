@@ -1080,11 +1080,14 @@ function buildRoadsRaw(m,tile){
    }
    if(r.highway&&!bridge&&!junction&&!tunnel){
      // Flush shoulders and rumble paint, no walls or invisible collision.
-     const side=(v,k)=>ground(v.x+cos(v.a)*k,v.z+sin(v.a)*k,h+.012);
+     // They taper out at a bridge head and at the junctions of a feeder.
+     const side=(v,k)=>ground(v.x+cos(v.a)*k,v.z+sin(v.a)*k,h+.012),span=r.bridge;
+     const hard=v=>!span?1.8:1.8*smooth(0,12,max(span.start-v.s,v.s-span.end))*(junctionGrid.get(gridKey(v.x,v.z))||[]).reduce((w,j)=>j.roads.has(r)?min(w,smooth(1,13,-junctionBoundary(j,v.x,v.z).distance)):w,1);
+     const wp=hard(p),wq=hard(q);
      for(const k of [-1,1]){
-       m.quad(side(p,k*width),side(q,k*width),side(q,k*(width+1.8)),side(p,k*(width+1.8)),'a2a7a8',16);
-       const base=v=>{const x=v.x+cos(v.a)*k*(width+2.3),z=v.z+sin(v.a)*k*(width+2.3);return [x,min(height(x,z),terrainMeshHeight(x,z))-.02,z]};
-       m.quad(side(p,k*(width+1.8)),side(q,k*(width+1.8)),base(q),base(p),'95999b',16);
+       m.quad(side(p,k*width),side(q,k*width),side(q,k*(width+wq)),side(p,k*(width+wp)),'a2a7a8',16);
+       const base=(v,w)=>{const x=v.x+cos(v.a)*k*(width+w+.5),z=v.z+sin(v.a)*k*(width+w+.5);return [x,min(height(x,z),terrainMeshHeight(x,z))-.02,z]};
+       m.quad(side(p,k*(width+wp)),side(q,k*(width+wq)),base(q,wq),base(p,wp),'95999b',16);
        // Rumble paint is evaluated in the road shader (material 105).
      }
    }
