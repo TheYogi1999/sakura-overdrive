@@ -1245,6 +1245,8 @@ void main(){
    base*=1.+(luminance(albedoDetail(q*vec2(.44,.18),vec2(1.,1.),detail))-.5)*detail*.75;N=reliefWall(N,wood,.58*detail);N=photoNormal(N,q*vec2(.44,.18),vec2(1.,1.),detail,.48,1.);
  }else if(mat==5.)base=mix(base,vec3(.76,.84,.89),winter*smoothstep(.08,.9,N.y));
  else if(mat==6.)glow+=base*(.20+night*1.22+dusk*.28+uStudio*.30);
+ else if(mat==120.)glow+=base*1.05; // workshop tubes, lit all day
+ else if(mat==121.)glow+=base*(.30+.22*night); // walls lit by them
  else if(mat==7.)glow+=base*(.13+night*.78+dusk*.20+uStudio*.22);
  else if(mat==8.||mat==9.||mat==10.||mat==39.||mat==40.){
    float f=pow(1.-sat(dot(N,V)),5.);

@@ -1087,3 +1087,15 @@ body.touch #signalControls button{width:35px;height:31px}
 .pursuitRecords div{display:flex;flex-wrap:wrap;gap:3px 13px;font-variant-numeric:tabular-nums}
 .pursuitRecords b{color:#ffc95c;min-width:5.6em}
 #notice small{white-space:pre-line}
+
+/* Emergency repair kit: only shown while the engine is badly damaged. */
+#repairKit{position:absolute;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:9px 14px;min-height:44px;border:1px solid #ff8a5e;border-radius:10px;background:#150f1ce0;color:#ffe3d3;font:700 .86rem/1 inherit;font-family:inherit;white-space:nowrap;pointer-events:auto;touch-action:manipulation;cursor:pointer;z-index:6}
+#repairKit[hidden]{display:none}
+#repairKit svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8}
+#repairKit[data-broken="true"]{border-color:#ff496d;background:#3a0f1fe8;animation:kitPulse 1.1s ease-in-out infinite alternate}
+#repairKit:disabled{opacity:.82;animation:none;cursor:default}
+#repairKit:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.touch #repairKit kbd{display:none}
+@keyframes kitPulse{to{box-shadow:0 0 0 4px #ff496d44}}
+@media(max-width:600px) and (orientation:portrait){#repairKit{bottom:39%}}
+@media(prefers-reduced-motion:reduce){#repairKit{animation:none!important}}

@@ -691,7 +691,7 @@ function stuntStrip(x,z){
 }
 const paintShops=[
  {name:'Minato Paint',x:-117,z:234,a:0},
- {name:'Kitsune Garage',x:-460,z:99,a:0},
+ {name:'Kitsune Garage',x:-442,z:102,a:0},
  {name:'Kaihama Customs',x:684,z:337,a:-PI/2}
 ];
 const washShops=[],fuelStations=[],repairShops=[];
@@ -779,11 +779,24 @@ function planRepairShops(){
  }
  return repairShops
 }
+// Drive-in buildings with a roller door at both ends. len is the distance of the
+// doors from the centre, half the clear width between the walls.
+const garageSpec={repair:{len:10.1,half:4.35,door:4.3},paint:{len:7.35,half:6.05,door:3.9}};
+const garages=()=>[...repairShops,...paintShops];
+const garageType=s=>paintShops.includes(s)?'paint':'repair';
+// Walls block cars. Doors use the same solids and switch them off when open.
+function registerGarage(s,y){
+ const type=garageType(s),{len,half,door}=garageSpec[type],wall=(lat,f,w,l)=>Object.assign(addLayerSolid(s,lat,f,w,l,height(s.x,s.z)-4,y+4.6,false,true),{garage:s});
+ for(const side of [-1,1]){wall(side*(half+.30),0,.28,len+.1);if(half-door>.3)for(const end of [-1,1])wall(side*(door+half)/2,end*len,(half-door)/2,.16)}
+ s.baseY=y;s.phase='idle';s.clock=0;s.unseen=1;s.leaving=false;
+ s.doors=[-1,1].map(end=>{const q=rampPoint(s,end*len,0),solid=wall(0,end*len,door,.14);return {end,f:end*len,x:q.x,z:q.z,open:0,want:0,solid,ground:min(...[-3.5,0,3.5].map(l=>{const p=rampPoint(s,end*len,l);return visualGround(p.x,p.z)}))}})
+}
+function garageInside(s,v,margin=0){const q=localAt(s,v.x,v.z),g=garageSpec[garageType(s)];return abs(q.s)<g.half+.2&&abs(q.f)<g.len-margin&&abs(v.y-driveHeight(v.x,v.z))<1.6?q:null}
 function repairAt(v){
  return repairShops.find(p=>{const q=localAt(p,v.x,v.z);return abs(q.s)<3.45&&abs(q.f)<9.6&&abs(v.y-driveHeight(v.x,v.z))<1.3})
 }
 function washAt(v){
- return washShops.find(o=>{const q=localAt(o,v.x,v.z);return abs(q.s)<3.05&&abs(q.f)<8.7&&abs(v.y-driveHeight(v.x,v.z))<1.3})
+ return washShops.find(o=>{const q=localAt(o,v.x,v.z);return abs(q.s)<4.2&&abs(q.f)<9.6&&abs(v.y-driveHeight(v.x,v.z))<1.8})
 }
 function vehicleCondition(v,dt){
  const station=fuelAt(v.x,v.z);
@@ -793,13 +806,15 @@ function vehicleCondition(v,dt){
  const covered=overheadCover(v.x,v.z,v.y),rain=covered?0:shower;
  let dirt=clamp(v.dirt||0),wet=clamp(v.bodyWet||0);
  const speedFactor=clamp(speed/15),off=v.ground===2?1:v.ground===1?.65:0;
- if(wash){wet=expTo(wet,1,5,dt);dirt=max(0,dirt-dt*(speed<10?.75:.34))}
+ // One pass is enough at any speed: the programme runs on after the exit.
+ if(wash)v.washTime=.85;else v.washTime=max(0,(v.washTime||0)-dt);
+ if(v.washTime>0){wet=expTo(wet,1,9,dt);dirt=max(0,dirt-dt*2.4)}
  else if(inWater){wet=expTo(wet,1,7,dt);dirt=max(0,dirt-dt*.43)}
  else{
    wet=expTo(wet,max(rain,roadWet*speedFactor*.46),rain>.05?.65:.12,dt);
    dirt=clamp(dirt+dt*(off*speedFactor*(.020+roadWet*.039)+speedFactor*(1-off)*roadWet*.0065-rain*(off<.4?.018:.0048)-(!rain&&speed<.2?.00008:0)))
  }
- v.dirt=dirt;v.bodyWet=wet;v.washing=!!wash;return wash
+ v.dirt=dirt;v.bodyWet=wet;v.washing=v.washTime>0;if(wash)v.washer=wash;return v.washing?v.washer:null
 }
 function serviceVehicle(v,kind){
  if(!v)return false;
@@ -1324,7 +1339,7 @@ function solidPointBlocked(x,y,z,pad=.0){
 function sightBlocked(a,b,apad=1.7,bpad=1.3){
  const dx=b.x-a.x,dz=b.z-a.z,y0=a.y+apad,y1=b.y+bpad,dy=y1-y0;
  const d=hypot(dx,dz),n=max(1,Math.ceil(d/12)),candidates=new Set();
- for(let i=0;i<=n;i++)for(const o of solidGrid.get(gridKey(a.x+dx*i/n,a.z+dz*i/n))||[])if(o.l&&!o.breakable?.broken)candidates.add(o);
+ for(let i=0;i<=n;i++)for(const o of solidGrid.get(gridKey(a.x+dx*i/n,a.z+dz*i/n))||[])if(o.l&&!o.breakable?.broken&&!o.garage)candidates.add(o);
  for(const o of candidates){
    let lo=.002,hi=.998;
    for(const [v,delta,center,half] of [[a.x,dx,o.x,o.w],[a.z,dz,o.z,o.l]]){
@@ -1529,7 +1544,7 @@ function vehicleShape(id,t={}){
 }
 const normalizePlateText=value=>String(value??"").toUpperCase().replace(/[^A-Z0-9 -]/g,"").slice(0,8);
 const standard=(i)=>({paint:[0,2,3,7,4,0,2,2,0,0,4,3,0,4][i],neon:[0,1,5,5,1,5,5,5,5,5,5,5,5,5][i],rim:i===9?13:i===5?1:i%3,rimFinish:i===9?2:0,wing:0,kit:0,rearLip:0,frontBrakeColor:0,rearBrakeColor:0,livery:i===9?12:0,tyre:[0,1,2,2,1,0,2,1,0,2,0,2,1,0][i],engine:0,brakes:0,boost:0,susp:0,finish:i===5||i===9?2:0,hood:i===7||i===9?2:0,splitter:0,exhaust:0,driveTrain:0,engineSwap:0,turbo:0,headlight:0,taillight:0,rallyLights:0,roofLights:0,popupMode:0,plateText:"",lampHousing:0,lampTint:0,lampPower:1,wingMaterial:0,stickers:normalizeStickers(),freePaint:[],paintUVVersion:2,windowColor:"#293b4b",windowTint:35,gears:0,paint2:0,paint3:0,finish2:0,finish3:0,customPaint:i===9?'#c7d0db':'',customPaint2:i===9?'#145cba':'',customPaint3:i===9?'#163563':'',customNeon:'',...Object.fromEntries(Object.entries(tuneRanges).map(([k,r])=>[k,r.def]))});
-const blankProfile=()=>({mapTheme:"auto",manualShift:false,credits:8500,active:0,owned:models.map((_,i)=>i===0),cars:models.map((_,i)=>standard(i)),best:{},jumpRecords:{},speedRecords:{},pursuitRecords:{bounty:0,time:0,wrecks:0},sound:true,npcVolume:2,sirenVolume:2,policeRadioVolume:2,policeRadioCaptions:false,policeRadioAudioVersion:80,policeRadioVoice:'natural',quality:1,autoClock:true,autoSeason:true,km:0,discovered:{},cinematic:true,weather:0,resolution:0,webgpu:false,hdr:false,rayTracing:false,antialias:1,autoExposure:true,headlightShadows:true,headlightTerrainShadows:false,farShadows:true,gpuTiming:false,sharpen:1,fov:55,hdrPeak:2,hdrPeakScale:null,hdrPaperWhite:100,hdrBlackPoint:0,ambientBrightness:100,nightBrightness:100,motionBlur:1,depthOfField:0,colorGrade:1,normalDetail:1,textureFilter:0,visualFilter:0,postBloom:1,postFlare:1,postVignette:1,heatHaze:1,lightShafts:1,groundMist:1,roadSpray:1,postGrain:0,postChromatic:0,postExposure:0,fixedHour:16.8,fixedSeason:0});
+const blankProfile=()=>({mapTheme:"auto",manualShift:false,credits:8500,active:0,owned:models.map((_,i)=>i===0),cars:models.map((_,i)=>standard(i)),best:{},jumpRecords:{},speedRecords:{},pursuitRecords:{bounty:0,time:0,wrecks:0},repairKits:1,sound:true,npcVolume:2,sirenVolume:2,policeRadioVolume:2,policeRadioCaptions:false,policeRadioAudioVersion:80,policeRadioVoice:'natural',quality:1,autoClock:true,autoSeason:true,km:0,discovered:{},cinematic:true,weather:0,resolution:0,webgpu:false,hdr:false,rayTracing:false,antialias:1,autoExposure:true,headlightShadows:true,headlightTerrainShadows:false,farShadows:true,gpuTiming:false,sharpen:1,fov:55,hdrPeak:2,hdrPeakScale:null,hdrPaperWhite:100,hdrBlackPoint:0,ambientBrightness:100,nightBrightness:100,motionBlur:1,depthOfField:0,colorGrade:1,normalDetail:1,textureFilter:0,visualFilter:0,postBloom:1,postFlare:1,postVignette:1,heatHaze:1,lightShafts:1,groundMist:1,roadSpray:1,postGrain:0,postChromatic:0,postExposure:0,fixedHour:16.8,fixedSeason:0});
 const calibrationRanges={
  ambientBrightness:{min:40,max:200,step:5,def:100,unit:'%'},
  nightBrightness:{min:25,max:200,step:5,def:100,unit:'%'},
@@ -1579,6 +1594,7 @@ try {
   profile.npcVolume=clamp(round(Number(profile.npcVolume??2)||0),0,3);profile.sirenVolume=clamp(round(Number(profile.sirenVolume??2)||0),0,3);profile.policeRadioVolume=clamp(round(Number(profile.policeRadioVolume??2)||0),0,3);// v80: audible radio is the standard, including an existing v78/79 save.
   if(saved?.policeRadioAudioVersion!==80){profile.policeRadioAudioVersion=80;profile.policeRadioCaptions=false;if(!profile.policeRadioVolume)profile.policeRadioVolume=2}else profile.policeRadioCaptions=profile.policeRadioCaptions===true;profile.policeRadioVoice=profile.policeRadioVoice==='classic'?'classic':'natural';
   for(const k of ['motionBlur','depthOfField','colorGrade','postBloom','postFlare','postVignette','heatHaze','lightShafts','groundMist','roadSpray','postGrain','postChromatic'])profile[k]=clamp(round(Number(profile[k])||0),0,2);
+  profile.repairKits=clamp(round(Number(profile.repairKits??1)||0),0,REPAIR_KIT_MAX);
   profile.normalDetail=clamp(round(Number(profile.normalDetail??1)||0),0,3);profile.sharpen=clamp(round(Number(profile.sharpen??1)||0),0,2);profile.autoExposure=profile.autoExposure!==false;profile.headlightShadows=profile.headlightShadows!==false;profile.headlightTerrainShadows=false;profile.farShadows=profile.farShadows!==false;profile.gpuTiming=profile.gpuTiming===true;
   profile.textureFilter=clamp(round(Number(profile.textureFilter)||0),0,6);
   profile.visualFilter=clamp(round(Number(profile.visualFilter)||0),0,6);
@@ -1777,6 +1793,10 @@ function engineCondition(v){
  const general=clamp(v.damage||0,0,.84),front=clamp(v.frontDamage||0);
  return clamp(1-(.28*general+.26*front)/(.28*.84+.26))
 }
+// Below this reserve the engine only runs in emergency mode (free ride, chase).
+const ENGINE_BROKEN=.15,REPAIR_KIT_MAX=3;
+function engineBroken(v){return engineCondition(v)<=ENGINE_BROKEN}
+function engineLimp(v){return typeof player!=='undefined'&&v===player&&typeof race!=='undefined'&&(race?.index===0||race?.index===4)&&engineBroken(v)}
 function drive(v,input,dt,snow=0){
  const cfg=v.spec, g=v.ground=surface(v.x,v.z),forward=sin(v.a),north=cos(v.a);
  const u=v.vx*forward-v.vz*north, sideways=v.vx*north+v.vz*forward;
@@ -1812,6 +1832,7 @@ function drive(v,input,dt,snow=0){
  const turbo=cfg.turbo||turbos[0];
  v.turboPressure=expTo(v.turboPressure||0,max(0,throttle)*smooth(.20,.65,v.rpm),turbo.lag?1.5/turbo.lag:12,dt);
  let power=throttle>0?cfg.acc*(1-.4*clamp(u/vmax))*(1+(turbo.torque-1)*v.turboPressure)*(1-.28*damage-.26*frontDamage):5.9;
+ if(throttle>0&&engineLimp(v))power*=.62*(1-smooth(11.5,15,u));
  if(isManual&&throttle>0){
    const fraction=max(0,u)/gearLimit;
    const pull=mix(.28,1,smooth(.10,.40,fraction))*(1.18-(manual-1)*.085);

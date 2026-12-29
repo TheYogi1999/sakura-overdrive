@@ -81,7 +81,7 @@ function readWorldReports(){try{const list=JSON.parse(localStorage.getItem(REPOR
 let worldReports=readWorldReports(),reportSequence=0;
 function makeReportDraft(p,source='Fahrzeug'){
  const x=clamp(p.x,-WEDGE,WEDGE),z=clamp(p.z,-WEDGE,WEDGE),n=nearest(x,z);
- return {id:'r-'+Date.now().toString(36)+'-'+(++reportSequence).toString(36),x,z,y:Number.isFinite(p.y)?p.y:driveHeight(x,z),heading:p.a||0,district:zone(x,z),road:n.r?.title||'',roadDistance:round(n.d||0),source,conditions:currentWorldStatus(),car:models[player.id]?.name||'',created:new Date().toISOString(),version:110,category:REPORT_CATEGORIES[0],radius:30,comment:''}
+ return {id:'r-'+Date.now().toString(36)+'-'+(++reportSequence).toString(36),x,z,y:Number.isFinite(p.y)?p.y:driveHeight(x,z),heading:p.a||0,district:zone(x,z),road:n.r?.title||'',roadDistance:round(n.d||0),source,conditions:currentWorldStatus(),car:models[player.id]?.name||'',created:new Date().toISOString(),version:111,category:REPORT_CATEGORIES[0],radius:30,comment:''}
 }
 function persistWorldReports(){try{localStorage.setItem(REPORT_KEY,JSON.stringify(worldReports));return true}catch(e){return false}}
 function clearAllWorldReports(){
@@ -104,7 +104,7 @@ function storeWorldReport(draft,comment,category,radius){
  const i=worldReports.findIndex(o=>o.id===r.id);if(i>=0)worldReports[i]=r;else if(worldReports.length<150)worldReports.push(r);else return null;
  return {report:r,persisted:persistWorldReports()};
 }
-function exportWorldReports(){return JSON.stringify({game:'Sakura Overdrive',schema:1,version:110,coordinateSystem:'Spielwelt, X/Z in Metern; Y Höhe',reports:worldReports},null,2)}
+function exportWorldReports(){return JSON.stringify({game:'Sakura Overdrive',schema:1,version:111,coordinateSystem:'Spielwelt, X/Z in Metern; Y Höhe',reports:worldReports},null,2)}
 function worldSelection(k){
  if(k==='weather')return selectedWeather();
  if(k==='season')return profile.autoSeason?0:1+selectedSeason();
@@ -361,6 +361,7 @@ function cleanPassTick(){
 }
 function note(text,sub='',time=2){message={text,sub,left:time}}
 function newEvent(index,zoneIndex=0){
+ for(const s of garages())if(s.doors){s.phase='idle';s.leaving=false;s.unseen=1}
  resetRoadside();policeBarricades=[];
  const run=runs[index],p=run.route,free=index===0;
  let start=free?zones[zoneIndex].p:index===3?zones[3].p:index===4?boulevard.at(320):index===6?p.at(34):p.at(0);
@@ -1211,14 +1212,15 @@ function tick(dt,input){
  drive(v,input,dt,weights()[3]);
  const beforeDirt=v.dirt||0,washer=vehicleCondition(v,dt);
  if(washer&&r.index===0&&beforeDirt>.025&&v.dirt<=.025)note('Fahrzeug gewaschen',washer.name,2);
+ garageTick(dt);if(stage==='result')return;
  speedTrapTick(v,px,pz);r.radarFlash=max(0,(r.radarFlash||0)-dt);
  r.distance+=v.speed*dt;profile.km+=v.speed*dt/1000;stepReplay();
  moveWrecks(dt);
  if(r.index===0){trafficMove(dt);wantedTick(dt);barricadeTick();stepRoadHazards(dt);}
  if(isCircuitRace(r.index))updateRivals(dt);
- if(r.index===4){updateCops(dt);stepRoadHazards(dt);if(!r.seen)r.escapeClock+=dt;sprayTick(dt);if(stage==='result')return;}
+ if(r.index===4){updateCops(dt);stepRoadHazards(dt);if(!r.seen)r.escapeClock+=dt}
  if(r.index===0||r.index===4)collidePolice();
- collidePlayerCars(v);if(r.index===0){collidePoliceTraffic();if(simulationTick%3===0)collideTrafficPairs()}discoveryTick();cleanPassTick();repairTick(dt);
+ collidePlayerCars(v);if(r.index===0){collidePoliceTraffic();if(simulationTick%3===0)collideTrafficPairs()}discoveryTick();cleanPassTick();engineTick();
  if(typeof sampleTracks==='function'){
    sampleTracks(v);
    if(simulationTick%3===0)for(const o of opponents)if(!o.finished&&(!o.traffic||o.crashed)&&dist2(o,v)<70)sampleTracks(o,true)
@@ -1888,7 +1890,7 @@ function lineOfSight(a,b){
  return true
 }
 function canSpot(o,v){
- if(o.wreck||o.finished)return false;
+ if(o.wreck||o.finished||v.garageHidden)return false;
  const d=dist2(o,v);
  if(d>116)return false;
  const booth=nearPaint(v);
@@ -2051,36 +2053,106 @@ function clearWanted(sprayed=false,busted=false){
  releaseContainment(r,opponents.filter(o=>o.police));r.containmentCalled=0;helicopter=null;r.blockClock=0;r.roadblocks=[];r.wanted=0;r.suspicion=0;r.escapeClock=0;r.held=0;r.seen=false;r.amnesty=15;r.paintProgress=0;r.heatTime=0;r.lastSeen=null;r.searchAge=0;r.incomingAt=-99;
  opponents=opponents.filter(o=>!o.police||o.patrol||o.wreck);
  if(r.index===0){
-   const pay=level*180;if(level>0&&!busted){profile.credits+=pay;note(sprayed?'Neue Identität':'Polizei abgehängt','+'+money(pay)+' CR'+(summary?'\n'+summary:''),summary?5:2.2);saveGame()}
+   const pay=level*180;if(level>0&&!busted){const kit=level>=3&&addRepairKit();profile.credits+=pay;note(sprayed?'Neue Identität':'Polizei abgehängt','+'+money(pay)+' CR'+(kit?' · Notfall-Kit +1':'')+(summary?'\n'+summary:''),summary?5:2.2);saveGame()}
    maintainPatrols(true)
  }
 }
 function nearPaint(v=player){return paintShops.find(s=>dist2(s,v)<7.3)}
-function repairTick(dt){
+// ---------- Drive-in garages. A door opens for the player unless the police can
+// see the car. Inside, both doors close, the work runs, the exit opens.
+const garageWork={repair:v=>.8+.9*clamp(v.damage||0),paint:()=>1.6};
+function garagePolice(s,r=race){
+ const len=garageSpec[garageType(s)].len;
+ return opponents.some(o=>policeReady(o)&&!o.finished&&dist2(o,s)<18&&(q=>abs(q.s)<4.6&&abs(q.f)<len+1)(localAt(s,o.x,o.z)))
+}
+function moveGarageDoor(s,d,dt){
+ const blocked=v=>{const q=localAt(s,v.x,v.z);return abs(q.s)<5.4&&abs(q.f-d.f)<2.75};
+ // A door never comes down on a car.
+ const want=d.want||blocked(player)||opponents.some(o=>!o.finished&&dist2(o,s)<18&&blocked(o))?1:0;
+ d.open=want>d.open?min(1,d.open+dt/.42):max(0,d.open-dt/.42);
+ d.solid.breakable=d.open>.55?garageDoorOpen:null
+}
+const garageDoorOpen={broken:true};
+// Rolls the car to a stop in front of the closed exit.
+function garageBrake(s,v,q,dt,hold){
+ const dx=sin(s.a),dz=-cos(s.a),len=garageSpec[garageType(s)].len;let along=v.vx*dx+v.vz*dz,side=v.vx*cos(s.a)+v.vz*sin(s.a);
+ const dir=sign(along)||1,room=max(0,len-2.95-dir*q.f),limit=sqrt(60*room);
+ if(hold)along=expTo(along,0,7,dt);else if(abs(along)>limit)along=dir*limit;
+ if(hold)side=expTo(side,0,7,dt);
+ v.vx=along*dx+side*cos(s.a);v.vz=along*dz+side*sin(s.a);v.speed=hypot(v.vx,v.vz);v.u=v.vx*sin(v.a)-v.vz*cos(v.a)
+}
+function finishGarage(s,type,chase){
  const r=race,v=player;
- const bay=repairAt(v),paint=!bay&&nearPaint(v);
- if(r.index!==0||r.wanted||!(v.damage>.025)||v.air>0||(!bay&&!paint)||v.speed>(bay?24:2.8)){
-   r.repairClock=0;r.repairBay=null;return
+ if(type==='paint'&&chase){
+   const tune=profile.cars[v.id],old=tune.paint;tune.paint=(old+1+floor(r.t)%3)%paints.length;tune.customPaint="";v.tune=tune;
+   serviceVehicle(v,'repair');r.paintProgress=0;saveGame();
+   if(r.index===4){endEvent(true,'Umlackiert · entkommen');return}
+   clearWanted(true);return
  }
- const active=bay||paint;if(r.repairBay!==active){r.repairClock=0;r.repairBay=active}
- r.repairClock=(r.repairClock||0)+dt;
- if(r.repairClock>=(bay?.45:1.8)){
-   serviceVehicle(v,'repair');r.repairClock=0;note('Fahrzeug repariert',bay?bay.name+' · kostenlos':'Werkstatt · kostenlos',1.8)
+ const damaged=v.damage>.025||v.frontDamage>.025;serviceVehicle(v,'repair');
+ let extra=s.name;
+ if(type==='repair'&&r.index===0){const key='kit:'+s.name;if(!profile.discovered[key]){profile.discovered[key]=true;if(addRepairKit())extra+=' · Notfall-Kit +1';saveGame()}}
+ note(damaged?'Fahrzeug repariert':'Werkstatt',extra,2)
+}
+function garageTick(dt){
+ const r=race,v=player;v.garageHidden=false;r.paintProgress=0;
+ const chase=r.wanted>0||r.index===4,service=r.index===0||r.index===4;
+ for(const s of garages()){
+   if(!s.doors)continue;
+   const d=dist2(s,v);
+   if(d>90){if(s.phase!=='idle'||s.doors.some(q=>q.open)){s.phase='idle';s.leaving=false;for(const q of s.doors){q.open=q.want=0;q.solid.breakable=null}}continue}
+   const type=garageType(s),g=garageSpec[type],q=localAt(s,v.x,v.z),inside=garageInside(s,v,1.2),need=service&&(chase||v.damage>.025||v.frontDamage>.025);
+   if(!inside&&s.phase!=='idle'){s.phase='idle';s.leaving=true}
+   if(s.leaving&&d>g.len+13)s.leaving=false;
+   if(s.phase==='idle'){
+     const sheltered=garageInside(s,v,3.2),seen=chase&&!sheltered&&d<70&&(r.seen||opponents.some(o=>policeReady(o)&&!o.patrol&&canSpot(o,v)));
+     s.unseen=seen?0:s.unseen+dt;
+     const near=abs(q.s)<16&&abs(q.f)<g.len+20+v.speed*1.1,ok=!chase||s.unseen>.35;
+     for(const x of s.doors){
+       const front=q.f*x.end>g.len*.35;
+       x.want=near&&ok&&!s.leaving&&(!need||front&&!inside)?1:s.leaving&&front?1:0
+     }
+     if(near&&!ok&&!inside&&need&&abs(q.f)<g.len+22&&elapsedSim-(s.warned??-99)>7){s.warned=elapsedSim;note('Tor bleibt zu','Polizei sieht dich · erst abhängen',1.8)}
+     if(inside&&need&&!s.leaving){
+       garageBrake(s,v,inside,dt,false);
+       if(garageInside(s,v,2.9)&&(inside.f*(v.vx*sin(s.a)-v.vz*cos(s.a))>-1||v.speed<1.5)){s.phase='closing';s.clock=0}
+     }
+   }
+   if(s.phase==='closing'||s.phase==='work'){
+     if(garagePolice(s)){s.phase='leave';s.clock=0}
+     else{
+       for(const x of s.doors)x.want=0;
+       garageBrake(s,v,q,dt,v.speed<4||s.phase==='work');
+       if(s.phase==='closing'&&s.doors.every(x=>x.open<=0)){s.phase='work';s.clock=0;if(typeof playSfx==='function')playSfx('garage-workshop-cue',.5)}
+       if(s.phase==='work'){
+         const time=garageWork[type](v);s.clock+=dt;v.garageHidden=true;
+         if(type==='paint'&&chase)r.paintProgress=2.2*clamp(s.clock/time);
+         if(s.clock>=time){s.phase='leave';s.clock=0;finishGarage(s,type,chase);if(stage==='result')return}
+       }
+     }
+   }else if(s.phase==='leave'){
+     // The door ahead of the car first; the other one follows for reversing.
+     s.clock+=dt;const ahead=cos(angle(v.a-s.a))>=0?1:-1;
+     for(const x of s.doors)x.want=x.end===ahead||s.clock>4?1:0
+   }
+   for(const x of s.doors)moveGarageDoor(s,x,dt);
+   if(s.doors.every(x=>x.open<.12)&&garageInside(s,v,1.2))v.garageHidden=true
  }
 }
-function sprayTick(dt){
- const r=race,v=player,shop=nearPaint();
- if(!r.wanted||!shop||v.speed>4||v.air>0){r.paintProgress=0;return}
- // Remaining inside the booth and out of sight completes the color change.
- const seen=opponents.some(o=>policeReady(o)&&!o.patrol&&canSpot(o,v));
- if(seen){r.paintProgress=0;return}
- r.paintProgress+=dt;
- if(r.paintProgress>=2.2){
-   let tune=profile.cars[v.id],old=tune.paint;tune.paint=(old+1+floor(r.t)%3)%paints.length;tune.customPaint="";
-   v.tune=tune;v.damage=v.frontDamage=v.rearDamage=v.leftDamage=v.rightDamage=v.steerDamage=0;saveGame();
-   if(r.index===4){endEvent(true,'Umlackiert · entkommen');return}
-   clearWanted(true)
- }
+// Emergency kits: carried in the car, usable during a chase.
+function addRepairKit(){const had=profile.repairKits||0;profile.repairKits=min(REPAIR_KIT_MAX,had+1);return profile.repairKits>had}
+function useRepairKit(){
+ const v=player;if(stage!=='drive'||!race||race.index!==0&&race.index!==4)return false;
+ if(!(profile.repairKits>0)){tip('Kein Notfall-Kit dabei. Fahre in eine Werkstatt.');return false}
+ if(engineCondition(v)>.6){tip('Der Motor läuft noch gut genug.');return false}
+ profile.repairKits--;v.damage=min(v.damage||0,.30);v.frontDamage=min(v.frontDamage||0,.30);v.steerDamage=(v.steerDamage||0)*.4;
+ if(typeof playSfx==='function')playSfx('garage-workshop-cue',.6);
+ note('Notfall-Kit benutzt','Motor '+round(engineCondition(v)*100)+' % · noch '+profile.repairKits,2);saveGame();return true
+}
+function engineTick(){
+ const v=player,limp=engineLimp(v);
+ if(limp&&!v.limpNoted)note('Motor kaputt',profile.repairKits>0?'Notfall-Kit benutzen oder in die Werkstatt':'Notlauf · fahre in eine Werkstatt',3);
+ v.limpNoted=limp
 }
 function wantedTick(dt){
  const r=race,v=player;
@@ -2113,7 +2185,6 @@ function wantedTick(dt){
    let fine=min(profile.credits,250+r.wanted*150);
    profile.credits-=fine;clearWanted(false,true);const total=r.lastPursuit;note('Gestellt','-'+money(fine)+' CR'+(total?'\nKopfgeld '+money(total.bounty)+' · '+pursuitClock(total.time)+' · '+total.wrecks+' zerstört':''),total?5:2.1);saveGame();return
  }
- sprayTick(dt)
 }
 function provoke(){
  if(race?.index!==0||race.wanted||race.amnesty>0)return;

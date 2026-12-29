@@ -37,7 +37,7 @@ assert.equal(race.seen,false);assert.equal(race.lastSeen.x,remembered.x);assert.
 console.log('Six stars and no invisible position tracking');
 let shop=paintShops[0];player=spawn({x:shop.x,z:shop.z,a:shop.a});
 opponents=opponents.filter(o=>!o.police);let old=profile.cars[player.id].paint;
-for(let j=0;j<120*3;j++)sprayTick(STEP);
+for(let j=0;j<120*3;j++)garageTick(STEP);
 assert.equal(race.wanted,0);assert.notEqual(profile.cars[player.id].paint,old);
 console.log('Paint booth removes wanted status and changes paint');
 newEvent(0);race.wanted=2;markSeen(race,player);race.escapeClock=searchDuration(2)+1;cop=opponents.find(o=>o.patrol);cop.patrol=false;cop.x=player.x+160;cop.z=player.z;cop.y=height(cop.x,cop.z);wantedTick(STEP);
