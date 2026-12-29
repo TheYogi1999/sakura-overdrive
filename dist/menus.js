@@ -186,7 +186,7 @@ function closePanel(){
 function padFocusKey(){
  const el=document.activeElement,d=el?.dataset;
  if(!d||typeof gamepadPresent==='undefined'||!gamepadPresent)return null;
- for(const k of ['settingTile','worldSelect','calibration','action','model','tab','partSelect','tuneRange','customColor','stickerSlot','stickerEdit','zone','waypoint','event','mapMode','mapTheme','graphicsSelect','plateText','tyreCustom'])if(d[k]!=null)return {k,value:d[k]};
+ for(const k of ['settingTile','worldSelect','calibration','action','model','tab','partSelect','tuneRange','customColor','stickerSlot','stickerEdit','zone','waypoint','event','mapMode','mapTheme','graphicsSelect','plateText','tyreCustom','rimCustom'])if(d[k]!=null)return {k,value:d[k]};
  if(d.part!=null)return {k:'part',value:d.part,option:d.value};
  return null
 }
@@ -303,7 +303,7 @@ const tuning={
  susp:{name:'Fahrwerk',labels:['Serie','Sport','Tief'],cost:850,desc:'Direkteres Einlenken'},
  boost:{name:'Nitro',labels:['Serie','Sport','Pro'],cost:800,desc:'Mehr Schub und Vorrat'},
  tyre:{name:'Reifen',labels:['Straße','Rallye','Drift','Winter'],cost:650,desc:'Grip je nach Untergrund'},
- wing:{name:'Heckflügel',labels:['Ohne','GT','Lip','Ducktail','Swan Neck','Rallye-Doppelflügel','Flush Lip','Dachflügel','Rallye High','Time Attack Dual','Drag Aero','Club Pedestal','Reverse Swan','GT Endplate','Roof Arc','Hillclimb Twin','Street Bridge'],cost:500,desc:'Heckprofil'},
+ wing:{name:'Heckflügel',labels:['Ohne','GT','Lip','Ducktail','Swan Neck','Rallye-Doppelflügel','Flush Lip','Dachflügel','Rallye High','Time Attack Dual','Drag Aero','Club Pedestal','Reverse Swan','GT Endplate','Roof Arc','Hillclimb Twin','Street Bridge','Bügelflügel'],cost:500,desc:'Heckprofil'},
  rearLip:{name:'Hecklippe & Diffusor',labels:['Ohne','OEM+','Street Lip','Track Diffusor','Rallye Schutz','Time Attack'],cost:420,desc:'Eigenständig montierter Heckabschluss'},
  frontBrakeColor:{name:'Bremssättel vorne',labels:['Silber','Rot','Gold','Blau','Grün','Violett','Schwarz','Weiß'],cost:120,colors:brakePalette},
  rearBrakeColor:{name:'Bremssättel hinten',labels:['Silber','Rot','Gold','Blau','Grün','Violett','Schwarz','Weiß'],cost:120,colors:brakePalette},
@@ -314,7 +314,9 @@ const tuning={
  tyreWallColor:{name:'Streifenfarbe',labels:tyrePalette.map(c=>c.name),colors:tyrePalette.map(c=>'#'+c.color),cost:60,desc:'Farbe der Reifenstreifen'},
  tyreText:{name:'Reifenschrift',labels:['Ohne',...tyreTexts.slice(1),'Eigener Text'],cost:180,desc:'Aufschrift auf der Reifenflanke'},
  tyreTextColor:{name:'Schriftfarbe',labels:tyrePalette.map(c=>c.name),colors:tyrePalette.map(c=>'#'+c.color),cost:60,desc:'Farbe der Reifenschrift'},
- rimFinish:{name:'Felgenmaterial',labels:rimFinishes.map(r=>r.name),cost:160,desc:'Farbe und Oberflächenfinish'},
+ rimFinish:{name:'Felgenmaterial',labels:rimFinishes.map(r=>r.name),cost:160,desc:'Oberfläche der Felge'},
+ rimColor:{name:'Felgenfarbe',labels:['Wie Material',...rimColors.slice(0,-1).map(c=>c.name)],colors:['#8b9098',...rimColors.slice(0,-1).map(c=>'#'+c.color)],cost:120,desc:'Eigene Farbe für die Speichen'},
+ rimLipColor:{name:'Felgenrand',labels:['Poliert',...rimColors.slice(0,-1).map(c=>c.name)],colors:['#d5dbe1',...rimColors.slice(0,-1).map(c=>'#'+c.color)],cost:80,desc:'Farbe des äusseren Rings'},
  paint:{name:'Hauptfarbe',labels:['Perlweiß','Karmin','Kobalt','Safran','Jade','Violett','Graphit','Sakura'],cost:350,colors:paints},
  paint2:{name:'Sekundärfarbe 1 · Dach & Haube',labels:['Hauptfarbe','Perlweiß','Karmin','Kobalt','Safran','Jade','Violett','Graphit','Sakura'],cost:150,colors:[null,...paints]},
  paint3:{name:'Sekundärfarbe 2 · Aero & Schweller',labels:['Hauptfarbe','Perlweiß','Karmin','Kobalt','Safran','Jade','Violett','Graphit','Sakura'],cost:150,colors:[null,...paints]},
@@ -337,7 +339,7 @@ const tuning={
  exhaust:{name:'Auspuff',labels:['Serie','Sport Rund','Titan Rund','Quadratisch','Rechteckig','Oval','Vierfach','Mitte Racing','Seitlich Rund','Seitlich Doppelrohr','Seitlich Eckig','Sidepipes','Seitlich Renn-Dreier'],cost:470,desc:'Endrohre hinten oder an der Seite'},
  neon:{name:'Unterbodenlicht',labels:['Pink','Cyan','Violett','Orange','Grün','Aus'],cost:400,colors:neons}
 };
-const tabs=[['engineSwap','turbo','engine','brakes','susp','boost','gears','driveTrain'],['rim','rimFinish','tyre','tyreWall','tyreWallColor','tyreText','tyreTextColor','frontBrakeColor','rearBrakeColor','wing','wingMaterial'],['livery','paint','finish','paint2','finish2','paint3','finish3','neon'],['kit','hood','splitter','rearLip','exhaust','headlight','popupMode','lampHousing','lampTint','lampPower','rallyLights','roofLights','taillight'],[],[]];
+const tabs=[['engineSwap','turbo','engine','brakes','susp','boost','gears','driveTrain'],['rim','rimFinish','rimColor','rimLipColor','tyre','tyreWall','tyreWallColor','tyreText','tyreTextColor','frontBrakeColor','rearBrakeColor','wing','wingMaterial'],['livery','paint','finish','paint2','finish2','paint3','finish3','neon'],['kit','hood','splitter','rearLip','exhaust','headlight','popupMode','lampHousing','lampTint','lampPower','rallyLights','roofLights','taillight'],[],[]];
 const upgradeKeys=['engine','brakes','susp','boost'];
 function partPrice(k,value){
  const available=profile.unlocked?.[shopModel]?.[k]||[];
@@ -394,7 +396,7 @@ function previewPart(k,value){
  preview[k]=n;if(zone>=0)preview[customKeys[zone]]='';if(k==='neon')preview.customNeon='';
  garageView.tune=preview;garageView.spec=spec(shopModel,preview);
  if(['headlight','popupMode','rallyLights','roofLights','lampHousing','lampSize','lampTint','lampPower','hood','splitter'].includes(k))previewAngle=PI;
- else if(k.startsWith('tyre')||k==='rim'||k==='rimFinish')previewAngle=1.30;
+ else if(k.startsWith('tyre')||k.startsWith('rim'))previewAngle=1.30;
  else if(['taillight','wing','wingMaterial','rearLip','exhaust'].includes(k))previewAngle=k==='exhaust'&&exhaustStyles[n]?.side?1.15:.20;
 }
 function closeLiveSelect(){
@@ -543,11 +545,13 @@ function selectGaragePart(k,value){
  }
  if(typeof garageCue==='function')garageCue('fit');drawGarage();return true
 }
+// Free rim colour plus rim and wheel sizes directly below the rim options.
+const rimExtras=()=>'<div class="partRow"><label>Eigene Felgenfarbe<small>Freie Farbwahl für die Speichen</small></label><div class="picks"><label class="customColor"><input type="color" aria-label="Eigene Felgenfarbe" data-rim-custom value="'+(validHex(build.customRimColor)?build.customRimColor:'#c3c9d0')+'"><span>Eigene Farbe</span></label></div></div>'+['frontRimSize','rearRimSize','frontWheelSize','rearWheelSize','frontWheelWidth','rearWheelWidth'].map(k=>tuneRow([k,tuneRanges[k]])).join('');
 // Own text and size controls directly below the tyre options.
 const tyreExtras=()=>'<div class="partRow designPanel"><label>Eigene Reifenschrift<small>Bis 12 Zeichen · A–Z, 0–9, Leerzeichen und Bindestrich</small></label><input type="text" data-tyre-custom maxlength="12" aria-label="Eigene Reifenschrift" value="'+normalizeTyreText(build.tyreCustom)+'" placeholder="MEIN STYLE" autocomplete="off" spellcheck="false"></div>'+['tyreStripeWidth','tyreTextSize'].map(k=>tuneRow([k,tuneRanges[k]])).join('');
 const tuneRow=([k,r])=>{const val=tuneValue(build,k),locked=r.part&&!build[r.part];return '<div class="partRow measureRow"><label for="range-'+k+'">'+r.label+'<output data-range-output="'+k+'">'+val+r.unit+'</output></label><input id="range-'+k+'" aria-label="'+r.label+'" type="range" data-tune-range="'+k+'" min="'+r.min+'" max="'+r.max+'" step="'+r.step+'" value="'+val+'" '+(locked?'disabled':'')+'>'+(locked?'<small>Passendes Anbauteil zuerst montieren</small>':'')+'</div>'};
 function measurePanel(){
- const groups=[['Karosserie & Bodykit',k=>k==='bodyWidth'||k==='rideHeight'||k.startsWith('kit')],['Vorder- & Hinterachse',k=>k==='wheelSize'||k.includes('Wheel')],['Anbauteile & Licht',k=>!['bodyWidth','rideHeight','wheelSize'].includes(k)&&!k.startsWith('kit')&&!k.includes('Wheel')&&!k.startsWith('tyre')]];
+ const groups=[['Karosserie & Bodykit',k=>k==='bodyWidth'||k==='rideHeight'||k.startsWith('kit')],['Vorder- & Hinterachse',k=>k==='wheelSize'||k.includes('Wheel')||k.includes('RimSize')],['Anbauteile & Licht',k=>!['bodyWidth','rideHeight','wheelSize'].includes(k)&&!k.startsWith('kit')&&!k.includes('Wheel')&&!k.includes('RimSize')&&!k.startsWith('tyre')]];
  return groups.map(([t,filter])=>'<section class="measureGroup"><h3>'+t+'</h3>'+Object.entries(tuneRanges).filter(([k])=>filter(k)).map(tuneRow).join('')+'</section>').join('')
 }
 function drawGarage(){
@@ -574,7 +578,7 @@ function drawGarage(){
      let col=t.colors?.[n],title=label+' · '+(partPrice(k,n)?money(partPrice(k,n))+' CR':'verfügbar');
      return '<button data-part="'+k+'" data-value="'+n+'" aria-pressed="'+(idx===n&&!(zone>=0&&build[custom]))+'" aria-label="'+title+'" title="'+title+'" class="'+(col?'swatch ':'')+(idx===n&&!(zone>=0&&build[custom])?'selected':'')+'" '+(col?'style="--swatch:'+col+'"':'')+'>'+(col?'':label)+'</button>'
    }).join('')+(zone>=0?'<label class="customColor"><input aria-label="Eigene '+t.name+'" type="color" data-custom-color="'+custom+'" value="'+paintHex(build,zone)+'"><span>Eigene Farbe</span></label>':'')+'</div></div>'
- }).map((row,i)=>shopTab===1&&tabs[1][i]==='tyreTextColor'?row+tyreExtras():row).join('')+(shopTab===3?'<div class="partRow designPanel"><label>Kennzeichen<small>Eigener Text · A–Z, 0–9, Leerzeichen und Bindestrich · leer = automatisch · Controller: Links/Rechts für Vorlagen</small></label><input type="text" data-plate-text maxlength="8" aria-label="Kennzeichen" value="'+normalizePlateText(build.plateText)+'" placeholder="SAKURA 7" autocomplete="off" spellcheck="false"></div>':'');
+ }).map((row,i)=>shopTab===1&&tabs[1][i]==='tyreTextColor'?row+tyreExtras():shopTab===1&&tabs[1][i]==='rimLipColor'?row+rimExtras():row).join('')+(shopTab===3?'<div class="partRow designPanel"><label>Kennzeichen<small>Eigener Text · A–Z, 0–9, Leerzeichen und Bindestrich · leer = automatisch · Controller: Links/Rechts für Vorlagen</small></label><input type="text" data-plate-text maxlength="8" aria-label="Kennzeichen" value="'+normalizePlateText(build.plateText)+'" placeholder="SAKURA 7" autocomplete="off" spellcheck="false"></div>':'');
  if(shopTab===6)mountPaintEditor();else paintCursor=null;updatePurchase();restorePadFocus($('workbench'),focus)
 }
 function servicePanel(){
@@ -735,6 +739,7 @@ document.addEventListener('input',e=>{
    calibrationDirty=true;return
  }
  if(stage!=='garage')return;
+ if(d.rimCustom!=null){if(!validHex(el.value))return;build.customRimColor=el.value;build.rimColor=rimColors.length;garageView.tune=build;for(const b of $('parts').querySelectorAll('[data-part="rimColor"]')){b.classList.remove('selected');b.setAttribute('aria-pressed','false')}updatePurchase();return}
  if(d.tyreCustom!=null){const value=normalizeTyreText(el.value);if(el.value!==value)el.value=value;build.tyreCustom=value;garageView.tune=build;if(build.tyreText!==tyreTexts.length){build.tyreText=tyreTexts.length;const s=$('parts').querySelector?.('[data-part-select="tyreText"]');if(s)s.value=String(build.tyreText);const size=$('parts').querySelector?.('[data-tune-range="tyreTextSize"]');if(size)size.disabled=false}updatePurchase();return}
  if(d.plateText!=null){const value=normalizePlateText(el.value);if(el.value!==value)el.value=value;build.plateText=value;garageView.tune=build;updatePurchase();return}
  if(d.windowTint!=null){build.windowTint=clamp(round(+el.value),0,80);garageView.tune=build;const o=el.parentElement.querySelector('output');if(o)o.textContent=build.windowTint+' %';updatePurchase();return}

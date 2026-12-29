@@ -1249,6 +1249,24 @@ void main(){
  else if(mat==120.)glow+=base*1.05; // workshop tubes, lit all day
  else if(mat==121.)glow+=base*(.30+.22*night); // walls lit by them
  else if(mat==7.)glow+=base*(.13+night*.78+dusk*.20+uStudio*.22);
+ else if(mat>=124.&&mat<=127.){
+   // Rim surfaces: 124 lacquer, 125 brushed metal, 126 candy, 127 colour shift.
+   float f=pow(1.-sat(dot(N,V)),5.),facing=sat(dot(N,V)),radius=length(vPanel.yz);
+   vec3 tint=base;float metal=mat==124.?0.:mat==125.?.92:.62;
+   pbr=1.;pbrRough=mat==124.?.12:mat==125.?.42:.18;clearCoat=mat==125.?0.:.72;
+   if(mat==125.){
+     float line=noise(vec2(radius*900.,atan(vPanel.z,vPanel.y)*1.6))*.5+noise(vec2(radius*2100.,3.))*.5;
+     tint*=.83+.32*mix(.5,line,1.-smoothstep(3.,11.,dist));
+   }else if(mat==126.){
+     float spark=step(.90,hash(floor(vPanel.yz*720.)))*(1.-smoothstep(1.5,6.,dist));
+     tint=mix(tint*tint*1.25,tint,facing)+tint*spark*.55;
+   }else if(mat==127.)tint=mix(tint,mix(vec3(.10,.82,.78),vec3(.72,.16,.95),smoothstep(.25,.95,facing)),.62);
+   vec3 mirror=reflection(R,day,dusk,pbrRough);
+   specF0=mix(vec3(.045),max(vec3(.10),tint),metal);
+   base=tint*(1.-metal*.72);
+   glow+=mirror*(specF0+(1.-specF0)*f)*(mat==125.?.62:.80)+mirror*clearCoat*(.04+.22*f)+tint*(.02+.03*night);
+   shine=mat==125.?.55:.95;specPower=mat==125.?34.:150.;
+ }
  else if(mat==8.||mat==9.||mat==10.||mat==39.||mat==40.){
    float f=pow(1.-sat(dot(N,V)),5.);
    bool painted=mat==8.||mat==39.||mat==40.;
@@ -1658,11 +1676,11 @@ void main(){
    }
  }else if(mat==24.){base=mix(base,vec3(.98,.97,.96),winter*.50);skyLight=.13;}
  else if(mat==25.){
-   float carbon=step(.5,fract(vPanel.x*130.+step(.5,fract(vPanel.z*130.))*.5));
+   float carbon=step(.5,fract((vPanel.x+vPanel.y)*130.+step(.5,fract(vPanel.z*130.))*.5));
    base=vec3(.044,.056,.073)+vec3(.037)*carbon;
    glow+=reflection(R,day,dusk,.5)*(.15+.32*pow(1.-sat(dot(N,V)),3.));shine=.34;specPower=50.;
  }else if(mat==22.){base*=1.-.77*smoothstep(.84,.99,uDamage);glow+=base*(.10+uSiren*(.30+smoothstep(-.12,.12,sin(uTime*13.)*(vCol.b>vCol.r?-1.:1.))*1.6));}
- if(uVehicle>.5&&(mat==8.||mat==9.||mat==10.||mat==13.||mat==39.||mat==40.||mat==25.)){
+ if(uVehicle>.5&&(mat==8.||mat==9.||mat==10.||mat==13.||mat==39.||mat==40.||mat==25.||mat>=124.&&mat<=127.)){
    float paintMask=mat==9.?.28:1.;
    float fineDetail=1.-smoothstep(12.,45.,dist);
    vec2 local=vPanel.xz+vec2(vPanel.y*.73,vPanel.y*.36);

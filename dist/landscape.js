@@ -2773,7 +2773,7 @@ function stopLandscapeWorker(){
 function startLandscapeWorker(){
  if(landscapeWorker||landscapeWorkerDisabled||typeof Worker==='undefined')return;
  try{
-   const worker=new Worker('terrain-worker.js?v=120');
+   const worker=new Worker('terrain-worker.js?v=121');
    landscapeWorker=worker;landscapeWorkerStart=typeof performance!=='undefined'?performance.now():0;
    const failed=()=>{
      if(landscapeWorker!==worker)return;

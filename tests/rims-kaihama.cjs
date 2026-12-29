@@ -9,8 +9,8 @@ for(let i=0;i<rimStyles.length;i++)for(let j=0;j<rimFinishes.length;j++){
  const a=wheelGeometry(i,1,{tyreScale:1,wheelScale:1},j);finite(a);
  if(j===0)variants.add(hash(a.data));if(i===1)finishes.add(hash(a.data));
 }
-assert.equal(variants.size,20);assert.equal(finishes.size,8);
-console.log('PASS 20 distinct rim meshes and 8 distinct finishes');
+assert.equal(variants.size,20);assert.equal(finishes.size,rimFinishes.length-1); // polished metal equals the design surface of a rim that is metal already
+console.log('PASS 20 distinct rim meshes and all distinct finishes');
 layoutWorld();
 const meet=landmarks.find(l=>l.id==='meet');assert(meet);
 let live=new Set();
