@@ -491,7 +491,7 @@ function placeBarricades(block,route,station){
  const gap=route.width-2.15-2.75;if(gap>=.75)fillBarricade(block,route,station,-gap,gap)
 }
 function fillBarricade(block,route,station,from,to){
- const gap=(to-from)/2;if(gap<.5)return;
+ const gap=(to-from)/2;if(gap<.36)return;
  const n=max(1,round(gap/BARRICADE.half)),half=gap/n;
  for(let i=0;i<n;i++){
    const p=route.at(station,from+(2*i+1)*half);
