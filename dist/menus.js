@@ -328,7 +328,7 @@ const tuning={
  lampHousing:{name:'Scheinwerfergehäuse',labels:['Automatisch / Serie','Doppelprojektor','Pixel LED','L-Tagfahrlicht'],cost:520,desc:'Passgenauer Austausch, keine überlagerten Lampen'},
  lampTint:{name:'Scheinwerferglas',labels:['Klar','Smoke','Amber','Ice Blue','Violett'],cost:200,desc:'Tönung & Lichtfarbe'},
  lampPower:{name:'Lichtleistung',labels:['Gedimmt','Serie','Sport','High Beam'],cost:320,desc:'Helligkeit und Leuchtweite'},
- hood:{name:'Motorhaube',labels:['Serie','Lüftung','Scoop'],cost:560,desc:'Lufteinlässe'},
+ hood:{name:'Motorhaube',labels:['Serie','Lüftungsschlitze','Scoop','Doppel-Scoop','Power Dome','Flachkanäle','Renn-Auslass','Carbon-Haube','Rallye','Shaker','Kompressor','Turbo-Durchbruch'],cost:560,desc:'Lufteinlässe, Auslässe und Motoraufbauten'},
  splitter:{name:'Frontlippe',labels:['Ohne','Sport','Racing'],cost:620,desc:'Splitter und Aero-Finnen'},
  exhaust:{name:'Auspuff',labels:['Serie','Sport Rund','Titan Rund','Quadratisch','Rechteckig','Oval','Vierfach','Mitte Racing'],cost:470,desc:'Endrohre'},
  neon:{name:'Unterbodenlicht',labels:['Pink','Cyan','Violett','Orange','Grün','Aus'],cost:400,colors:neons}
@@ -560,7 +560,7 @@ function drawGarage(){
  }
  const shopCategories=[['Motor & Fahrwerk','Leistung · Antrieb','wrench'],['Räder & Aero','Felgen · Bremsen · Flügel','carIcon'],['Lack & Glas','Finish · Neon','paintIcon'],['Karosserie & Licht','Kits · Module','viewIcon'],['Maße & Position','Achsen · Anbauteile','sliders'],['Sticker','Dekor','bloom'],['Free Paint','3 Ebenen','paintIcon'],['Pflege','Reparatur · Reinigung','wrench']];
  $('partTabs').innerHTML=shopCategories.map(([v,sub,ico],j)=>'<button data-tab="'+j+'" class="garageTile '+(shopTab===j?'selected':'')+'" aria-pressed="'+(shopTab===j)+'">'+icon(ico)+'<span><strong>'+v+'</strong><small>'+sub+'</small></span></button>').join('');
- $('parts').innerHTML=shopTab===7?servicePanel():shopTab===2?designPanel():shopTab===5?stickerEditor():shopTab===6?freePaintEditor():shopTab===4?measurePanel():tabs[shopTab].map(k=>{
+ $('parts').innerHTML=shopTab===7?servicePanel():shopTab===2?designPanel():shopTab===5?stickerEditor():shopTab===6?freePaintEditor():shopTab===4?measurePanel():tabs[shopTab].filter(k=>k!=='hood'||!isPickup(shopModel)).map(k=>{
    let t=tuning[k],idx=build[k],price=partPrice(k,idx),zone=['paint','paint2','paint3'].indexOf(k),custom=zone===0?'customPaint':zone===1?'customPaint2':'customPaint3';
    if((t.labels.length>4||['wingMaterial','lampHousing','lampPower'].includes(k))&&!t.colors)return '<div class="partRow designPanel"><label>'+t.name+'<small>'+t.desc+'</small></label>'+designSelect(k)+'</div>';
    return '<div class="partRow"><label>'+t.name+'<small>'+(t.colors?t.labels[idx]:t.desc)+(price?' · '+money(price)+' CR':'')+'</small></label><div class="picks">'+t.labels.map((label,n)=>{
