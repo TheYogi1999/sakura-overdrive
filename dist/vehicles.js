@@ -412,12 +412,122 @@ function aeroBlade(m,w,y,z,depth,thickness,col,mat,sweep=.055){
  }
  for(const i of [0,span.length-1])for(let j=1;j<chord.length;j++)m.quad(P(i,j-1,-1),P(i,j,-1),P(i,j,1),P(i,j-1,1),col,mat)
 }
-function aeroEndPlate(m,x,y,z,depth,h,col,mat){
- const outline=[[-.46,-.18],[-.36,.66],[.24,.78],[.51,.36],[.39,-.45],[-.26,-.53]],n=outline.length;
- const P=(i,side)=>[x+side*.018,y+outline[i][1]*h,z+outline[i][0]*depth];
- for(let i=0;i<n;i++){
-   const j=(i+1)%n;m.quad(P(i,-1),P(j,-1),P(j,1),P(i,1),col,mat);
-   for(const side of [-1,1])m.tri(P(i,side),P(j,side),[x+side*.018,y,z],col,mat,Array(3).fill([side,0,0]))
+// ---------- Spoilers. Every part takes its position from the body it is mounted
+// on: deck(x,z) is the boot height, edge(x) the tail line, roof the upper rim of
+// the rear window. Width, height, depth and angle are applied while building,
+// so mounts keep touching the car.
+function wingFoil(m,o){
+ // Closed airfoil with rounded nose, camber and smooth normals.
+ const ns=o.ns||18,U=[1,.82,.6,.4,.22,.10,.03,0,.03,.10,.22,.4,.6,.82,1],n=U.length-1,white='ffffff';
+ const th=u=>o.thick*2.6*(.2969*sqrt(u)-.126*u-.3516*u*u+.2843*u**3-.1036*u**4),cam=u=>o.camber*(u*u-.55*u)*o.chord;
+ const centre=s=>[s*o.w,o.y+(o.line?o.line(s):(o.arch||0)*(1-s*s))],ang=(o.angle||0)*PI/180;
+ const P=(s,j)=>{
+   const c=centre(s),a=centre(max(-1,s-.01)),b=centre(min(1,s+.01)),l=hypot(b[0]-a[0],b[1]-a[1]),nx=-(b[1]-a[1])/l,ny=(b[0]-a[0])/l;
+   const k=(o.taper==null?1:1-o.taper*s*s)*o.chord,u=U[j],v=cam(u)+(j<7?1:-1)*th(u)*k/o.chord,zc=(u-.32)*k,h=v*cos(ang)+zc*sin(ang);
+   return [c[0]+nx*h,c[1]+ny*h,o.z+(o.sweep||0)*s*s+zc*cos(ang)-v*sin(ang)]
+ };
+ const pts=[];for(let i=0;i<=ns;i++){pts.push([]);const s=i/ns*2-1;for(let j=0;j<=n;j++)pts[i].push(P(s,j))}
+ const N=(i,j)=>{const A=pts[min(ns,i+1)][j],B=pts[max(0,i-1)][j],C=pts[i][min(n,j+1)],D=pts[i][max(0,j-1)];let v=norm(cross(vsub(A,B),vsub(C,D)));const core=pts[i][7],mid=pts[i][4].map((x,k)=>(x+pts[i][10][k])/2),d=vsub(pts[i][j],mid);
+   if(j===7)return norm(vsub(core,mid));return v[0]*d[0]+v[1]*d[1]*3+v[2]*d[2]*.2<0?v.map(x=>-x):v};
+ for(let i=0;i<ns;i++)for(let j=0;j<n;j++)m.quad(pts[i][j],pts[i+1][j],pts[i+1][j+1],pts[i][j+1],white,o.mat,null,[N(i,j),N(i+1,j),N(i+1,j+1),N(i,j+1)]);
+ for(const i of [0,ns])for(let j=0;j<7;j++)m.quad(pts[i][j],pts[i][j+1],pts[i][n-j-1],pts[i][n-j],white,o.mat,null,Array(4).fill([i?1:-1,0,0]));
+ if(o.gurney)for(let i=0;i<ns;i++){const a=pts[i][0],b=pts[i+1][0],up=p=>[p[0],p[1]+o.gurney,p[2]+.003];m.quad(a,b,up(b),up(a),'262c33',0,null,Array(4).fill([0,0,1]));m.quad([a[0],a[1],a[2]-.004],[b[0],b[1],b[2]-.004],up(b),up(a),'262c33',0,null,Array(4).fill([0,0,-1]))}
+ return s=>centre(s)
+}
+// Flat part cut from sheet: outline in (z,y), extruded in x, optional lean.
+function wingPlate(m,x,outline,thick,col,mat,lean=0,trimmed=true){
+ const n=outline.length,y0=min(...outline.map(p=>p[1])),X=(p,s)=>x+lean*(p[1]-y0)+s*thick/2,P=(i,s)=>{const p=outline[(i+n)%n];return [X(p,s),p[1],p[0]]};
+ const c=[outline.reduce((a,p)=>a+p[0],0)/n,outline.reduce((a,p)=>a+p[1],0)/n];
+ for(const s of [-1,1])for(let i=0;i<n;i++)m.tri(P(i,s),P(i+1,s),[X(c,s),c[1],c[0]],col,mat,Array(3).fill([s,0,0]));
+ for(let i=0;i<n;i++){const a=P(i,-1),b=P(i+1,-1),dz=b[2]-a[2],dy=b[1]-a[1],l=hypot(dz,dy)||1;let q=[0,-dz/l,dy/l];if(q[1]*((a[1]+b[1])/2-c[1])+q[2]*((a[2]+b[2])/2-c[0])<0)q=q.map(v=>-v);m.quad(a,b,P(i+1,1),P(i,1),trimmed?tone(col,.8):col,mat,null,Array(4).fill(q))}
+}
+// Rounded outline through the given corners.
+function roundedOutline(p,r=.3,k=4){
+ const out=[],n=p.length;for(let i=0;i<n;i++){const a=p[(i+n-1)%n],b=p[i],c=p[(i+1)%n],A=[mix(b[0],a[0],r),mix(b[1],a[1],r)],C=[mix(b[0],c[0],r),mix(b[1],c[1],r)];
+   for(let j=0;j<=k;j++){const f=j/k;out.push([mix(mix(A[0],b[0],f),mix(b[0],C[0],f),f),mix(mix(A[1],b[1],f),mix(b[1],C[1],f),f)])}}return out
+}
+function wingEndPlate(m,side,x,y,z,len,up,down,mat,style=0){
+ const o=style===1?[[-.50,-.55],[-.42,.70],[.10,1],[.50,1],[.50,-.15],[.30,-1],[-.20,-1]]:style===2?[[-.50,-1],[-.36,.55],[-.05,1],[.50,1],[.50,-1]]:[[-.50,-.40],[-.34,.60],[.02,1],[.50,1],[.46,-.20],[.24,-1],[-.24,-.90]];
+ const pts=roundedOutline(o.map(([a,b])=>[z+a*len,y+(b>0?b*up:b*down)]),.22,3);
+ wingPlate(m,side*x,pts,.012,'ffffff',mat);
+ for(const a of [-.16,.16])m.tube([side*(x+.006),y,z+a*len],[side*(x+.011),y,z+a*len],.008,.007,'c4ccd2',10,8,true);
+ if(style)for(let i=0;i<3;i++){const h=y+up*(.30+.20*i);m.box(side*(x+.007),h,z+len*.22,.003,.012,len*.30,'1a1f24',0)}
+}
+// Foot plate with two bolts lying on the bodywork.
+function wingFoot(m,x,z,len,deck,wide=.055){
+ const P=(a,b,l)=>{const X=x+a*wide/2,Z=min(z+b*len/2,deck.edge(X)-.008);return [X,deck(X,Z)+l,Z]},up4=Array(4).fill([0,1,0]);
+ for(let i=0;i<4;i++){const a=i/2-1,b=a+.5;m.quad(P(-1,a,.010),P(1,a,.010),P(1,b,.010),P(-1,b,.010),'2a3037',0,null,up4);for(const s of [-1,1])m.quad(P(s,a,.010),P(s,b,.010),P(s,b,-.012),P(s,a,-.012),'2a3037',0,null,Array(4).fill([s,0,0]))}
+ for(const s of [-1,1])m.quad(P(-1,s,.010),P(1,s,.010),P(1,s,-.012),P(-1,s,-.012),'2a3037',0,null,Array(4).fill([0,0,s]));
+ for(const b of [-.72,.72]){const q=P(0,b,.010);m.tube(q,[q[0],q[1]+.007,q[2]],.008,.007,'c4ccd2',10,8,true)}
+}
+function wingPylon(m,side,x,xt,zb,zt,yt,deck,chord=.16,col='2a3037',mat=0,thick=.016){
+ const X=side*x,yb=deck(X,zb),h=yt-yb;wingFoot(m,X,zb,chord*1.25,deck,thick+.040);
+ const top=chord*.60,o=roundedOutline([[zb-chord/2,yb-.004],[mix(zb,zt,.55)-chord*.34,yb+h*.55],[zt-top/2,yt],[zt+top/2,yt],[mix(zb,zt,.45)+chord*.36,yb+h*.42],[zb+chord/2,yb-.004]],.16,3);
+ wingPlate(m,X,o,thick,col,mat,side*(xt-x)/max(.05,h),false);
+ // Lightening hole.
+ if(h>.17&&thick<.03){const cz=mix(zb,zt,.42),cy=yb+h*.44,r=min(chord*.17,h*.13),lx=side*(xt-x)/max(.05,h)*(cy-yb);for(const s of [-1,1]){for(let i=0;i<14;i++){const a=i*TAU/14,b=(i+1)*TAU/14,q=(g,k)=>[X+lx+s*(thick/2+.0012),cy+sin(g)*r*1.5*k,cz+cos(g)*r*k];m.tri(q(a,1),q(b,1),q(0,0),'0f1317',0,Array(3).fill([s,0,0]))}}}
+}
+// Swan neck: sheet arm that rises in front of (or behind) the blade and holds
+// it from above, leaving the lower side free.
+function wingSwan(m,side,x,zb,z,y,deck,dir=1,chord=.28){
+ const X=side*x,yb=deck(X,zb),top=y+.085,front=z-dir*chord*.78,W=.075;
+ wingFoot(m,X,zb,W*2.2,deck);
+ const path=[[zb,yb-.004],[mix(zb,front,.55),mix(yb,top,.45)],[front,mix(yb,top,.86)],[mix(front,z,.42),top],[z,top-.022],[z+dir*.030,y+.008]];
+ const C=u=>{const f=u*(path.length-1),i=min(path.length-2,floor(f)),q=f-i,a=path[max(0,i-1)],b=path[i],c=path[i+1],d=path[min(path.length-1,i+2)];return [0,1].map(k=>.5*(2*b[k]+(c[k]-a[k])*q+(2*a[k]-5*b[k]+4*c[k]-d[k])*q*q+(3*b[k]-a[k]-3*c[k]+d[k])*q**3))};
+ const n=18,L=[],R=[];for(let i=0;i<=n;i++){const u=i/n,a=C(max(0,u-.02)),b=C(min(1,u+.02)),p=C(u),l=hypot(b[0]-a[0],b[1]-a[1])||1,w=mix(W,.034,smooth(.05,.8,u));L.push([p[0]-(b[1]-a[1])/l*w*.5,p[1]+(b[0]-a[0])/l*w*.5]);R.push([p[0]+(b[1]-a[1])/l*w*.5,p[1]-(b[0]-a[0])/l*w*.5])}
+ for(let i=0;i<n;i++)for(const s of [-1,1]){const e=X+s*.007,P=q=>[e,q[1],q[0]],O=q=>[X-s*.007,q[1],q[0]];
+   m.quad(P(L[i]),P(L[i+1]),P(R[i+1]),P(R[i]),'9aa3aa',10,null,Array(4).fill([s,0,0]));
+   if(s>0)for(const [E,g] of [[L,1],[R,-1]]){const dz=E[i+1][0]-E[i][0],dy=E[i+1][1]-E[i][1],l=hypot(dz,dy)||1;m.quad(P(E[i]),P(E[i+1]),O(E[i+1]),O(E[i]),'7d868d',10,null,Array(4).fill([0,g*dz/l,-g*dy/l]))}}
+}
+// Lips grow out of the boot lid and run out to nothing at both ends.
+function wingLip(m,c,half,len,rise,out,power,mat){
+ const fade=s=>1-abs(s)**9,at=(s,v)=>{const x=s*half,e=c.edge(x),z=mix(e-len,e+out,v),y=c.deck(x,min(z,e-.004));return [x,y+.004+rise*fade(s)*v**power,z]},under=(s,v)=>{const a=at(s,1),x=s*half,e=c.edge(x);return [x,mix(a[1]-.010*fade(s),c.deck(x,e-.004)-.045,v),mix(a[2],e-.006,v**.7)]};
+ skinGrid(m,(a,v)=>at(a*2-1,v),24,8,'ffffff',mat,()=>[0,1,-.1]);
+ skinGrid(m,(a,v)=>{const s=a*2-1,p=at(s,1);return [p[0],p[1]-.010*fade(s)*v,p[2]+.002*v]},24,1,'f0f0f0',mat,()=>[0,0,1]);
+ skinGrid(m,(a,v)=>under(a*2-1,v),24,3,'c9ced2',mat,()=>[0,-.5,1])
+}
+// Roof spoiler, attached to the rim above the rear window.
+function wingRoof(m,c,o){
+ const r=c.roof,half=r.w*o.w,base=u=>r.at(clamp(u*o.w,-1,1)),L=o.len,top=(u,v)=>{const p=base(u);return [u*half*(1-.03*v),p[1]+.004+o.lift*smooth(0,.35,v)*(1-.25*u*u)-o.drop*v+o.kick*v**3,p[2]-.045+(L+.045)*v*(1-.09*u*u)]};
+ const thick=v=>.030*sqrt(max(0,1-v))+.007,low=(u,v)=>{const p=top(u,v);return [p[0],p[1]-thick(v)*(v<.08?v/.08:1),p[2]]};
+ skinGrid(m,(a,v)=>top(a*2-1,v),18,8,'ffffff',o.mat,()=>[0,1,0]);skinGrid(m,(a,v)=>low(a*2-1,v),18,8,'d4d8db',o.mat,()=>[0,-1,0]);
+ skinGrid(m,(a,v)=>{const u=a*2-1,p=top(u,1),q=low(u,1);return p.map((x,k)=>mix(x,q[k],v))},18,1,'ffffff',o.mat,()=>[0,0,1]);
+ for(const s of [-1,1]){
+   skinGrid(m,(a,v)=>{const p=top(s,a),q=low(s,a);return p.map((x,k)=>mix(x,q[k],v))},8,1,'ffffff',o.mat,()=>[s,0,0]);
+   // Cheeks close the wedge down to the window frame.
+   if(o.cheeks){const foot=v=>{const p=low(s,v),g=r.glass(p[2]);return [p[0]*1.004,max(g-.012,p[1]-.115),p[2]]};
+     for(const f of [0,.014])skinGrid(m,(a,v)=>{const u=a*.93,p=low(s,u),q=foot(u),k=v*(1-a**3*.75);return [mix(p[0],q[0],k)-s*f,mix(p[1],q[1],k),p[2]]},8,3,'ffffff',o.mat,()=>[f?-s:s,0,0])}
+ }
+ if(o.lift>.02)for(const u of [-.72,0,.72]){const p=base(u),q=top(u,.30);wingPlate(m,q[0],roundedOutline([[q[2]-.055,p[1]-.012-.02*u*u],[q[2]-.030,q[1]-.012],[q[2]+.045,q[1]-.012],[q[2]+.050,p[1]-.030-.02*u*u]],.2,3),.030,'2a3037',0,0,false)}
+ if(o.fins)for(const u of [-.62,-.31,.31,.62]){const a=top(u,.40),b=top(u,.97);wingPlate(m,a[0],[[a[2],a[1]-.004],[b[2],b[1]+.030],[b[2]+.004,b[1]-.004]],.008,'262c33',0,0,false)}
+}
+function buildSpoiler(m,t,c){
+ const type=t.wing;if(!type)return;
+ const W=tuneValue(t,'wingWidth')/100,H=tuneValue(t,'wingHeight')/100,D=tuneValue(t,'wingDepth')/100,A=tuneValue(t,'wingTilt'),mat=[c.trim,25,10,c.accent][t.wingMaterial||0]??c.trim,b=c.half,z=c.z,mount=c.mount,deck=Object.assign((x,Z)=>c.deck(x,Z),{edge:c.edge}),yd=deck(0,z);
+ const post=x=>c.post||b*x,G=(w,rise,chord,o={})=>{const f={w:max(b*w*W,c.post?c.post+.03:0),y:yd+rise+H,z:z+(o.dz||0),chord:chord*D,thick:.030,camber:.26,angle:8+A,mat,...o};wingFoil(m,f);return f};
+ const plates=(f,len,up,down,style=0)=>{for(const s of [-1,1])wingEndPlate(m,s,f.w+.004,f.y,f.z+f.chord*.18+(f.sweep||0),len*D,up,down,mat,style)};
+ const pylons=(f,x,o={})=>{for(const s of [-1,1]){const X=c.post||min(b*x,f.w*.88);const chord=min(o.chord||.16,c.shelf+.07);wingPylon(m,s,X,min(f.w*.90,X+(o.lean||0)),min(mount,c.edge(X)-chord*.5-.012),f.z,f.y-.004,deck,chord,o.col,o.mat,o.thick)}};
+ let f;
+ switch(type){
+ case 1:f=G(.93,.27,.27,{sweep:.03,gurney:.012});plates(f,.30,.085,.10);pylons(f,.46);break;
+ case 2:wingLip(m,c,b*min(.93,.88*W),min(c.shelf,.14*D),.034+max(-.02,H),.030*D,1.7,mat);break;
+ case 3:wingLip(m,c,b*min(.96,.94*W),min(c.shelf,.26*D),.092+max(-.04,H),.065*D,2.1,mat);break;
+ case 4:f=G(.97,.34,.29,{sweep:.02,gurney:.010});plates(f,.34,.07,.16,1);for(const s of [-1,1])wingSwan(m,s,post(.44),mount,f.z,f.y,deck,1,f.chord);break;
+ case 5:f=G(.89,.32,.25,{dz:.03});G(.87,.32-.135,.21,{dz:-.035,angle:4+A});plates(f,.36,.06,.21,2);pylons(f,.50);break;
+ case 6:wingLip(m,c,b*min(.95,.93*W),min(c.shelf,.09*D),.016+max(-.008,H),.040*D,1.3,mat);break;
+ case 7:wingRoof(m,c,{w:min(1.02,.96*W),len:.25*D,lift:max(0,H),drop:.018-A*.0015,kick:.022,cheeks:H<.03,mat});break;
+ case 8:f=G(.91,.42,.29,{gurney:.014});plates(f,.38,.12,.13,2);pylons(f,.52,{chord:.19});
+   if(!c.post)for(const s of [-1,1]){const X=s*min(b*.30,f.w*.6),q=deck(X,mount-.02);m.tube([X,q+.004,mount-.02],[s*f.w*.80,f.y-.015,f.z],.009,.009,'9aa3aa',10,8,true)}break;
+ case 9:f=G(1.05,.50,.31,{sweep:.025});G(1.045,.50+.052,.13,{dz:.255*D+.02,angle:24+A,thick:.017});plates(f,.52,.17,.19,1);pylons(f,.48,{chord:.21,thick:.014});break;
+ case 10:f=G(.84,.15,.42,{camber:.10,angle:3+A,thick:.034,dz:-.02});for(const s of [-1,1]){const X=f.w+.004,l=.64*D,g=k=>deck(s*min(X,c.halfAt(f.z+k*l)*.9),min(f.z+k*l,c.edge(X)-.01));
+   wingPlate(m,s*X,roundedOutline([[f.z-l*.52,g(-.52)-.006],[f.z-l*.30,f.y+.02],[f.z+l*.10,f.y+.12],[f.z+l*.56,f.y+.13],[f.z+l*.56,f.y-.06],[min(f.z+l*.34,c.edge(X)-.02),g(.34)-.006]],.14,3),.012,'ffffff',mat)}
+   pylons(f,.30,{chord:.13});break;
+ case 11:f=G(.86,.145,.215,{line:s=>-.055*abs(s)**5,taper:.18,thick:.036,camber:.18});pylons(f,.52,{chord:.17,thick:.062,col:'ffffff',mat:c.trim,lean:.03});break;
+ case 12:f=G(.95,.31,.29,{sweep:-.03,gurney:.010});plates(f,.32,.08,.14);for(const s of [-1,1])wingSwan(m,s,post(.42),min(mount+.05,c.edge(post(.42))-.05),f.z,f.y,deck,-1,f.chord);break;
+ case 13:f=G(.94,.19,.29,{gurney:.012});plates(f,.44,.11,.16,1);pylons(f,.42,{chord:.18});break;
+ case 14:wingRoof(m,c,{w:min(1,.90*W),len:.20*D,lift:.050+max(-.02,H),drop:.012-A*.0015,kick:.018,cheeks:false,fins:true,mat});break;
+ case 15:f=G(1.03,.58,.32,{sweep:.02});G(1.02,.58-.20,.27,{dz:-.05,angle:5+A});plates(f,.50,.13,.31,2);pylons(f,.25,{chord:.24,thick:.018});break;
+ case 16:{const rise=.175+H,w=min(b*.90*W,c.halfAt(c.tail-.1)*.93),zz=min(z+.02,c.tail-.10),end=deck(w,zz)-yd;f=G(.9,0,.20,{w,z:zz,y:yd,line:s=>mix(rise,end-.012,abs(s)**5),ns:30,thick:.040,taper:-.20,camber:.14,angle:5+A});break}
  }
 }
 // Compact cab-over utility pickups: open ribbed cargo bed rather than a
@@ -644,11 +754,9 @@ function buildKeiPickup(id,t,low=false){
    markVehiclePart(m,'bodykit',kitStart);
    const wingStart=m.data.length;
    if(t.wing){
-     const y=bedTop+.15+tuneValue(t,'wingHeight')/100,z=tail-.19,span=w*1.82*tuneValue(t,'wingWidth')/100,depth=.24*tuneValue(t,'wingDepth')/100;
-     for(const side of [-1,1]){m.box(side*span*.32,bedTop-.02,z,.055,y-bedTop+.02,.15,white,trim);m.box(side*span*.48,y-.035,z,.035,.13+((t.wing||0)%3)*.035,depth,white,accent)}
-     m.box(0,bedTop-.035,z,span*.70,.035,.10,white,trim);
-     aeroBlade(m,span*.5,y,z,depth*(1+(t.wing%5)*.17),.053,white,accent,(t.wing%4)*.022);
-     if([5,9,13,15].includes(t.wing))aeroBlade(m,span*.45,y-.11,z+.045,depth*.65,.039,white,accent)
+     const rail=bedX-(work?.024:.055);
+     buildSpoiler(m,t,{deck:()=>bedTop,edge:()=>bedEnd,tail:bedEnd,shelf:.042,mount:bedEnd-.20,post:rail,half:w,halfAt:()=>bedX,z:bedEnd-.16,trim,accent,
+       roof:{w:C.x,at:u=>[u*C.x,topY+.075*(1-u**4)*.42,C.z],glass:()=>topY-.10}})
    }
    markVehiclePart(m,'wing',wingStart);
    addRearLip(m,t,tail,w,(x,z)=>z,kitFit[id][3]);
@@ -1148,68 +1256,13 @@ function buildCar(id,parts,police=false){
    vehiclePart(m,'taillights',()=>m.box(0,.77,H+.095,.21,.04,.04,'ed4050',11));
    for(const side of [-1,1])m.box(side*(width+.005),.63,.24,.025,.035,.148,'c1c7d0',10)
  }
- const wingStart=m.data.length,wingRise=tuneValue(parts,"wingHeight")/100;
- if(parts.wing===1){
-   let h=id===4?1.58:id===1?1.46:id===3?1.16:1.308,z=tail-.232;h+=wingRise;
-   for(let j of [-1,1]){
-     m.tube([j*.613,topAt(z),z-.098],[j*.65,h,z+.059],.048,.044,trim,0,5);
-     aeroEndPlate(m,j*1.01,h,z,.411,.19,'ffffff',trimPaint)
-   }
-   aeroBlade(m,1.025,h,z,.32,.065,'ffffff',trimPaint);
- }else if(parts.wing===2){
-   let h=id===4?1.49:id===1?1.348:id===3?.87:1.001,z=id===1?tail-.624:tail-.14;h+=wingRise;
-   if(wingRise>.02)for(let side of [-1,1])m.box(side*.59,h-.09-wingRise/2,z,.08,.12+wingRise,.14,trim);
-   aeroBlade(m,.89,h,z,.29,.075,'ffffff',trimPaint,.024);
- }
- else if(parts.wing>=11){
-   const type=parts.wing-11,z=tail-(type===3?.45:.22),base=topAt(z),h=base+wingRise+[.24,.54,.35,.20,.76,.42][type],w=width*[.93,1.03,1.07,.92,1.12,.98][type],depth=[.27,.39,.51,.31,.45,.36][type];
-   const mat=parts.wingMaterial===1?25:parts.wingMaterial===2?10:parts.wingMaterial===3?accent:trimPaint;
-   for(const side of [-1,1]){
-     const x=side*w*(type===4?.28:.67),B=[x,base-.025,z+.06],T=[x,h,z-(type===1?.17:.02)];
-     m.tube(B,T,type===0?.052:.039,.031,trim,0,8,true);
-     if(type===1||type===5)m.tube(T,[x,h+.07,z+.15],.034,.029,trim,0,8,true);
-     if(type!==0&&type!==3)aeroEndPlate(m,side*w,h,z,depth+.08,.14+type*.016,'ffffff',mat);
-   }
-   aeroBlade(m,w,h,z,depth,.052,'ffffff',mat,type===3?.14:type===2?.10:.025);
-   if(type===2||type===4)aeroBlade(m,w*.87,h-.125,z+.09,depth*.61,.040,'ffffff',mat);
-   if(type===5)for(const side of [-1,1])m.box(side*w*.36,h+.025,z,.026,.09,depth*.75,'ffffff',mat)
- }
- else if(parts.wing>=7){
-   const type=parts.wing,z=type===7?(id===8?tail-.39:tail-.57):tail-.19,base=type===7?roof-.06:topAt(z),h=base+wingRise+(type===7?.14:type===8?.42:type===9?.67:.18);
-   const c=parts.wingMaterial===2?'aeb8c3':'ffffff',mat=parts.wingMaterial===1?25:parts.wingMaterial===2?10:parts.wingMaterial===3?accent:trimPaint;
-   const w=width*(type===9?1.13:.94);
-   for(const side of [-1,1]){
-     const x=side*w*.72;m.tube([x,base-.025,z+.07],[x,h,z-.04],.041,.035,trim,0,8,true);
-     if(type!==7)aeroEndPlate(m,side*w,h,z,.43,.20,c,mat);
-     if(type===8)m.tube([side*w*.54,base,z+.18],[side*w*.71,h,z-.07],.043,.043,trim,0,6)
-   }
-   aeroBlade(m,w,h,z,.44,.065,c,mat,.06);
-   if(type===9)aeroBlade(m,.9*w,h-.16,z+.04,.26,.043,c,mat);
-   if(type===10){for(const side of [-1,1])m.box(side*w*.55,h+.05,z+.14,.032,.11,.24,c,mat)}
- }else if(parts.wing>=3){
-   const z=tail-(parts.wing===4?.24:.12),base=topAt(z),h=base+wingRise+(parts.wing===3?.18:parts.wing===4?.65:parts.wing===5?.38:.10);
-   if(parts.wing===3||parts.wing===6){
-     // Ducktail / long flush lip.
-     const w=width*(parts.wing===3?.90:.99);
-     m.quad([-w,base,z-.19],[w,base,z-.19],[w,h,z+.16],[-w,h,z+.16],'ffffff',trimPaint);
-     m.quad([-w,h,z+.16],[w,h,z+.16],[w,h-.075,z+.22],[-w,h-.075,z+.22],'eeeeee',trimPaint);
-     for(const j of [-1,1])m.tri([j*w,base,z-.19],[j*w,h,z+.16],[j*w,base,z+.22],'ffffff',trimPaint)
-   }else{
-     // Swan-neck track wing / stacked rally wing.
-     for(const j of [-1,1]){
-       const x=j*width*.63;
-       m.tube([x,base,z-.04],[x,h+.10,z-.17],.043,.04,trim,0,6);
-       m.tube([x,h+.10,z-.17],[x,h,z+.12],.04,.035,trim,0,6);
-       aeroEndPlate(m,j*width,h,z,.46,.22,'ffffff',trimPaint)
-     }
-     aeroBlade(m,width,h,z,.39,.067,'ffffff',trimPaint);
-     if(parts.wing===5)aeroBlade(m,.925*width,h-.14,z+.022,.27,.045,'ffffff',trimPaint);
-   }
- }
+ const wingStart=m.data.length;
  if(parts.wing){
-   const wz=tail-.23;scalePart(m,wingStart,tuneValue(parts,'wingWidth')/100,1,tuneValue(parts,'wingDepth')/100,wz);
-   const ang=tuneValue(parts,'wingTilt')*PI/180,base=topAt(wz)+.18;
-   for(let i=wingStart;i<m.data.length;i+=12){const y=m.data[i+1]-base,z=m.data[i+2]-wz,ny=m.data[i+4],nz=m.data[i+5];m.data[i+1]=base+y*cos(ang)-z*sin(ang);m.data[i+2]=wz+y*sin(ang)+z*cos(ang);m.data[i+4]=ny*cos(ang)-nz*sin(ang);m.data[i+5]=ny*sin(ang)+nz*cos(ang);if(parts.wingMaterial===1&&m.data[i+9]===trimPaint)m.data[i+9]=25;if(parts.wingMaterial===2&&m.data[i+9]===trimPaint)m.data[i+9]=10;if(parts.wingMaterial===3&&m.data[i+9]===trimPaint)m.data[i+9]=accent}
+   const deck=(X,Z)=>{const q=panel(clamp(Z,nose+.02,tail-.002),1),a=abs(X);for(let k=8;k>4;k--)if(a<=q[k-1][0])return mix(q[k][1],q[k-1][1],clamp((a-q[k][0])/max(.001,q[k-1][0]-q[k][0])));return q[4][1]};
+   // Hatchbacks only have a short shelf behind the rear window.
+   const shelf=max(.045,tail-back-.03),mount=clamp(tail-.20,back+.05,tail-.055),s5=stations[5],s6=stations[6];
+   buildSpoiler(m,parts,{deck,edge:x=>endShape(x,tail),tail,shelf,mount,half:width,halfAt:widthAt,z:max(tail-.17,mount+.01),trim:trimPaint,accent,
+     roof:{w:s5[2],at:u=>[u*s5[2],s5[1]+crown*(1-u*u),s5[0]],glass:Z=>mix(s5[1],s6[1],clamp((Z-s5[0])/max(.01,s6[0]-s5[0])))}})
  }
  markVehiclePart(m,'wing',wingStart);
  if(parts.hood){
