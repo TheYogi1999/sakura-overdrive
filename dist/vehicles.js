@@ -84,6 +84,7 @@ function lampBezel(m,P,side,poly,body='222b35',inner='526675',direction=-1){
    m.tri(A(i,.86,.011),A(j,.86,.011),P(0,0,.011),inner,56,[n,n,n]);
  }
 }
+const lampSlant=[[-.50,-.30],[-.42,-.50],[.21,-.50],[.28,-.45],[.50,.40],[.46,.50],[-.42,.50],[-.50,.30]];
 const lampOct=[[-.50,-.27],[-.40,-.50],[.36,-.50],[.50,-.28],[.50,.27],[.40,.50],[-.36,.50],[-.50,.29]];
 // Headlight unit. Works in metres around the lamp centre (x outwards, y up) so
 // that round parts stay round on every car. d is the height above the nose:
@@ -171,6 +172,7 @@ const dist2D=(a,b)=>hypot(a[0]-b[0],a[1]-b[1]);
 function lampPattern(m,P,side,mode,front,poly=lampOct,tint=0,scale=1){
  if(front)return headOptic(m,P,side,mode,poly,tint,scale);
  const d=1,mat=11,col='ff3048',out=[];
+ if(mode===18)poly=lampSlant;
  lampBezel(m,P,side,poly,'301c25','572230',d);
  const quad=(x0,x1,y0,y1,c=col,material=mat,depth=.035)=>{
    const q=[P(x0,y0,depth),P(x1,y0,depth),P(x1,y1,depth),P(x0,y1,depth)];
@@ -217,6 +219,14 @@ function lampPattern(m,P,side,mode,front,poly=lampOct,tint=0,scale=1){
        if(lit)add((u0+u1)/2,(v0+v1)/2,clamp((u1-u0)*.32,.06,.12),.6)};
      lens(-.43,-.15,.02,.38,col,true);lens(-.15,.15,.02,.38,col,true);lens(.15,.43,.02,.38,col,true);
      lens(-.43,-.29,-.38,.02,'c9d0d2',false);lens(-.29,.01,-.38,.02,col,true);lens(.01,.27,-.38,.02,col,true);lens(.27,.43,-.38,.02,'c9782a',false);break}
+   case 18:{
+     // Slanted grid: upright at the inner end, leaning further with every column.
+     const cols=7,rows=3,U=(i,v)=>mix(-.42,mix(.20,.395,(v+.38)/.76),i/cols),V=j=>-.38+j*.76/rows;
+     for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+       const g=.010,b=V(j)+.022,t=V(j+1)-.022,q=[[U(i,b)+g,b],[U(i+1,b)-g,b],[U(i+1,t)-g,t],[U(i,t)+g,t]],u=(q[0][0]+q[1][0]+q[2][0]+q[3][0])/4,v=(b+t)/2,r0=rgb('ff2f3c'),r1=rgb('ff3fa6'),c=r0.map((x,k)=>mix(x,r1[k],i/(cols-1)));
+       for(let k=0;k<4;k++){const a=q[k],z=q[(k+1)%4],s=[[0,-1],[side,0],[0,1],[-side,0]][k];m.tri(P(...a,.026),P(...z,.026),P(u,v,.046),tone(c,[.70,.86,1.08,.92][k]),mat,Array(3).fill(norm([s[0]*.6,s[1]*.6,1])))}
+     }
+     for(const v of [-.25,.25])for(const i of [1.2,3.5,5.8])add(U(i,v),v,.09,.55);break}
    case 17:{
      const span=(a,b)=>hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]),su=span(P(-.5,0),P(.5,0)),sv=span(P(0,-.5),P(0,.5)),S=o=>lampOct.map(([u,v])=>[u*(.88-2*o/su),v*(.80-2*o/sv)]),A=S(0),B=S(.011),C=S(.014),flat=Array(4).fill([0,0,1]);
      const c=[max(...C.map(q=>q[0]))*su-.002,max(...C.map(q=>q[1]))*sv-.002,1],uv=q=>[side*q[0]*su,q[1]*sv];

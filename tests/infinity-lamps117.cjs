@@ -4,12 +4,12 @@ const env=vm.createContext({console,assert,localStorage:{getItem(){return JSON.s
 const read=f=>fs.readFileSync(path.join(__dirname,'../dist',f+'.js'),'utf8');
 for(const f of ['sim','race','replay','graphics','landscape','vehicles','camera'])vm.runInContext(read(f),env);
 const menu=read('menus'),count=k=>eval(menu.match(new RegExp(' '+k+":\\{name:'[^']+',labels:(\\[[^\\]]+\\])"))[1]).length;
-assert.equal(count('headlight'),17);assert.equal(count('taillight'),18);
+assert.equal(count('headlight'),17);assert.equal(count('taillight'),19);
 vm.runInContext(`{
 gpu={upload(m){return m},remove(){}};
-assert.equal(profile.cars[0].headlight,16);assert.equal(profile.cars[0].taillight,17);assert.equal(profile.cars[1].headlight,16);assert.equal(profile.cars[1].taillight,17);
+assert.equal(profile.cars[0].headlight,16);assert.equal(profile.cars[0].taillight,17);assert.equal(profile.cars[1].headlight,16);assert.equal(profile.cars[1].taillight,18);
 assert(isPopupLamp({headlight:14})&&isPopupLamp({headlight:15})&&!isPopupLamp({headlight:16})&&!isPopupLamp({}));
-for(const id of garageCars)for(const more of [{},{lampSize:tuneRanges.lampSize.max},{lampSize:tuneRanges.lampSize.min,bodyWidth:tuneRanges.bodyWidth.max}])for(const taillight of [16,17]){
+for(const id of garageCars)for(const more of [{},{lampSize:tuneRanges.lampSize.max},{lampSize:tuneRanges.lampSize.min,bodyWidth:tuneRanges.bodyWidth.max}])for(const taillight of [16,17,18]){
  const a=buildCar(id,{...standard(id),headlight:16,taillight,...more}),D=a.body.data,name=models[id].name+' '+taillight;let front=0,rear=0;
  for(let i=0;i<D.length;i+=12){for(let k=0;k<12;k++)assert(Number.isFinite(D[i+k]),name);if(D[i+9]!==123)continue;
   // Corner data stay inside the half sizes that the shader receives.
@@ -19,5 +19,5 @@ for(const id of garageCars)for(const more of [{},{lampSize:tuneRanges.lampSize.m
  for(const list of [a.frontEmitters,a.rearEmitters])for(const s of [-1,1]){const n=list.filter(e=>e.side===s).length;assert(n>=3&&n<=10,name+' emitters '+n)}
  assert(a.lampAnchors.length===2&&a.tailAnchors.length===2)
 }
-console.log('PASS infinity mirror front and rear and block tail lamps on '+garageCars.length+' cars, saved options valid');
+console.log('PASS infinity mirror front and rear and block and slanted tail lamps on '+garageCars.length+' cars, saved options valid');
 }`,env);
