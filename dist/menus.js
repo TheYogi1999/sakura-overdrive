@@ -320,8 +320,8 @@ const tuning={
  finish:{name:'Hauptmaterial',labels:['Glanz','Matt','Metallic','Chrom','Carbon','Farbwechsel'],cost:680,desc:'Reflexion und Oberfläche'},
  driveTrain:{name:'Antrieb',labels:['Serie','Allrad','Heck','Front'],cost:2200,desc:'Traktion und Driftverhalten'},
  gears:{name:'Getriebe',labels:['Serie','Kurz','Lang'],cost:1200,desc:'Beschleunigung oder Vmax'},
- headlight:{name:'Scheinwerfer',labels:['Serie','Segment LED','Warmgelb','Triple Beam','Dual Projektor','Pixel Array','L-DRL','Halo','Retro Rechteck','Durchgehendes Lichtband','Triple Projektor','Slash LED','Brow & Rings','Chevron','Klappscheinwerfer Rund','Klappscheinwerfer Dual'],cost:450,desc:'16 Gehäuse- und Leuchtmuster mit passgenauen Optiken'},
- taillight:{name:'Rücklichter',labels:['Serie','Segment LED','Outline','Triple Bar','Double Ring','Pixel Matrix','Blade LED','Smoked Strip','Retro 80s Segmente','Durchgehende Lightbar','Triple Round','Slash LED','Brow & Rings','Chevron','Single Round','Twin Block'],cost:450,desc:'Leuchtmuster'},
+ headlight:{name:'Scheinwerfer',labels:['Serie','Segment LED','Warmgelb','Triple Beam','Dual Projektor','Pixel Array','L-DRL','Halo','Retro Rechteck','Durchgehendes Lichtband','Triple Projektor','Slash LED','Brow & Rings','Chevron','Klappscheinwerfer Rund','Klappscheinwerfer Dual','Infinity Mirror'],cost:450,desc:'17 Gehäuse- und Leuchtmuster mit passgenauen Optiken'},
+ taillight:{name:'Rücklichter',labels:['Serie','Segment LED','Outline','Triple Bar','Double Ring','Pixel Matrix','Blade LED','Smoked Strip','Retro 80s Segmente','Durchgehende Lightbar','Triple Round','Slash LED','Brow & Rings','Chevron','Single Round','Twin Block','Retro Blockraster','Infinity Mirror'],cost:450,desc:'Leuchtmuster'},
  rallyLights:{name:'Rallye-Scheinwerfer',labels:['Ohne','2 Rundscheinwerfer','4 Rallye-Spots','6 Rallye-Spots'],cost:550,desc:'Zusatzleuchten an der Front'},
  roofLights:{name:'Offroad-Dachleuchten',labels:['Ohne','4 Rundspots','Doppel-Lightbar','6 LED-Module'],cost:650,desc:'Dachträger mit Zusatzscheinwerfern'},
  popupMode:{name:'Klappstellung',labels:['Ausgeklappt','Eingeklappt'],cost:0,desc:'Nur bei Klappscheinwerfern · eingeklappt mit schmalem Fahrlicht'},
@@ -657,7 +657,7 @@ function resetGameState(){
  player=spawn(pass.at(0));home();saveGame();tip(removed&&saveOK?'Spielstand zurückgesetzt.':'Spielstand im Arbeitsspeicher zurückgesetzt. Browser-Speicher nicht verfügbar.')
 }
 function togglePopupLights(){
- const t=profile.cars[player?.id];if(!t||t.headlight<14){tip('Nur mit montierten Klappscheinwerfern.');return}
+ const t=profile.cars[player?.id];if(!isPopupLamp(t)){tip('Nur mit montierten Klappscheinwerfern.');return}
  t.popupMode=t.popupMode===1?0:1;if(player.tune)player.tune.popupMode=t.popupMode;saveGame();note(t.popupMode?'Scheinwerfer eingeklappt':'Scheinwerfer ausgeklappt','Licht',1.7)
 }
 const menuActions={

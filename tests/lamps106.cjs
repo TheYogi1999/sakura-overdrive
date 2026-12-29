@@ -7,7 +7,7 @@ gpu={upload(m){return m},remove(){}};
 const part=(a,name)=>{const r=a.modules[name],out=[];if(r)for(let i=r.start;i<r.end;i++)out.push(a.body.data.slice(i*12,i*12+10));return out};
 for(let id=0;id<models.length;id++){
  const base=standard(id);
- for(const mode of [14,15,16]){
+ for(const mode of [14,15]){
    const open=buildCar(id,{...base,headlight:mode}),closed=buildCar(id,{...base,headlight:mode,popupMode:1});
    const up=part(open,'headlights'),down=part(closed,'headlights'),top=l=>max(...l.map(p=>p[1]));
    assert(top(up)-top(down)>.045,models[id].name+' '+mode+' rises '+(top(up)-top(down)));

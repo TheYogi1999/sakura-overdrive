@@ -1353,6 +1353,7 @@ function sightBlocked(a,b,apad=1.7,bpad=1.3){
  return false
 }
 // Kei cars have their own scale, tyres and collision size.
+const isPopupLamp=t=>t?.headlight===14||t?.headlight===15;
 const isKei=id=>id>=10&&id<=13,isPickup=id=>id===12||id===13;
 // Own designs added in v116. All sizes in metres, z runs from nose to tail.
 // w half width, fh/rh bonnet and boot height, nh/th nose and tail height,
@@ -1615,7 +1616,7 @@ try {
     for(const k of ['paint2','paint3'])t[k]=clamp(round(Number(t[k])||0),0,paints.length);
     for(const k of ['finish2','finish3'])t[k]=clamp(round(Number(t[k])||0),0,6);
     t.finish=clamp(round(Number(t.finish)||0),0,5);t.stickers=normalizeStickers(t.stickers);t.freePaint=old.paintUVVersion===2?normalizeFreePaint(t.freePaint):migratePaintUV(t.freePaint);t.paintUVVersion=2;t.windowColor=validHex(t.windowColor)?t.windowColor:"#293b4b";t.windowTint=clamp(Number(t.windowTint)||0,0,80);
-    for(const [k,n] of Object.entries({driveTrain:3,engineSwap:4,turbo:3,headlight:15,taillight:15,rallyLights:3,roofLights:3,popupMode:1,lampHousing:3,lampTint:4,lampPower:3,wing:16,rearLip:5,frontBrakeColor:brakePalette.length-1,rearBrakeColor:brakePalette.length-1,wingMaterial:3,kit:kitExtra.length-1,livery:12,rim:rimStyles.length-1,rimFinish:rimFinishes.length-1}))t[k]=clamp(round(Number(t[k])||0),0,n);
+    for(const [k,n] of Object.entries({driveTrain:3,engineSwap:4,turbo:3,headlight:16,taillight:17,rallyLights:3,roofLights:3,popupMode:1,lampHousing:3,lampTint:4,lampPower:3,wing:16,rearLip:5,frontBrakeColor:brakePalette.length-1,rearBrakeColor:brakePalette.length-1,wingMaterial:3,kit:kitExtra.length-1,livery:12,rim:rimStyles.length-1,rimFinish:rimFinishes.length-1}))t[k]=clamp(round(Number(t[k])||0),0,n);
     t.plateText=normalizePlateText(t.plateText);
     return t
   });

@@ -118,7 +118,7 @@ function headOptic(m,P,side,mode,poly,tint=0,scale=1){
    const S=[[-.5,.008],[-.34,.022],[-.12,.027],[.12,.027],[.34,.022],[.5,.008]],C=col||['8fbcd6','d8eefa','ffffff','d8eefa','8fbcd6'];
    for(let i=0;i<L-1;i++)for(let s=0;s<5;s++){const G=(j,q)=>Q(pts[j][0]+off[j][0]*S[q][0]*w,pts[j][1]+off[j][1]*S[q][0]*w,S[q][1]),v=j=>N(off[j][0]*(s-2)*.5,off[j][1]*(s-2)*.5);
      m.quad(G(i,s),G(i+1,s),G(i+1,s+1),G(i,s+1),C[s],lit?E:56,null,[v(i),v(i+1),v(i+1),v(i)])}
-   if(lit)for(let i=0;i<line.length-1;i++){const a=line[i],b=line[i+1],l=hypot(b[0]-a[0],b[1]-a[1]);if(l<.03)continue;const c=l>.26?2:1;for(let j=0;j<c;j++){const f=(j+.5)/c;add(mix(a[0],b[0],f),mix(a[1],b[1],f),clamp(l/c*.42+w*.4,.055,.12),weight)}}};
+   if(lit&&weight)for(let i=0;i<line.length-1;i++){const a=line[i],b=line[i+1],l=hypot(b[0]-a[0],b[1]-a[1]);if(l<.03)continue;const c=l>.26?2:1;for(let j=0;j<c;j++){const f=(j+.5)/c;add(mix(a[0],b[0],f),mix(a[1],b[1],f),clamp(l/c*.42+w*.4,.055,.12),weight)}}};
  const norm2=(a,b,s)=>{const x=(b[0]-a[0])*s,y=(b[1]-a[1])*s,l=hypot(x,y)||1;return [x/l,y/l]};
  // Bevelled LED tile with its own dark frame.
  const tile=(x0,x1,y0,y1,weight=.5,c='eef8ff',glow=true)=>{
@@ -151,7 +151,13 @@ function headOptic(m,P,side,mode,poly,tint=0,scale=1){
    case 11:for(const x of [-X*.50,X*.36])guide([[x-X*.42,-Y*.82],[x,Y*.72],[x+X*.32,Y*.72]],.026*k,.9);break;
    case 12:{const r=min(Y*.62,X*.27);guide([[-X,Y*.80],[X,Y*.80]],.020*k,.6);for(const x of [-1,0,1]){const c=x*min(X-r*1.15,r*2.5);halo(c,-Y+r*1.15,r,.010*k);projector(c,-Y+r*1.15,r*.50,.8)}break}
    case 13:guide([[-X,-Y*.80],[-X*.24,Y*.78],[X*.24,Y*.78],[X,-Y*.80]],.028*k,.8);guide([[-X*.56,-Y*.80],[-X*.10,Y*.18],[X*.10,Y*.18],[X*.56,-Y*.80]],.013*k,.3);break;
-   case 14:case 16:sealed(0,0,min(X,Y)*1.02);if(X>Y*1.5)for(const s of [-1,1])ribs(s>0?Y*1.22:-X,s>0?X:-Y*1.22,-Y*.70,Y*.70,'9fb1bd',56);break;
+   case 16:{
+     // Infinity mirror: one real light frame, the reflections come from the shader.
+     const loop=O.map((q,i)=>[q[0]-nor[i][0]*.028*k,q[1]-nor[i][1]*.028*k]),inner=O.map((q,i)=>[q[0]-nor[i][0]*.031*k,q[1]-nor[i][1]*.031*k]);const line=loop.reduce((l,q)=>{if(!l.length||dist2D(q,l.at(-1))>.020*k&&dist2D(q,l[0])>.020*k)l.push(q);return l},[]),mid=line[0].map((v,i)=>(v+line.at(-1)[i])/2);guide([mid,...line,mid],.011*k,0);
+     const c=[max(...inner.map(q=>q[0]))-.002,max(...inner.map(q=>q[1]))-.002,0],uv=q=>[-side*q[0],q[1]];
+     for(let i=0;i<n;i++){const a=inner[i],b=inner[(i+1)%n];m.quad(Q(a[0],a[1],.014),Q(b[0],b[1],.014),Q(0,0,.014),Q(0,0,.014),c,123,[...uv(a),...uv(b),0,0,0,0],Array(4).fill([0,0,-1]))}
+     for(const x of [-.62,0,.62])add(x*X,Y*.70,.095,.6);for(const x of [-.4,.4])add(x*X,-Y*.70,.085,.5);break}
+   case 14:sealed(0,0,min(X,Y)*1.02);if(X>Y*1.5)for(const s of [-1,1])ribs(s>0?Y*1.22:-X,s>0?X:-Y*1.22,-Y*.70,Y*.70,'9fb1bd',56);break;
    case 15:for(const s of [-1,1]){const x=s*X*.52,w=X*.45;tile(x-w,x+w,-Y*.88,Y*.88,0,'2b343c',false);ribs(x-w+.004,x+w-.004,-Y*.80,Y*.80,'e4f1fa',E,.024);ring(x,0,Y*.30,.033,0,.037,'ffffff',E,.3);add(x,0,.13,1)}break;
    default:tile(-X,X,-Y*.85,Y*.85,0,'2b2620',false);ribs(-X,X,-Y*.80,Y*.80,'c98a3c',56,.024)
  }
@@ -203,10 +209,22 @@ function lampPattern(m,P,side,mode,front,poly=lampOct,tint=0,scale=1){
    case 13: line(-.43,-.29,-.09,.29,.16);line(-.09,.29,.09,.29,.16);line(.09,.29,.43,-.29,.16);break;
    case 14: disc(0,0,.38,.39);bar(-.38,.38,-.40,-.31);break;
    case 15: for(const u of [-.23,.23]){bar(u-.18,u+.18,-.32,.32);quad(u-.12,u+.12,-.24,.24,'c85960',56,.042)}break;
-   case 16: disc(0,0,.40,.40);break;
+   case 16:{
+     // Block lamp: two courses of moulded lenses, laid like bricks.
+     const lens=(u0,u1,v0,v1,c,lit)=>{const e=.10*(v1-v0),g=.016,A=[[u0+g,v0+g],[u1-g,v0+g],[u1-g,v1-g],[u0+g,v1-g]],B=[[u0+g+e*.4,v0+g+e],[u1-g-e*.4,v0+g+e],[u1-g-e*.4,v1-g-e],[u0+g+e*.4,v1-g-e]],n=[[0,-1],[side,0],[0,1],[-side,0]],dim=tone(c,.62),k=lit?mat:56;
+       for(let i=0;i<4;i++){const j=(i+1)%4;m.quad(P(...A[i],.026),P(...A[j],.026),P(...B[j],.044),P(...B[i],.044),dim,k,null,Array(4).fill(norm([n[i][0],n[i][1],.8])))}
+       const ribs=max(3,round((u1-u0)/.045));for(let i=0;i<ribs;i++){const a=mix(B[0][0],B[1][0],i/ribs),b=mix(B[0][0],B[1][0],(i+1)/ribs),h=(a+b)/2;for(const [p,q,dp,dq,s] of [[a,h,.044,.048,-1],[h,b,.048,.044,1]])m.quad(P(p,B[0][1],dp),P(q,B[0][1],dq),P(q,B[2][1],dq),P(p,B[2][1],dp),s>0?tone(c,.88):c,k,null,Array(4).fill(norm([side*s*.45,0,1])))}
+       if(lit)add((u0+u1)/2,(v0+v1)/2,clamp((u1-u0)*.32,.06,.12),.6)};
+     lens(-.43,-.15,.02,.38,col,true);lens(-.15,.15,.02,.38,col,true);lens(.15,.43,.02,.38,col,true);
+     lens(-.43,-.29,-.38,.02,'c9d0d2',false);lens(-.29,.01,-.38,.02,col,true);lens(.01,.27,-.38,.02,col,true);lens(.27,.43,-.38,.02,'c9782a',false);break}
+   case 17:{
+     const span=(a,b)=>hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]),su=span(P(-.5,0),P(.5,0)),sv=span(P(0,-.5),P(0,.5)),S=o=>lampOct.map(([u,v])=>[u*(.88-2*o/su),v*(.80-2*o/sv)]),A=S(0),B=S(.011),C=S(.014),flat=Array(4).fill([0,0,1]);
+     const c=[max(...C.map(q=>q[0]))*su-.002,max(...C.map(q=>q[1]))*sv-.002,1],uv=q=>[side*q[0]*su,q[1]*sv];
+     for(let i=0;i<8;i++){const j=(i+1)%8;m.quad(P(...A[i],.036),P(...A[j],.036),P(...B[j],.036),P(...B[i],.036),'ff4358',mat,null,flat);m.quad(P(...C[i],.028),P(...C[j],.028),P(0,0,.028),P(0,0,.028),c,123,[...uv(C[i]),...uv(C[j]),0,0,0,0],flat)}
+     for(const u of [-.28,0,.28])add(u,.32,.10,.6);for(const u of [-.18,.18])add(u,-.32,.09,.5);break}
  }
  // Integrated amber reflector is deliberately not an always-on red/white source.
- if(mode!==9)quad(.34,.43,-.41,-.34,'a74c22',56,.024);
+ if(mode!==9&&mode<16)quad(.34,.43,-.41,-.34,'a74c22',56,.024);
  return out
 }
 function attachEmitters(m,front,side,items,scale=1,adjust=null){
@@ -812,7 +830,7 @@ function buildKeiPickup(id,t,low=false){
      const P=(u,v,off=0)=>{const x=bar?side*(u+.5)*w*.92:cx+side*u*lw,y=cy+v*(bar?.10:lh);return d<0?onFace(x,y,.020+off):[x,y,tail+.006+off]};
      if(low){const a=[P(-.5,-.5),P(.5,-.5),P(.5,.5),P(-.5,.5)],b=[P(-.42,-.38,.012),P(.42,-.38,.012),P(.42,.38,.012),P(-.42,.38,.012)];m.quad(...a,'27313a',0,null,Array(4).fill([0,0,d]));m.quad(...b,d<0?'effbff':'fc3d48',d<0?12:11,null,Array(4).fill([0,0,d]));continue}
      let optics;
-     if(d<0&&t.headlight>=14){
+     if(d<0&&isPopupLamp(t)){
        // On the short cowl between front panel and windscreen.
        const top=(X,Z)=>{const u=X/(w+.0),q=rows.at(-1),a=frontZ(u,q[2]),b=nose+base+.055*u*u;return mix(belt,cowlY,clamp((Z-a)/max(.01,b-a)))};
        const slim=(u,v,off=0)=>P(u*.86,v*.40,off),raised=popupLamp(m,side,side*(w-.215),nose+.135,.125,t.headlight,t.popupMode!==1,top,t.lampTint,shape.bodyScale,.80);
@@ -1216,7 +1234,7 @@ function buildCar(id,parts,police=false){
    const p=(u,v,d=0)=>{const X=x+side*u*w;return [X,y+v*h+u*slant,z+endShape(X,nose)-nose+u*sweep*.25-d]};
    const poly=parts.lampHousing===1?lampOct.map(([u,v])=>[u,v*.93]):parts.lampHousing===2?lampOct.map(([u,v])=>[u,v*.80]):parts.lampHousing===3?lampOct.map(([u,v])=>[u,v*(.85+.17*u)]):id===5||id===3||folded?lampOct:lampOct.map(([u,v])=>[u,v*(1-.20*max(0,u))]);
    let optics;
-   if(parts.headlight>=14){
+   if(isPopupLamp(parts)){
      // Bonnet height across the car, taken from the actual body section.
      const top=(X,Z)=>{const q=panel(clamp(Z,nose+.02,tail),1),a=abs(X);for(let k=8;k>5;k--)if(a<=q[k-1][0])return mix(q[k][1],q[k-1][1],clamp((a-q[k][0])/max(.001,q[k-1][0]-q[k][0])));return q[5][1]};
      const z0=nose+(id===5?.17:.15),px=side*min(abs(x),widthAt(z0+.1)-.125/shape.bodyScale-shoulder*.6);
