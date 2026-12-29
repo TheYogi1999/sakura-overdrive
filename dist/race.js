@@ -60,12 +60,28 @@ function currentWorldStatus(){
  const liveWeather=w.snow>.24?(w.extreme>.62?'Schneesturm':'Schnee'):w.rain>.20?(w.extreme>.65?'Sturmregen':w.storm>.36?'Gewitter':w.rain>.82?'Starkregen':w.cloud<.5?'Sonnenschauer':'Regen'):w.fog>.48?'Nebel':w.cloud>.45?'Wolkig':'Klar';
  return {weather:selectedWeather()?weatherNames[selectedWeather()]:liveWeather,time:String(floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0'),season:themes[profile.autoSeason?wrap(round(w.season),4):selectedSeason()],hour:h};
 }
+// Road surface and its state under the car, for the condition tile.
+const surfaceNames=['Asphalt','Schotter','Wiese'];
+function roadCondition(v){
+ const w=weatherState.wet||0,state=winterWeight()>.65?'snow':w>.35?'wet':w>.12?'damp':'dry';
+ return {state,text:state==='snow'&&v.ground===2?'Schnee':surfaceNames[v.ground]+' · '+{snow:'Schnee',wet:'Nass',damp:'Feucht',dry:'Trocken'}[state]}
+}
+function weatherSymbol(live=currentWorldStatus()){
+ const n=live.weather;
+ if(/Schnee/.test(n))return 'wxSnow';
+ if(n==='Gewitter'||n==='Sturmregen')return 'wxStorm';
+ if(n==='Sonnenschauer')return 'wxShower';
+ if(/regen/i.test(n))return 'wxRain';
+ if(/nebel/i.test(n))return 'wxFog';
+ if(n==='Wolkig')return 'wxCloud';
+ return live.hour<6||live.hour>=20?'wxNight':'wxClear'
+}
 const REPORT_KEY='sakura-world-reports-v1',REPORT_CATEGORIES=['Grafik / LOD','Straße / Karte','Kollision / Physik','NPC / Polizei','Sound','Sonstiges'];
 function readWorldReports(){try{const list=JSON.parse(localStorage.getItem(REPORT_KEY)||'[]');return Array.isArray(list)?list.filter(r=>r&&typeof r.id==='string'&&Number.isFinite(r.x)&&Number.isFinite(r.z)&&abs(r.x)<=WEDGE+100&&abs(r.z)<=WEDGE+100&&typeof r.comment==='string').slice(0,150):[]}catch(e){return []}}
 let worldReports=readWorldReports(),reportSequence=0;
 function makeReportDraft(p,source='Fahrzeug'){
  const x=clamp(p.x,-WEDGE,WEDGE),z=clamp(p.z,-WEDGE,WEDGE),n=nearest(x,z);
- return {id:'r-'+Date.now().toString(36)+'-'+(++reportSequence).toString(36),x,z,y:Number.isFinite(p.y)?p.y:driveHeight(x,z),heading:p.a||0,district:zone(x,z),road:n.r?.title||'',roadDistance:round(n.d||0),source,conditions:currentWorldStatus(),car:models[player.id]?.name||'',created:new Date().toISOString(),version:96,category:REPORT_CATEGORIES[0],radius:30,comment:''}
+ return {id:'r-'+Date.now().toString(36)+'-'+(++reportSequence).toString(36),x,z,y:Number.isFinite(p.y)?p.y:driveHeight(x,z),heading:p.a||0,district:zone(x,z),road:n.r?.title||'',roadDistance:round(n.d||0),source,conditions:currentWorldStatus(),car:models[player.id]?.name||'',created:new Date().toISOString(),version:97,category:REPORT_CATEGORIES[0],radius:30,comment:''}
 }
 function persistWorldReports(){try{localStorage.setItem(REPORT_KEY,JSON.stringify(worldReports));return true}catch(e){return false}}
 function clearAllWorldReports(){
@@ -88,7 +104,7 @@ function storeWorldReport(draft,comment,category,radius){
  const i=worldReports.findIndex(o=>o.id===r.id);if(i>=0)worldReports[i]=r;else if(worldReports.length<150)worldReports.push(r);else return null;
  return {report:r,persisted:persistWorldReports()};
 }
-function exportWorldReports(){return JSON.stringify({game:'Sakura Overdrive',schema:1,version:96,coordinateSystem:'Spielwelt, X/Z in Metern; Y Höhe',reports:worldReports},null,2)}
+function exportWorldReports(){return JSON.stringify({game:'Sakura Overdrive',schema:1,version:97,coordinateSystem:'Spielwelt, X/Z in Metern; Y Höhe',reports:worldReports},null,2)}
 function worldSelection(k){
  if(k==='weather')return selectedWeather();
  if(k==='season')return profile.autoSeason?0:1+selectedSeason();
