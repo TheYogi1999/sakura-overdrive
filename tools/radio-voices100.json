@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "actors": [
+    {
+      "actor": "traffic-control",
+      "speaker": "Traffic Control",
+      "provider": "OpenAI Sound / VoiceCaster",
+      "voice_id": "voice_vc_e73ffe29789c_c69773a15a9c42f5813bfa496681390f",
+      "seed": 1002101,
+      "rate": 1,
+      "seconds": 30,
+      "caption": {
+        "description": "Dry, single close-microphone spoken English. Professional and concise radio-report delivery, matter of fact with controlled urgency. Read each complete sentence independently, with a clear start and finish and silence between sentences. No music, effects, ambience or overlapping speech.",
+        "language": "en"
+      },
+      "rows": [
+        {
+          "start": 0.4,
+          "end": 4.9,
+          "group": "civilianImpact",
+          "text": "All units, collision with a civilian vehicle confirmed."
+        },
+        {
+          "start": 6.4,
+          "end": 10.9,
+          "group": "civilianImpact",
+          "text": "Patrol reports the suspect has hit a civilian car."
+        },
+        {
+          "start": 12.4,
+          "end": 16.9,
+          "group": "civilianImpact",
+          "text": "We have a confirmed collision involving civilian traffic."
+        },
+        {
+          "start": 18.4,
+          "end": 22.9,
+          "group": "civilianImpact",
+          "text": "The suspect has made contact with a civilian vehicle."
+        },
+        {
+          "start": 24.4,
+          "end": 28.9,
+          "group": "civilianImpact",
+          "text": "Civilian vehicle struck. Keep a watch on surrounding traffic."
+        }
+      ]
+    },
+    {
+      "actor": "traffic-supervisor",
+      "speaker": "Traffic Supervisor",
+      "provider": "OpenAI Sound / VoiceCaster",
+      "voice_id": "voice_vc_e73ffe29789c_106ea2dfe16240f69327b650461479ff",
+      "seed": 1002102,
+      "rate": 1,
+      "seconds": 30,
+      "caption": {
+        "description": "Dry, single close-microphone spoken English. Professional and concise radio-report delivery, matter of fact with controlled urgency. Read each complete sentence independently, with a clear start and finish and silence between sentences. No music, effects, ambience or overlapping speech.",
+        "language": "en"
+      },
+      "rows": [
+        {
+          "start": 0.4,
+          "end": 4.9,
+          "group": "civilianImpact",
+          "text": "Priority update. The suspect has hit a civilian vehicle hard."
+        },
+        {
+          "start": 6.4,
+          "end": 10.9,
+          "group": "civilianImpact",
+          "text": "Confirmed heavy collision involving a civilian car."
+        },
+        {
+          "start": 12.4,
+          "end": 16.9,
+          "group": "civilianImpact",
+          "text": "The suspect has struck civilian traffic with considerable force."
+        },
+        {
+          "start": 18.4,
+          "end": 22.9,
+          "group": "civilianImpact",
+          "text": "Serious impact with a civilian vehicle reported. Use caution."
+        },
+        {
+          "start": 24.4,
+          "end": 28.9,
+          "group": "civilianImpact",
+          "text": "We have a report of a heavy impact with civilian traffic."
+        }
+      ]
+    }
+  ]
+}
