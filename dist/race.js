@@ -81,7 +81,7 @@ function readWorldReports(){try{const list=JSON.parse(localStorage.getItem(REPOR
 let worldReports=readWorldReports(),reportSequence=0;
 function makeReportDraft(p,source='Fahrzeug'){
  const x=clamp(p.x,-WEDGE,WEDGE),z=clamp(p.z,-WEDGE,WEDGE),n=nearest(x,z);
- return {id:'r-'+Date.now().toString(36)+'-'+(++reportSequence).toString(36),x,z,y:Number.isFinite(p.y)?p.y:driveHeight(x,z),heading:p.a||0,district:zone(x,z),road:n.r?.title||'',roadDistance:round(n.d||0),source,conditions:currentWorldStatus(),car:models[player.id]?.name||'',created:new Date().toISOString(),version:103,category:REPORT_CATEGORIES[0],radius:30,comment:''}
+ return {id:'r-'+Date.now().toString(36)+'-'+(++reportSequence).toString(36),x,z,y:Number.isFinite(p.y)?p.y:driveHeight(x,z),heading:p.a||0,district:zone(x,z),road:n.r?.title||'',roadDistance:round(n.d||0),source,conditions:currentWorldStatus(),car:models[player.id]?.name||'',created:new Date().toISOString(),version:104,category:REPORT_CATEGORIES[0],radius:30,comment:''}
 }
 function persistWorldReports(){try{localStorage.setItem(REPORT_KEY,JSON.stringify(worldReports));return true}catch(e){return false}}
 function clearAllWorldReports(){
@@ -104,7 +104,7 @@ function storeWorldReport(draft,comment,category,radius){
  const i=worldReports.findIndex(o=>o.id===r.id);if(i>=0)worldReports[i]=r;else if(worldReports.length<150)worldReports.push(r);else return null;
  return {report:r,persisted:persistWorldReports()};
 }
-function exportWorldReports(){return JSON.stringify({game:'Sakura Overdrive',schema:1,version:103,coordinateSystem:'Spielwelt, X/Z in Metern; Y Höhe',reports:worldReports},null,2)}
+function exportWorldReports(){return JSON.stringify({game:'Sakura Overdrive',schema:1,version:104,coordinateSystem:'Spielwelt, X/Z in Metern; Y Höhe',reports:worldReports},null,2)}
 function worldSelection(k){
  if(k==='weather')return selectedWeather();
  if(k==='season')return profile.autoSeason?0:1+selectedSeason();
@@ -296,18 +296,31 @@ function resetCinematic(){cinematic=null;cinematicCooldown=0}
 function startCinematic(kind,target,impact,nx=0,nz=0){
  if(stage!=='drive'||!cinematicEnabled()||!target)return false;
  // A disabled pursuit unit takes priority over the player impact from the same crash.
- if(cinematic&&(kind!=='police'||cinematic.kind==='police'))return false;
- if(!cinematic&&cinematicCooldown>0)return false;
+ // A roadblock shot runs to its end; it only replaces the crash of the same hit.
+ if(kind==='block'){if(cinematic&&(cinematic.kind!=='crash'||cinematic.age>.12))return false}
+ else{
+   if(cinematic&&(kind!=='police'||cinematic.kind!=='crash'))return false;
+   if(!cinematic&&cinematicCooldown>0)return false
+ }
  const side=nx*cos(target.a)+nz*sin(target.a);
- cinematic={kind,target,impact,age:0,duration:kind==='police'?(target.flip?2.28:1.72):1.24,side:abs(side)>.1?sign(side):1,heading:target.a};
+ cinematic={kind,target,impact,age:0,duration:kind==='block'?1.75:kind==='police'?(target.flip?2.28:1.72):1.24,side:abs(side)>.1?sign(side):1,heading:target.a};
  cinematicCooldown=7;return true
+}
+// Slow motion at the first contact with a police roadblock, once per block.
+function roadblockCinematic(block,speed,nx=0,nz=0){
+ if(!block||block.filmed||speed<11)return false;
+ const lateral=localAt(block.point,player.x,player.z).s;
+ if(!startCinematic('block',player,speed,nx,nz))return false;
+ block.filmed=true;cinematic.heading=atan2(player.vx,-player.vz);
+ // Film from the open side towards the middle of the road.
+ cinematic.side=cos(cinematic.heading-block.point.a)*lateral>0?-1:1;return true
 }
 function advanceCinematic(dt){
  cinematicCooldown=max(0,cinematicCooldown-dt);
  if(!cinematic||!cinematicEnabled()||stage!=='drive'){cinematic=null;return 1}
  cinematic.age+=dt;
  if(cinematic.age>=cinematic.duration){cinematic=null;return 1}
- return mix(cinematic.kind==='police'?.26:.34,1,smooth(.62,.98,cinematic.age/cinematic.duration))
+ return mix(cinematic.kind==='block'?.20:cinematic.kind==='police'?.26:.34,1,smooth(.62,.98,cinematic.age/cinematic.duration))
 }
 function registerPlayerImpact(impact,nx=0,nz=0,reportImpact=true){
  if(!Number.isFinite(impact)||impact<7||stage!=='drive')return;
@@ -536,6 +549,7 @@ function barricadeTick(){
      const speed=hypot(v.vx,v.vz);if(speed<.8)continue;
      u.broken=true;u.block.brokenAt=elapsedSim;if(v===player)addBounty(200,'Sachschaden');
      const nx=-v.vx/speed,nz=-v.vz/speed,loss=min(speed*.09,2.2);
+     if(v===player)roadblockCinematic(u.block,speed,nx,nz);
      v.vx+=nx*loss;v.vz+=nz*loss;v.speed=max(0,(v.speed||0)-loss);
      if(v===player&&speed>9){v.hit=max(v.hit||0,.16);registerPlayerImpact?.(min(5,speed*.13),nx,nz)}
      if(typeof emitRoadsideBreak==='function')emitRoadsideBreak(u,v,speed,nx,nz);
@@ -828,7 +842,10 @@ function collidePlayerCars(v){
    }
    if(o.police){
      const h=strongest;if(h.impact>3)o.shovedAt=elapsedSim;
-     if(o.roadblock&&h.impact>2.8)o.blockHitAt=elapsedSim;
+     if(o.roadblock&&h.impact>2.8){
+       o.blockHitAt=elapsedSim;
+       if(h.impact>7)roadblockCinematic(race?.roadblocks?.find(b=>b.members.includes(o)),max(v.speed||0,h.impact),h.nx,h.nz)
+     }
      if(o.wreck&&policeFlipImpact(o,h))startPoliceFlip(o,h);
      else damagePolice(o,h.impact,true,h)
    }
