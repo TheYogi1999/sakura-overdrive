@@ -1066,3 +1066,24 @@ body.touch #signalControls button{width:35px;height:31px}
 @media(max-width:700px),(max-height:575px){#engineCondition{width:34px}#enginePercent{display:none}}
 @media(max-height:575px){#worldReadout{margin-top:3px;padding-top:4px;row-gap:1px}#status #wanted{margin-top:3px}}
 @media(prefers-reduced-motion:reduce){#engineCondition .engineShape{animation:none!important}}
+
+/* Pursuit row: real-time clock, disabled police cars, bounty. */
+#pursuitStats{display:grid;grid-template-columns:auto auto 1fr;align-items:center;gap:10px;margin-top:6px;font-size:12px;color:#dbe7ee}
+#pursuitStats[hidden]{display:none}
+#pursuitStats span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+#pursuitStats svg{width:14px;height:14px}
+#pursuitStats b{font-weight:700;font-variant-numeric:tabular-nums}
+#pursuitTime{min-width:4ch}
+#pursuitStats .bounty{justify-self:end;color:#ffc95c}
+#pursuitStats .bounty b{font:700 17px/1 Track;letter-spacing:.01em}
+#status #wanted{position:relative;top:auto;left:auto}
+#bountyFlash{position:absolute;left:calc(100% + 22px);bottom:0;padding:5px 9px;border-radius:7px;background:#1b1420e0;border:1px solid #ffc95c66;color:#ffd98a;font-size:12px;font-weight:700;white-space:nowrap}
+#bountyFlash[hidden]{display:none}
+@media(max-width:700px),(max-height:575px){#pursuitStats{gap:7px;margin-top:4px;font-size:10px}#pursuitStats svg{width:12px;height:12px}#pursuitStats .bounty b{font-size:14px}#bountyFlash{font-size:10px;padding:3px 7px;left:calc(100% + 15px)}}
+@media(max-height:575px){#bountyFlashLabel{display:none}}
+/* Low phone screens: distance and credits give way during a pursuit. */
+@media(max-height:575px){#status:has(#wanted:not([hidden])) #metrics{display:none}}
+.pursuitRecords{display:grid;gap:4px;margin:0 0 12px;padding:8px 11px;border:1px solid #ffc95c44;border-radius:8px;background:#ffc95c12;font-size:.8rem;color:#dbe7ee}
+.pursuitRecords div{display:flex;flex-wrap:wrap;gap:3px 13px;font-variant-numeric:tabular-nums}
+.pursuitRecords b{color:#ffc95c;min-width:5.6em}
+#notice small{white-space:pre-line}
