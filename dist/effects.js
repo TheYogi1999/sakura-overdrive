@@ -175,17 +175,19 @@ function emitCrashSparks(v,impact,nx=0,nz=0,wreck=false){
  }
 }
 const exhaustTune=v=>v.tune||(v===player?profile.cars[v.id]:standard(v.id));
+// World direction of the exhaust stream; side pipes blow outwards and back.
+function exhaustFlow(ex,side,a){const s=sin(a),c=cos(a),x=side*ex.dx;return [c*x-s*ex.dz,s*x+c*ex.dz]}
 function exhaustPoint(v,side){
  const t=exhaustTune(v),ex=exhaustDimensions(v.id,t),body=vehicleBodyFrame(v);
- return vehicleAnchor(v,[side*ex.x,ex.y,ex.z+.015],body)
+ return vehicleAnchor(v,[side*(ex.x+ex.dx*.015),ex.y,ex.z+ex.dz*.015],body)
 }
 function exhaustBurst(v,boost=false){
  const ex=exhaustDimensions(v.id,exhaustTune(v));
  for(const side of [-1,1]){
-   const p=exhaustPoint(v,side),a=v.a;
-   const end=[p[0]-sin(a)*(.55+.22*ex.size),p[1]+.06,p[2]+cos(a)*(.55+.22*ex.size)];
+   const p=exhaustPoint(v,side),[fx,fz]=exhaustFlow(ex,side,v.a),reach=.55+.22*ex.size;
+   const end=[p[0]+fx*reach,p[1]+.06,p[2]+fz*reach];
    exhaustFlashes.push({p,end,t:0,l:boost?.18:.115,size:ex.size,boost});
-   debris.push({p:[...end],c:boost?'b0c4dd':'b5b0bb',t:0,l:randRange(.45,.85),r:.12*ex.size,vx:v.vx*.65-sin(a)*2,vz:v.vz*.65+cos(a)*2,vy:.32,turn:ash()-.5,phase:ash()*TAU,power:.71})
+   debris.push({p:[...end],c:boost?'b0c4dd':'b5b0bb',t:0,l:randRange(.45,.85),r:.12*ex.size,vx:v.vx*.65+fx*2,vz:v.vz*.65+fz*2,vy:.32,turn:ash()-.5,phase:ash()*TAU,power:.71})
  }
  if(exhaustFlashes.length>18)exhaustFlashes.splice(0,exhaustFlashes.length-18);
  if(v===player)playSfx(boost?'turbo-pop':exhaustTune(v).exhaust===2?'backfire-double':'backfire',boost?.35:.45,randRange(.93,1.08),v)
@@ -203,8 +205,8 @@ function updateExhaust(v,dt,snow){
  const rate=(v===player?1:.36)*(effectiveBudget()>=2?.6:1)*(2+gas*5+snow*5+(v.boosting?3:0));
  q.carry+=dt*rate;
  for(let n=min(4,floor(q.carry));n>0;n--){q.carry--;q.side=-q.side;
-   const p=exhaustPoint(v,q.side),a=v.a,ex=exhaustDimensions(v.id,exhaustTune(v));
-   debris.push({p,c:snow>.3?'e0e7ef':'b5b8c0',t:0,l:randRange(.45,.93),r:(.075+gas*.045)*ex.size,vx:v.vx*.72-sin(a)*1.4+randRange(-.15,.15),vz:v.vz*.72+cos(a)*1.4+randRange(-.15,.15),vy:randRange(.17,.48),turn:randRange(-1,1),phase:ash()*TAU,power:.24+gas*.12+snow*.15})
+   const p=exhaustPoint(v,q.side),ex=exhaustDimensions(v.id,exhaustTune(v)),[fx,fz]=exhaustFlow(ex,q.side,v.a);
+   debris.push({p,c:snow>.3?'e0e7ef':'b5b8c0',t:0,l:randRange(.45,.93),r:(.075+gas*.045)*ex.size,vx:v.vx*.72+fx*1.4+randRange(-.15,.15),vz:v.vz*.72+fz*1.4+randRange(-.15,.15),vy:randRange(.17,.48),turn:randRange(-1,1),phase:ash()*TAU,power:.24+gas*.12+snow*.15})
  }
 }
 function updateHeadlightDust(dt){
@@ -671,14 +673,17 @@ function carGlow(v,emit,cam){
    }
    if(rear>.12){
      for(const e of anchors.rearEmitters)if(e.side===side)emit(e.p,'ff163e',e.size*(1.25+v.braking*.45),(.52+night*.52+v.braking*.40)*rear*e.strength*min(1,e.weight+.25),120,.008);
-     if((v.boostVisual||0)>.05){
-       const k=v.boostVisual,ex=exhaustDimensions(v.id,exhaustTune(v)),p=vehicleAnchor(v,[ex.x*side,ex.y,ex.z+.04]),q=vehicleAnchor(v,[ex.x*side,ex.y+.04,ex.z+.84+.10*sin(wall*31+side)]);
-       emit(p,'27baff',.33,.86*k,80,.015);emit(q,'7746ff',.31,.48*k,80,.012);
-       emit(p.map((n,i)=>mix(n,q[i],.34)),'d6f8ff',.19,.86*k,80,.012)
-     }
    }else if(rear<-.23){
      const color=lampColor(v.tune).map(c=>round(clamp(c)*255).toString(16).padStart(2,'0')).join('');
      for(const e of anchors.frontEmitters)if(e.side===side)emit(e.p,color,e.size*1.35,(night*.78+.11)*e.strength*min(1,e.weight+.25),120,.008)
+   }
+   if((v.boostVisual||0)>.05){
+     const k=v.boostVisual,ex=exhaustDimensions(v.id,exhaustTune(v)),reach=.84+.10*sin(wall*31+side),p=vehicleAnchor(v,[side*(ex.x+ex.dx*.04),ex.y,ex.z+ex.dz*.04]),q=vehicleAnchor(v,[side*(ex.x+ex.dx*reach),ex.y+.04,ex.z+ex.dz*reach]);
+     // Side flames show from every angle on which their own flank is visible.
+     if(ex.side?side*sin(v.a-a)<.35:rear>.12){
+       emit(p,'27baff',.33,.86*k,80,.015);emit(q,'7746ff',.31,.48*k,80,.012);
+       emit(p.map((n,i)=>mix(n,q[i],.34)),'d6f8ff',.19,.86*k,80,.012)
+     }
    }
    if(v.police&&!v.patrol)emit(policeBeaconAnchor(v,side,v.frame),side>0?'ff1245':'206aff',1.4,policeBeaconPulse(side),150,.035)
  }
@@ -694,14 +699,15 @@ function buildBoostJets(vehicles,at=wall,m=new Mesh()){
    const ex=exhaustDimensions(v.id,exhaustTune(v)),speed=clamp(v.speed/58);
    const len=(1.0+.93*speed)*ex.size*(.55+.45*k);
    for(const side of [-1,1]){
-     const pulse=.92+.08*sin(at*38+side*.65),root=deformVehiclePoint([side*ex.x,ex.y,ex.z+.045],v.damage||0,damageZones(v));
+     const pulse=.92+.08*sin(at*38+side*.65),root=deformVehiclePoint([side*(ex.x+ex.dx*.045),ex.y,ex.z+ex.dz*.045],v.damage||0,damageZones(v));
      for(const [scale,reach,color,opacity] of [[1.0,1.0,'5538ff',.54],[.68,.80,'168fff',.90],[.28,.52,'e5faff',.98]]){
        const L=len*reach*pulse,r=ex.size*.14*scale;
        for(let plane=0;plane<2;plane++){
          const angle=plane*PI/2+.28*sin(at*9);
          const p=(t,sign)=>{
            const spread=r*(.72+.50*sin(t*PI))*(1-t*.95),bend=sin(at*26-t*8+side)*.035*t;
-           return transform(v.frame,[root[0]+cos(angle)*spread*sign+bend,root[1]+sin(angle)*spread*sign+.028*t,root[2]+L*t])
+           const across=cos(angle)*spread*sign+bend;
+           return transform(v.frame,[root[0]+across*ex.dz+side*ex.dx*L*t,root[1]+sin(angle)*spread*sign+.028*t,root[2]-side*across*ex.dx+ex.dz*L*t])
          };
          for(let i=0;i<segments;i++){
            const t=i/segments,u=(i+1)/segments;
@@ -1571,7 +1577,7 @@ function requestEngineBank(family){
  const ctx=soundCtx,record={buffer:null,failed:false};engineBankCache.set(family,record);
  // Single asset request per selected family; failures keep the proven old
  // sound for this session and do not trigger a request on every audio frame.
- record.promise=Promise.resolve().then(()=>fetch('assets/engine-banks/'+family+'.wav?v=118')).then(res=>{
+ record.promise=Promise.resolve().then(()=>fetch('assets/engine-banks/'+family+'.wav?v=119')).then(res=>{
    if(!res.ok)throw Error('Engine bank unavailable');return res.arrayBuffer()
  }).then(bytes=>ctx.decodeAudioData(bytes)).then(buffer=>{
    if(!buffer||!Number.isFinite(buffer.duration)||buffer.duration+.001<playerEngineBanks[family][3]/engineBankRate)throw Error('Engine bank incomplete');

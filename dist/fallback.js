@@ -367,7 +367,7 @@ class CanvasRenderer {
    if(!shop&&!cam.hide&&v.boostVisual>.025){
      const e=exhaustDimensions(v.id,exhaustTune(v)),k=v.boostVisual;
      for(const side of [-1,1]){
-       const p=pt(...vehicleAnchor(v,[side*e.x,e.y,e.z+.06])),q=pt(...vehicleAnchor(v,[side*e.x,e.y+.04,e.z+(1.0+v.speed*.02)*e.size*k]));
+       const p=pt(...vehicleAnchor(v,[side*(e.x+e.dx*.06),e.y,e.z+e.dz*.06])),q=pt(...vehicleAnchor(v,[side*(e.x+e.dx*(1.0+v.speed*.02)*e.size*k),e.y+.04,e.z+e.dz*(1.0+v.speed*.02)*e.size*k]));
        if(p&&q){g.save();g.lineCap='round';for(const [c,w0] of [['#6947f7',12],['#32a9ff',7],['#e4faff',3]]){g.globalAlpha=.74*k;g.strokeStyle=c;g.lineWidth=max(.6,w0*h/720);g.beginPath();g.moveTo(p[0],p[1]);g.lineTo(q[0],q[1]);g.stroke()}g.restore()}
      }
    }

@@ -46,11 +46,59 @@ const exhaustStyles=[
  {shape:'rect',x:.61,w:.155,h:.076,y:.25},
  {shape:'oval',x:.67,w:.145,h:.087,y:.25},
  {shape:'twin',x:.58,w:.066,h:.066,y:.25},
- {shape:'center',x:.22,w:.175,h:.072,y:.24}
+ {shape:'center',x:.22,w:.175,h:.072,y:.24},
+ // Side exits: ahead of the rear wheel, full-length pipe, behind the front wheel.
+ {shape:'round',side:'rear',w:.062,h:.062,y:.205,dx:.74},
+ {shape:'round',side:'rear',w:.047,h:.047,y:.205,dx:.74,offsets:[-.062,.062]},
+ {shape:'rect',side:'rear',w:.105,h:.050,y:.205,dx:.74},
+ {shape:'round',side:'long',w:.054,h:.054,y:.185,dx:.70},
+ {shape:'round',side:'front',w:.038,h:.038,y:.215,dx:.80,offsets:[-.098,0,.098]}
 ];
 function exhaustDimensions(id,t){
  const tail=[2.245,2.03,2.356,1.91,2.085,2.18,2.125,2.23,1.96,2.26,1.68,1.67,1.70,1.70,...Object.values(newCars).map(d=>d.tail)][id],shape=vehicleShape(id,t),style=exhaustStyles[t.exhaust]||exhaustStyles[0];
- return {x:style.x*shape.bodyScale,y:style.y,z:tail+(t.exhaust?.197*tuneValue(t,'exhaustLength')/100:.115),size:t.exhaust?tuneValue(t,'exhaustDiameter')/100:1}
+ if(style.side){const e=sideExhaust(id,t);return {x:e.x*shape.bodyScale,y:e.y,z:e.z,size:tuneValue(t,'exhaustDiameter')/100*style.w/.075,side:true,dx:e.dx,dz:e.dz}}
+ return {dx:0,dz:1,x:style.x*shape.bodyScale,y:style.y,z:tail+(t.exhaust?.197*tuneValue(t,'exhaustLength')/100:.115),size:t.exhaust?tuneValue(t,'exhaustDiameter')/100:1}
+}
+// Outlet of a side exhaust before the body width factor: sill outline of the
+// car including its kit, clear of the wheel arches. dx/dz is the flow direction.
+function sideExhaust(id,t){
+ const style=exhaustStyles[t.exhaust],shape=vehicleShape(id,t),ext=kitExtension(id,t),half=shape.width/shape.bodyScale-ext,wb=models[id].base*.5,truck=isPickup(id),skirt=truck&&(ext||id!==12);
+ const face=truck?half+(skirt?.025+ext*.65:-.045):style.side==='long'?half-.020+ext*.36:half-.030+max(0,ext-.09)*.45;
+ const L=tuneValue(t,'exhaustLength')/100,dx=style.dx,dz=sqrt(1-dx*dx),k=tuneValue(t,'exhaustDiameter')/100,arch=.445*(truck?.92:1);
+ const reach=style.side==='long'?.075:.030+.028*L,spread=(style.offsets?abs(style.offsets[0]):0)+style.w*k;
+ const front=-wb+arch*shape.frontWheelScale+.10,rear=wb-arch*shape.rearWheelScale-.10;
+ return {x:face+reach,y:style.y,z:style.side==='front'?front+spread+.06:rear-spread-.02,front:front+.06,face,dx,dz,k}
+}
+// Polished tip in any horizontal direction, cut towards the body side.
+function sideTip(m,o,side,dx,dz,len,w,h,kind,color,cut=.7){
+ const n=kind==='rect'?8:24,d=[side*dx,0,dz],R=[side*dz,0,-dx],oct=[[1,.76],[.76,1],[-.76,1],[-1,.76],[-1,-.76],[-.76,-1],[.76,-1],[1,-.76]];
+ const P=(i,k,back)=>{const a=i*TAU/n,[u,v]=kind==='rect'?oct[i%n]:[cos(a),sin(a)],s=-back-(back<len?u*w*k*dz/dx*cut:0);return [o[0]+R[0]*u*w*k+d[0]*s,o[1]+v*h*k,o[2]+R[2]*u*w*k+d[2]*s]};
+ const N=(i,s)=>{const a=(i+.5)*TAU/n;return norm([R[0]*cos(a)*s,sin(a)*s,R[2]*cos(a)*s])};
+ for(let i=0;i<n;i++){const j=i+1;
+   m.quad(P(i,.94,len),P(j,.94,len),P(j,1,0),P(i,1,0),color,10,null,Array(4).fill(N(i,1)));
+   m.quad(P(i,1,0),P(j,1,0),P(j,.80,.004),P(i,.80,.004),'d2d8de',10,null,Array(4).fill(norm([side,.1,dz*.4])));
+   m.quad(P(i,.80,.004),P(j,.80,.004),P(j,.78,.10),P(i,.78,.10),'3f454c',0,null,Array(4).fill(N(i,-1)));
+   m.tri(P(i,.78,.10),P(j,.78,.10),[o[0]-d[0]*.10,o[1],o[2]-d[2]*.10],'070911',0)}
+}
+function buildSideExhaust(m,id,t){
+ const s=exhaustStyles[t.exhaust],e=sideExhaust(id,t),w=s.w*e.k,h=s.h*e.k,steel='aab3bb',long=s.side==='long';
+ for(const side of [-1,1]){
+   for(const q of s.offsets||[0]){
+     const o=[side*(e.x-(s.offsets?.004*abs(q)/.06:0)),e.y,e.z+q],len=long?.15:.20;
+     sideTip(m,o,side,e.dx,e.dz,len,w,h,s.shape,s.side==='front'?'8794b8':steel,long?.5:.7);
+     if(!long)m.tube([o[0]-side*e.dx*len,o[1],o[2]-e.dz*len],[o[0]-side*(e.dx*len+.22),o[1]-.01,o[2]-e.dz*len-.06],min(w,h)*.80,min(w,h)*.80,'5b646b',10,10,false)
+   }
+   if(long){
+     // Pipe along the sill with a slotted heat shield, collectors and brackets.
+     const X=side*(e.face+.014),y=e.y,r=.047*e.k,z0=e.front+.02,z1=e.z-e.dz*.15,E=[side*(e.x-e.dx*.15),y,z1];
+     m.tube([side*(e.face-.16),y+.03,z0-.02],[X,y,z0+.10],r*.86,r,steel,10,14,false);m.tube([X,y,z0+.09],[X,y,z1-.09],r,r,steel,10,18,false);m.tube([X,y,z1-.10],E,r,w*.94,steel,10,18,false);
+     for(const z of [z0+.11,z1-.11])m.tube([X,y,z-.016],[X,y,z+.016],r*1.16,r*1.16,'7d868e',10,18);
+     const a0=z0+.17,a1=z1-.17,R=r*1.20,A=(k,z)=>{const a=mix(-.75,1.35,k/5);return [X+side*cos(a)*R,y+sin(a)*R,z]};
+     for(let k=0;k<5;k++){const a=mix(-.75,1.35,(k+.5)/5);m.quad(A(k,a0),A(k+1,a0),A(k+1,a1),A(k,a1),'c3cad0',10,null,[k,k+1,k+1,k].map(j=>{const b=mix(-.75,1.35,j/5);return [side*cos(b),sin(b),0]}))}
+     const slots=max(4,round((a1-a0)/.075));for(let i=0;i<slots;i++){const z=mix(a0,a1,(i+.5)/slots),q=(a,b)=>[X+side*cos(a)*R*1.03,y+sin(a)*R*1.03,z+b];m.quad(q(.02,-.012),q(.02,.012),q(.62,.026),q(.62,.002),'15191d',0,null,Array(4).fill(norm([side,.3,0])))}
+     for(const k of [.15,.85]){const z=mix(a0,a1,k);m.box(side*(e.face-.05),y+.012,z,.15,.022,.030,'3a4249',10)}
+   }
+ }
 }
 function customTip(m,x,y,start,end,w,h,kind,color){
  const square=kind==='square'||kind==='rect'||kind==='center',n=square?8:28;
@@ -910,7 +958,8 @@ function buildKeiPickup(id,t,low=false){
    });
    // Pipe runs back below the bumper from the frame.
    const exhaustStart=m.data.length,e=exhaustDimensions(id,t),ex=exhaustStyles[t.exhaust]||exhaustStyles[0],size=t.exhaust?1:.72;
-   for(const side of t.exhaust||!work?[-1,1]:[1]){const x=side*e.x/shape.bodyScale*(t.exhaust?1:.80),y=t.exhaust?e.y:.205;m.tube([x*.9,y,tail-.62],[x,y,tail-.10],.030,.030,'5b646b',10,8);customTip(m,x,y,tail-.16,e.z-(t.exhaust?0:.045),ex.w*e.size*size,ex.h*e.size*size,ex.shape,'a5b2ba')}
+   if(ex.side)buildSideExhaust(m,id,t);
+   else for(const side of t.exhaust||!work?[-1,1]:[1]){const x=side*e.x/shape.bodyScale*(t.exhaust?1:.80),y=t.exhaust?e.y:.205;m.tube([x*.9,y,tail-.62],[x,y,tail-.10],.030,.030,'5b646b',10,8);customTip(m,x,y,tail-.16,e.z-(t.exhaust?0:.045),ex.w*e.size*size,ex.h*e.size*size,ex.shape,'a5b2ba')}
    markVehiclePart(m,'exhaust',exhaustStart)
  }else{
    for(const side of [-1,1])m.box(side*(w+.045),cowlY+.05,A.z+.03,.25,.10,.07,work?'3a4249':white,work?0:paint)
@@ -1623,7 +1672,8 @@ function buildCar(id,parts,police=false){
  markVehiclePart(m,'frontLip',splitterStart);
  addRearLip(m,parts,tail,widthAt(tail),endShape,kitFit[id][3]);
  const customExhaustStart=m.data.length;
- if(parts.exhaust){
+ if(exhaustStyles[parts.exhaust]?.side)buildSideExhaust(m,id,parts);
+ else if(parts.exhaust){
    const e=exhaustStyles[parts.exhaust]||exhaustStyles[1],scale=tuneValue(parts,"exhaustDiameter")/100,end=H+.197*tuneValue(parts,"exhaustLength")/100;
    for(const side of [-1,1]){
      const xs=e.shape==='twin'?[side*(e.x-.073),side*(e.x+.073)]:[side*e.x];

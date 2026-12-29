@@ -330,7 +330,7 @@ const tuning={
  lampPower:{name:'Lichtleistung',labels:['Gedimmt','Serie','Sport','High Beam'],cost:320,desc:'Helligkeit und Leuchtweite'},
  hood:{name:'Motorhaube',labels:['Serie','Lüftungsschlitze','Scoop','Doppel-Scoop','Power Dome','Flachkanäle','Renn-Auslass','Carbon-Haube','Rallye','Shaker','Kompressor','Turbo-Durchbruch'],cost:560,desc:'Lufteinlässe, Auslässe und Motoraufbauten'},
  splitter:{name:'Frontlippe',labels:['Ohne','Sport','Racing'],cost:620,desc:'Splitter und Aero-Finnen'},
- exhaust:{name:'Auspuff',labels:['Serie','Sport Rund','Titan Rund','Quadratisch','Rechteckig','Oval','Vierfach','Mitte Racing'],cost:470,desc:'Endrohre'},
+ exhaust:{name:'Auspuff',labels:['Serie','Sport Rund','Titan Rund','Quadratisch','Rechteckig','Oval','Vierfach','Mitte Racing','Seitlich Rund','Seitlich Doppelrohr','Seitlich Eckig','Sidepipes','Seitlich Renn-Dreier'],cost:470,desc:'Endrohre hinten oder an der Seite'},
  neon:{name:'Unterbodenlicht',labels:['Pink','Cyan','Violett','Orange','Grün','Aus'],cost:400,colors:neons}
 };
 const tabs=[['engineSwap','turbo','engine','brakes','susp','boost','gears','driveTrain'],['rim','rimFinish','tyre','frontBrakeColor','rearBrakeColor','wing','wingMaterial'],['livery','paint','finish','paint2','finish2','paint3','finish3','neon'],['kit','hood','splitter','rearLip','exhaust','headlight','popupMode','lampHousing','lampTint','lampPower','rallyLights','roofLights','taillight'],[],[]];
@@ -390,7 +390,7 @@ function previewPart(k,value){
  preview[k]=n;if(zone>=0)preview[customKeys[zone]]='';if(k==='neon')preview.customNeon='';
  garageView.tune=preview;garageView.spec=spec(shopModel,preview);
  if(['headlight','popupMode','rallyLights','roofLights','lampHousing','lampSize','lampTint','lampPower','hood','splitter'].includes(k))previewAngle=PI;
- else if(['taillight','wing','wingMaterial','rearLip','exhaust'].includes(k))previewAngle=.20;
+ else if(['taillight','wing','wingMaterial','rearLip','exhaust'].includes(k))previewAngle=k==='exhaust'&&exhaustStyles[n]?.side?1.15:.20;
 }
 function closeLiveSelect(){
  if(!liveSelect)return;
