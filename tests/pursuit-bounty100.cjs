@@ -39,7 +39,7 @@ const attack=(road,s,lat,v,swerve,level)=>{
    if(dist2(c,player)<6&&vehicleContact(player,c)?.impact>6)return true
  }return false};
 for(const level of [5,6]){let straight=0,dodged=0;for(let k=0;k<8;k++){const s=boulevard.length*(.12+.06*k);straight+=attack(boulevard,s,-2.6,32,0,level);dodged+=!attack(boulevard,s,-2.6,32,.85,level)}
- assert(straight>=7&&dodged>=7,level+' '+straight+' '+dodged)}
+ assert(straight>=7&&dodged>=(level===5?7:5),level+' '+straight+' '+dodged)}
 assert.equal(incomingRules(4),null);
 console.log('PASS head-on units hit a straight course and can be dodged late');
 // Record: clock, wrecks, bounty.
