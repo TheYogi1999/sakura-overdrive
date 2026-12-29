@@ -1860,7 +1860,7 @@ function renderTruck(v,shadow){
 }
 function renderHelicopter(cam,shadow){
  const h=helicopter;if(!h||dist2(h,player)>(shadow?100:430))return;
- const a=utilityModels(),f=matrix(h.x,h.y,h.z,h.a,1.15);
+ const a=utilityModels(),f=mul(matrix(h.x,h.y,h.z,h.a,1.15),mul(Xrot(h.pitch||0),Zrot(h.roll||0)));
  if(!shadow&&gpu.loc.uSiren!=null)gpu.gl.uniform1f(gpu.loc.uSiren,1);
  gpu.draw(a.heli,f);gpu.draw(a.rotor,mul(f,matrix(...AIR_ONE_ROTOR,h.rotor)));gpu.draw(a.tailRotor,mul(f,mul(matrix(...AIR_ONE_TAIL),Xrot(h.rotor*2.6))));
  if(!shadow&&gpu.loc.uSiren!=null)gpu.gl.uniform1f(gpu.loc.uSiren,0);
