@@ -112,9 +112,9 @@ function cinematicCamera(base,hero){
  const c=cinematic;if(!c||stage!=='drive'||!cinematicEnabled())return base;
  const v=c.target;if(!v||!Number.isFinite(v.x+v.y+v.z))return base;
  const p=clamp(c.age/c.duration),fade=smooth(0,.17,p)*(1-smooth(.68,1,p));
- const bearing=c.heading+c.side*(c.kind==='police'?1.17+1.02*p:1.55-.93*p);
- const radius=c.kind==='police'?8.1+1.3*p:7.3+1.8*p;
- const aim=[v.x,v.y+1.0,v.z],want=[v.x+sin(bearing)*radius,v.y+2.1+1.8*p,v.z-cos(bearing)*radius];
+ const block=c.kind==='block',bearing=c.heading+c.side*(block?.62+.62*p:c.kind==='police'?1.17+1.02*p:1.55-.93*p);
+ const radius=block?8.2+.8*p:c.kind==='police'?8.1+1.3*p:7.3+1.8*p;
+ const aim=[v.x,v.y+1.0,v.z],want=[v.x+sin(bearing)*radius,v.y+(block?1.15+1.1*p:2.1+1.8*p),v.z-cos(bearing)*radius];
  // Keep the cinematic shot outside walls or steep terrain.
  let safe=1;
  for(let i=1;i<=14;i++){

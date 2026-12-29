@@ -825,7 +825,7 @@ function cinematicOverlay(){
  const t=c.age/c.duration,k=smooth(0,.13,t)*(1-smooth(.76,1,t)),b=brush,h=heightPx,w=width,bar=h*.057*k;
  b.save();b.globalAlpha=k*.9;b.fillStyle='#090a11';b.fillRect(0,0,w,bar);b.fillRect(0,h-bar,w,bar);
  b.textAlign='center';b.textBaseline='middle';b.fillStyle='#e8f3ff';b.font='700 '+max(10,min(16,h*.022))+'px Inter, sans-serif';
- b.fillText(c.kind==='police'?'STREIFENWAGEN AUSSER GEFECHT':'KOLLISION · ZEITLUPE',w/2,h-bar*.53);
+ b.fillText(c.kind==='police'?'STREIFENWAGEN AUSSER GEFECHT':c.kind==='block'?'STRASSENSPERRE · ZEITLUPE':'KOLLISION · ZEITLUPE',w/2,h-bar*.53);
  b.restore();
 }
 function dash(){
@@ -1523,7 +1523,7 @@ function requestEngineBank(family){
  const ctx=soundCtx,record={buffer:null,failed:false};engineBankCache.set(family,record);
  // Single asset request per selected family; failures keep the proven old
  // sound for this session and do not trigger a request on every audio frame.
- record.promise=Promise.resolve().then(()=>fetch('assets/engine-banks/'+family+'.wav?v=103')).then(res=>{
+ record.promise=Promise.resolve().then(()=>fetch('assets/engine-banks/'+family+'.wav?v=104')).then(res=>{
    if(!res.ok)throw Error('Engine bank unavailable');return res.arrayBuffer()
  }).then(bytes=>ctx.decodeAudioData(bytes)).then(buffer=>{
    if(!buffer||!Number.isFinite(buffer.duration)||buffer.duration+.001<playerEngineBanks[family][3]/engineBankRate)throw Error('Engine bank incomplete');
