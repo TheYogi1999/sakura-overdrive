@@ -390,7 +390,7 @@ function buildInterchange(name,feeder){
      }
      const b=createBridge(r,null,null,r.title,0,2,[0,r.length]),n=Math.ceil(r.length/6),ds=r.length/n,ys=[];
      const joined=r.points.filter(p=>p.joined),gate=exit?joined.at(-1):joined[0],gateDeck=bridgeDeckHeight(ringway.bridge,gate.ringS,gate.x,gate.z);
-     const span=(exit?r.length-gate.s:gate.s)-14,foot=r.at(exit?r.length:0),footY=visualGround(foot.x,foot.z);
+     const span=(exit?r.length-gate.s:gate.s)-34,foot=r.at(exit?r.length:0),footY=visualGround(foot.x,foot.z);
      for(let i=0;i<=n;i++){
        const s=i*ds,p=r.at(s),q=projectRoute(ringway,p.x,p.z),along=exit?s-gate.s:gate.s-s;
        const parent=bridgeDeckHeight(ringway.bridge,q.s,p.x,p.z);
@@ -410,6 +410,7 @@ function buildInterchange(name,feeder){
  interchanges.push(node)
 }
 for(const [name,feeder] of [['Shiosai Süd',southLink],['Kaihama',kaihamaSkyway],['Ostgrat',fujimiSkyway],['Fujimi Nordring',northRamp],['Fujimi',northFeeder],['Yamabiko',nishiNorthLink],['Nishiyama',westRamp],['Shiosai West',shiosaiSkyway]])buildInterchange(name,feeder);
+function viaductMergeOpen(b,s,e,side){return !!b.gaps?.length&&[s,(s+e)*.5,e].every(v=>viaductWallFade(b,v)>0&&viaductWallFade(b,v,side)===0)}
 function viaductWallFade(b,s,side=0){
  if(side&&b.gaps?.some(g=>g.side===side&&(b.closed?wrap(s-g.a,b.route.length)<=g.b-g.a:s>=g.a&&s<=g.b)))return 0;
  if(b.closed)return 1;
@@ -440,8 +441,8 @@ function bridgeDeckHeight(b,s,x,z){
    const ground=visualGround(x,z);
    let y=mix(p.ys[i],p.ys[i+1],k-i);
    if(b.closed)return max(ground,y);
-   if(b.slip)return max(ground,mix(ground,y,smooth(6,34,abs(s-b.groundEnd))));
-   if(b.direct)return max(ground,mix(ground,y,smooth(0,18,s-b.start)*smooth(0,18,b.end-s)));
+   if(b.slip)return max(ground,mix(ground,y,smooth(20,44,abs(s-b.groundEnd))));
+   if(b.direct)return max(ground,mix(ground,y,smooth(b.start<1?20:0,b.start<1?46:18,s-b.start)*smooth(b.end>b.route.length-1?20:0,b.end>b.route.length-1?46:18,b.end-s)));
    const first=b.joints?.find(j=>j.s<1);
    if(!first)y=mix(ground,y,smooth(21,132,s-b.start));
    y=mix(ground,y,smooth(21,132,b.end-s));

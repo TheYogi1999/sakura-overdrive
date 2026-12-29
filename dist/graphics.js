@@ -1120,8 +1120,8 @@ void main(){
          base=mix(base,vec3(.98,.98,.95),lanes*(1.-junctionBlend));
          base=mix(base,vec3(.98,.89,.66),roadBand(uv.x,0.,.021,roadPixel.x)*(1.-junctionBlend));
        }
-       base=mix(base,vec3(.5,.47,.43),smoothstep(.91,.94,edge)*(1.-junctionBlend));
-       base=mix(base,mat==47.?vec3(.39,.41,.43):uGrass*.91,smoothstep(.97,1.03,edge+tex.g*.04)*(1.-junctionBlend));
+       base=mix(base,vec3(.5,.47,.43),smoothstep(.91,.94,edge)*(1.-junctionBlend)*(openEdge?0.:1.));
+       base=mix(base,mat==47.?vec3(.39,.41,.43):uGrass*.91,smoothstep(.97,1.03,edge+tex.g*.04)*(1.-junctionBlend)*(openEdge?0.:1.));
        if(crosswalkPaint){
          float bars=roadDash((uv.x+.07)/.235+.405,.405,roadPixel.x/.235)*roadBand(uv.x,0.,.778,roadPixel.x);
          base=mix(base,vec3(.86,.87,.82),bars*(.70+.22*wear)*(1.-junctionBlend*.40));

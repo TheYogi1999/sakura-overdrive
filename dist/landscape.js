@@ -176,7 +176,7 @@ function layoutWorld(){
    if(b.viaduct){
      const h=(b.route.ground?.086:.122)+roadLift(b.route);
      if(!junctionPad(mid.x,mid.z)?.deckY)for(const side of [-1,1]){
-       const f=viaductWallFade(b,mid.s,side);if(f<=.23)continue;
+       const f=viaductWallFade(b,mid.s);if(f<=.23||viaductMergeOpen(b,p.s,q.s,side))continue;
        const w=b.width-.24,a=b.route.at(p.s,side*w),c=b.route.at(q.s,side*w);
        const center={x:(a.x+c.x)*.5,z:(a.z+c.z)*.5,a:atan2(c.x-a.x,a.z-c.z)};
        const y0=bridgeDeckHeight(b,p.s,a.x,a.z),y1=bridgeDeckHeight(b,q.s,c.x,c.z);
@@ -716,8 +716,14 @@ function buildBridgeSpan(m,b,p,q,h){
    // expansion-joint geometry: driving ribbon owns its own surface.
    strip(-w,-.72,w,-.72,'575f68',receiverMat(32));
    for(const side of [-1,1]){
-     const fp=viaductWallFade(b,p.s,side),fq=viaductWallFade(b,q.s,side),gap=b.gaps?.length&&viaductWallFade(b,(p.s+q.s)*.5,side)===0&&fp===0&&fq===0&&(b.closed||b.slip&&side===p.inner&&p.joined);
-     if(gap)continue;
+     const fp=viaductWallFade(b,p.s),fq=viaductWallFade(b,q.s);
+     // A parapet keeps its full height up to the opening: only segments that
+     // lie completely within a merge are left out, so no notch remains.
+     if(viaductMergeOpen(b,p.s,q.s,side)){
+       // Paved filler just below both ribbons closes the slot at the gore.
+       if(b.closed)strip(side*road*.995,-.02,side*(w+.86),-.02,'2c2e31',32);
+       continue
+     }
      strip(side*road,0,side*w,.015,'969da0',32);
      strip(side*w,.015,side*w,-.68,'7f858c',32);
      strip(side*w,-.68,side*(w-.65),-.80,'59616a',32);
