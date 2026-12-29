@@ -165,6 +165,8 @@ addEventListener('blur',()=>{resetRenderPose();releaseKeys();if(isPlaying())dial
 document.addEventListener('visibilitychange',()=>{if(document.hidden){resetRenderPose();if(isPlaying())dialog('pause');releaseKeys();saveGame();audioMix()}prevFrame=0});
 addEventListener('pagehide',saveGame);
 addEventListener('resize',resizeGame);
+let contextLostHidden=false,visibleSince=-1e9,safetyClean=0;
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)visibleSince=clockMs()});
 function installCamera(canvas){
  canvas.addEventListener('pointerdown',e=>{
    if(!(isPlaying()||stage==='garage'||stage==='photo')||dragged)return;
@@ -183,6 +185,8 @@ function installCamera(canvas){
  canvas.addEventListener('webglcontextlost',e=>{
    e.preventDefault();
    if(canvas!==$('world')||!gpu||gpu.fallback)return;
+   contextLostHidden=document.hidden||clockMs()-visibleSince<2500;
+   gfxNote('Kontext','3D-Grafik vom Browser verloren'+(contextLostHidden?' (Seite war im Hintergrund)':'')+' · '+(e.statusMessage||'ohne Grund')+' · Gelände '+round((landscapeBytes||0)/1048576)+' MiB',true);
    useFallback(canvas);tip('3D-Kontext verloren · 2D bleibt spielbar')
  });
  canvas.addEventListener('webglcontextrestored',()=>{if(canvas===recoveringCanvas)queueGraphicsRestore(canvas)})
@@ -229,9 +233,22 @@ function applyVisualFilter(){
  const filter=visualFilterCSS[profile.visualFilter||0]||'none';
  for(const id of ['world','gpuPost']){const c=$(id);if(c)c.style.filter=filter}
 }
-function markGraphicsSafety(on){
- graphicsSafety=!!on;
- try{if(on)sessionStorage.setItem('sakura-graphics-safety','1');else sessionStorage.removeItem('sakura-graphics-safety')}catch{}
+// Losses that happen while playing count; three of them keep the protection on.
+const graphicsLosses=(add=0)=>{try{const n=(Number(sessionStorage.getItem('sakura-graphics-losses'))||0)+add;if(add)sessionStorage.setItem('sakura-graphics-losses',String(n));return n}catch{return 3}};
+// Automatic protection ends by itself once 3D runs cleanly again.
+function relieveGraphicsSafety(dt){
+ if(!graphicsSafety||!graphicsSafetyAuto||!gpu||gpu.fallback){safetyClean=0;return}
+ const losses=graphicsLosses();if(losses>=3)return;
+ safetyClean+=dt;if(safetyClean<(contextLostHidden?4:losses>1?60:20))return;
+ safetyClean=0;markGraphicsSafety(false);autoGraphicsRetryUsed=false;
+ // WebGPU stays off for this session after a loss during play.
+ if(contextLostHidden){webGPUWarmup=0;webGPUAutoTried=false}else webGPUAutoTried=true;
+ resetPerformance();resizeGame();gfxNote('Schutzmodus','automatisch beendet, 3D läuft stabil',true);tip('Volle Grafik wieder aktiv')
+}
+function markGraphicsSafety(on,auto=false){
+ if(graphicsSafety!==!!on)gfxNote('Schutzmodus',(on?'an':'aus')+(auto?' (automatisch)':''),true);
+ graphicsSafety=!!on;graphicsSafetyAuto=!!on&&auto;
+ try{if(on)sessionStorage.setItem('sakura-graphics-safety',auto?'auto':'1');else sessionStorage.removeItem('sakura-graphics-safety')}catch{}
  if(on&&typeof setWebGPU==='function')setWebGPU(false);
 }
 function toggleGraphicsSafety(){
@@ -247,7 +264,8 @@ function useFallback(lostCanvas=null){
  stopLandscapeWorker();cancelGameBenchmark();
  // Keep the lost WebGL canvas alive (and connected) so the browser can
  // actually deliver webglcontextrestored. The temporary 2D canvas is separate.
- markGraphicsSafety(true);
+ if(lostCanvas&&!contextLostHidden)graphicsLosses(1);
+ markGraphicsSafety(true,!graphicsSafety||graphicsSafetyAuto);safetyClean=0;
  if(recoveringCanvas){recoveringCanvas.remove?.();recoveringCanvas=null}
  const old=$('world'),fresh=document.createElement('canvas'),previousGL=gpu?.gl;
  fresh.id='world';fresh.setAttribute('aria-hidden','true');fresh.width=old.width;fresh.height=old.height;
@@ -289,15 +307,16 @@ function restoreGraphics(canvas,manual=false){
    recoveringCanvas=null;releaseKeys();applyVisualFilter();resizeGame();
    prevFrame=0;accumulator=0;
    showGraphicsRecovery();
-   tip('3D-Grafik wiederhergestellt · Grafik-Schutzmodus aktiv');return true
+   gfxNote('Kontext','3D-Grafik wiederhergestellt',true);
+   tip('3D-Grafik wiederhergestellt · Schutzmodus vorübergehend aktiv');return true
  }catch(e){
    gpu=fallback;invalidateLandscapeGPU();vehicles.clear();
-   console.warn('WebGL Wiederherstellung',e);tip('3D noch nicht verfügbar · 2D bleibt aktiv');return false
+   console.warn('WebGL Wiederherstellung',e);gfxNote('Fehler','3D-Wiederherstellung: '+(e?.message||e),true);tip('3D noch nicht verfügbar · 2D bleibt aktiv');return false
  }
 }
 function retryGraphics(){
  if(!gpu?.fallback||rendering)return;
- markGraphicsSafety(true);autoGraphicsRetryUsed=true;
+ markGraphicsSafety(true,!graphicsSafety||graphicsSafetyAuto);autoGraphicsRetryUsed=true;
  let canvas=recoveringCanvas;
  try{if(canvas&&(!canvas.getContext('webgl')||canvas.getContext('webgl').isContextLost?.()))canvas=null}catch{canvas=null}
  if(!canvas){canvas=document.createElement('canvas');canvas.setAttribute('aria-hidden','true')}
@@ -313,7 +332,7 @@ function withRenderer(callback){
  if(gpu){callback();return}
  rendering=true;loadingStage('Grafik-Engine wird vorbereitet',8);
  const failed=e=>{
-   console.warn('WebGL',e.message);
+   console.warn('WebGL',e.message);gfxNote('Fehler','3D-Start: '+e.message,true);
    try{useFallback();tip('Kompatibilitätsmodus aktiv · reduzierte Grafik')}catch(e){gpu=null;console.error(e)}
    finish()
  };
@@ -534,13 +553,15 @@ function frame(time){
    if(!gpu.fallback&&!graphicsSafety&&profile.webgpu&&!webGPUAutoTried&&++webGPUWarmup>=30){webGPUAutoTried=true;if(typeof setWebGPU==='function'&&(typeof gpuPostState==='undefined'||!gpuPostState))setWebGPU(true)}
    if(stage==='photo'&&photoCapture)exportPhoto();
    if(!live&&shop&&time-lastUi>80){lastUi=time;audioMix(input)}
-   const spent=clockMs()-submitted;if(spent>=0)submitMs=submitMs*.88+spent*.12;sampleGameBenchmark(time,spent)
+   const spent=clockMs()-submitted;if(spent>=0)submitMs=submitMs*.88+spent*.12;sampleGameBenchmark(time,spent);
+   const measured=!live&&menuBox.hidden&&(isPlaying()||shop);relieveGraphicsSafety(measured?dt:0);if(typeof gfxFrame==='function')gfxFrame(realDt,spent,measured)
  }catch(e){
-   if(!gpu.fallback){const lost=gpu.gl?.isContextLost?.();if(!lost)console.warn('3D',e);useFallback(lost?$('world'):null);tip('Kompatibilitätsmodus aktiv.')}
+   if(!gpu.fallback){const lost=gpu.gl?.isContextLost?.();if(!lost)console.warn('3D',e);gfxNote('Fehler','3D-Bild'+(lost?' (Kontext verloren)':'')+': '+(e?.message||e)+' · '+String(e?.stack||'').split('\n').slice(1,4).map(s=>s.trim().replace(/https?:\S*\//g,'')).join(' < '),true);useFallback(lost?$('world'):null);tip('Kompatibilitätsmodus aktiv.')}
    else {console.error(e);home();tip('Die Strecke konnte nicht angezeigt werden.')}
  }finally{restorePose?.();restorePhotoCondition?.()}
 }
 function boot(){
+ if(typeof initDiagnostics==='function')initDiagnostics();
  mobilePerf=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0&&innerWidth<1024;
  resetPerformance();
  if(profile.touch??(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0&&innerWidth<1024))document.body.classList.add('touch');

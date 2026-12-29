@@ -8,7 +8,38 @@ let renderScale=1,refreshHint=60,perfElapsed=0,perfFrames=0,perfSlow=0,perfStabl
 let idleCadence=[],idleCadenceTick=0,measuredCadence=0,lastProbeFps=0,perfProbe=null,submitMs=0,overlayAt=-1;
 const highRefresh=()=>profile.fast120!==false;
 const clockMs=()=>typeof performance!=='undefined'?performance.now():0;
+// Gentle governor: holds the chosen quality and only gives way when the game
+// stays below 60 FPS. Never chases 90 or 120 Hz at the cost of the picture.
+const gentleState=()=>({wait:5,slow:0,good:0,start:null,steps:0,hold:0,holdFor:60,upAt:-99,upHold:0,clock:0,crawl:0});
+let gentle=gentleState();
+const gentleLimits=(crawl=false)=>({scale:[.70,.76,.80,.84][profile.quality]-(crawl?.14:0),budget:min(3,max(mobilePerf?1:0,[2,2,1,1][profile.quality])+(crawl?1:0))});
+function tuneGentle(span,avg,slowShare){
+ const g=gentle,goal=min(60,refreshHint),ideal=1/goal,fps=round(1/avg),base=mobilePerf?1:0;g.clock+=span;
+ if(g.wait>0){g.wait-=span;return}
+ const low=avg>ideal*1.12&&slowShare>.45,fine=avg<ideal*1.06&&slowShare<.15;
+ g.crawl=avg>1/28?g.crawl+1:0;
+ if(low){g.slow++;g.good=0}else{g.slow=0;if(fine)g.good+=span;else g.good=0}
+ if(g.hold>0){g.hold-=span;return}
+ const apply=(scale,budget,why)=>{const before=round(renderScale*100)+' %/'+renderBudget;renderBudget=budget;if(!profile.resolution&&abs(scale-renderScale)>.002){renderScale=scale;resizeGame()}gfxNote('Automatik',why+' · '+before+' → '+round(renderScale*100)+' %/'+renderBudget+' · '+fps+' FPS, Ziel '+goal)};
+ if(g.slow>=3){
+   g.slow=0;const limit=gentleLimits(g.crawl>6);
+   if(!g.start)g.start={avg,scale:renderScale,budget:renderBudget};
+   // Three steps without a gain: the limit is the processor or the browser.
+   if(g.steps>=3&&avg>g.start.avg*.95){const s=g.start;apply(s.scale,s.budget,'Herunterstufen half nicht, zurück');g.start=null;g.steps=0;g.hold=g.holdFor;g.holdFor=min(600,g.holdFor*2);return}
+   if(g.clock-g.upAt<12)g.upHold=60;
+   if(!profile.resolution&&renderScale>limit.scale+.005){g.steps++;apply(max(limit.scale,renderScale-.06),renderBudget,'runter')}
+   else if(renderBudget<limit.budget){g.steps++;apply(renderScale,renderBudget+1,'runter')}
+   return
+ }
+ if(g.upHold>0){g.upHold-=span;return}
+ if(g.good>5){
+   g.good=0;g.start=null;g.steps=0;
+   if(!profile.resolution&&renderScale<.99){g.upAt=g.clock;apply(min(1,renderScale+.06),renderBudget,'hoch')}
+   else if(renderBudget>base){g.upAt=g.clock;apply(renderScale,renderBudget-1,'hoch')}
+ }
+}
 function resetPerformance(){
+ gentle=gentleState();
  renderBudget=mobilePerf&&highRefresh()?1:0;renderScale=profile.turbo120?.78:1;perfElapsed=perfFrames=perfSlow=perfStable=0;overlayAt=-1;
  if(typeof forceTiles!=='undefined')forceTiles=true;
 }
@@ -29,9 +60,12 @@ function tuneFrameRate(dt,active){
  }
  if(graphicsSafety||!highRefresh()||gpu?.fallback){perfElapsed=perfFrames=perfSlow=perfStable=0;return}
  const goal=refreshHint,ideal=1/goal;
- perfElapsed+=dt;perfFrames++;if(dt>ideal*1.17)perfSlow++;
+ const mode=profile.turbo120?2:profile.autoQuality??1;
+ if(!mode){perfElapsed=perfFrames=perfSlow=0;return}
+ perfElapsed+=dt;perfFrames++;if(dt>(mode===1?1/min(60,goal):ideal)*1.17)perfSlow++;
  if(perfElapsed<.96)return;
  const avg=perfElapsed/perfFrames,slow=perfSlow>perfFrames*.37;
+ if(mode===1){const span=perfElapsed,share=perfSlow/perfFrames;perfElapsed=perfFrames=perfSlow=0;tuneGentle(span,avg,share);return}
  let next=renderScale,budget=renderBudget;
  if((avg>ideal*1.09&&slow)||perfSlow>perfFrames*.52){
    perfStable=0;
@@ -47,6 +81,7 @@ function tuneFrameRate(dt,active){
      perfStable=0
    }
  }else perfStable=0;
+ if(budget!==renderBudget||abs(next-renderScale)>.002)gfxNote('Automatik',(budget>renderBudget||next<renderScale?'runter':'hoch')+' · '+round(next*100)+' %/'+budget+' · '+round(1/avg)+' FPS, Ziel '+goal);
  if(budget!==renderBudget)renderBudget=budget; // culling memo notices budget changes; don't force a burst of tile builds
  if(!profile.resolution&&abs(next-renderScale)>.002){renderScale=next;resizeGame()}
  perfElapsed=perfFrames=perfSlow=0
@@ -1577,7 +1612,7 @@ function requestEngineBank(family){
  const ctx=soundCtx,record={buffer:null,failed:false};engineBankCache.set(family,record);
  // Single asset request per selected family; failures keep the proven old
  // sound for this session and do not trigger a request on every audio frame.
- record.promise=Promise.resolve().then(()=>fetch('assets/engine-banks/'+family+'.wav?v=121')).then(res=>{
+ record.promise=Promise.resolve().then(()=>fetch('assets/engine-banks/'+family+'.wav?v=122')).then(res=>{
    if(!res.ok)throw Error('Engine bank unavailable');return res.arrayBuffer()
  }).then(bytes=>ctx.decodeAudioData(bytes)).then(buffer=>{
    if(!buffer||!Number.isFinite(buffer.duration)||buffer.duration+.001<playerEngineBanks[family][3]/engineBankRate)throw Error('Engine bank incomplete');

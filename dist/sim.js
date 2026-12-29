@@ -1610,12 +1610,16 @@ function sceneAmbientScale(day,studio=false,p=profile){
 }
 let profile=blankProfile(),saveOK=true,renderBudget=0,mobilePerf=false;
 // Session-local recovery: never overwrite garage, progress or quality preferences.
-let graphicsSafety=false;
+let graphicsSafety=false,graphicsSafetyAuto=false;
+// Optional log module; the simulation also runs without it.
+const gfxNote=(type,text,urgent)=>{if(typeof gfxLog==='function')gfxLog(type,text,urgent)};
+const AUTO_QUALITY=['Fest','Sanft','FPS zuerst'];
 try{
  // A shareable recovery URL also works when the browser crashes before
  // dispatching a context-loss event. It affects only the current session.
  const requested=typeof location!=='undefined'&&new URLSearchParams(location.search).get('safe')==='1';
- graphicsSafety=requested||sessionStorage.getItem('sakura-graphics-safety')==='1';
+ const stored=sessionStorage.getItem('sakura-graphics-safety');graphicsSafetyAuto=!requested&&stored==='auto';
+ graphicsSafety=requested||stored==='1'||graphicsSafetyAuto;
  if(requested)sessionStorage.setItem('sakura-graphics-safety','1')
 }catch{}
 const effectiveBudget=()=>graphicsSafety?3:profile.fast120===false?0:profile.turbo120===true?3:renderBudget;
@@ -1650,7 +1654,7 @@ try {
   profile.postExposure=clamp(round(Number(profile.postExposure)||0),-2,2);
   profile.autoSeason=profile.autoSeason!==false;profile.autoClock=profile.autoClock!==false;
   profile.fixedHour=wrap(Number.isFinite(Number(profile.fixedHour))?Number(profile.fixedHour):16.8,24);profile.fixedSeason=wrap(round(Number(profile.fixedSeason)||0),4);
-  profile.quality=clamp(round(Number(profile.quality)||0),0,3);
+  profile.quality=clamp(round(Number(profile.quality)||0),0,3);profile.autoQuality=clamp(round(Number(profile.autoQuality??1)),0,2)||0;
   profile.owned=models.map((_,i)=>i===0||!!profile.owned[i]);
   if(!profile.owned[profile.active])profile.active=0;
   let pb=Number(localStorage.getItem('sakuraBest'));if(pb>0)profile.legacy=pb;
