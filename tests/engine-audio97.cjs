@@ -38,13 +38,17 @@ assert(bytes<1100000,'compact audio atlas payload');
    assert.equal(playerEngineFamily(10,standard(10)),null);assert.equal(playerEngineFamily(10,{engineSwap:3}),'v8');
    for(let i=1;i<5;i++)assert.equal(playerEngineFamily(9,{engineSwap:i}),['i4','i6','v8','rotary'][i-1]);
    for(let r=.08;r<=1;r+=.01){const w=engineBankWeights(r);assert(abs(w.reduce((a,b)=>a+b*b,0)-1)<1e-8);assert(w.every(n=>n>=0&&n<=1))}
-   assert.equal(mixPlayerEngine(player,true,1,.8,1,1),0);assert.equal(activePlayerEngine,null);
-   mixPlayerEngine(player,true,1,.8,1,1);
+   // Exercise the actual game mixer before and after the asynchronous bank load.
+   for(const i of [0,8])loops[i]={gain:soundCtx.createGain(),node:{playbackRate:soundCtx.createGain().gain}};
+   audioMix({});assert.equal(activePlayerEngine,null);
+   let oldMotorLevel=loops[0].gain.gain.value,oldLoadLevel=loops[8].gain.gain.value;
+   assert(oldMotorLevel>0&&oldLoadLevel>0);mixPlayerEngine(player,true,1,.8,1,1);
  `);
  await run("engineBankCache.get('v8').promise");
  assert.equal(requests.length,1);assert.equal(sources,0,'no nodes until actual driving mix');
  run(`
-   assert(mixPlayerEngine(player,true,1,.8,1,1)>.7);
+   audioMix({});assert(activePlayerEngine.master.gain.value>0);
+   assert(loops[0].gain.gain.value<oldMotorLevel*.3);assert(loops[8].gain.gain.value<oldLoadLevel*.5);
    assert.equal(activePlayerEngine.family,'v8');
    assert.equal(activePlayerEngine.layers.length,3);assert(activePlayerEngine.layers.every(l=>l.node.loop&&l.node.offset===l.node.loopStart&&l.node.loopEnd>l.node.loopStart));
    for(let k=0;k<3;k++){player.rpm=engineRpmBands[k];mixPlayerEngine(player,true,1,.8,1,1);assert(activePlayerEngine.layers[k].gain.gain.value>.999);assert(abs(activePlayerEngine.layers[k].node.playbackRate.value-1)<1e-8)}
@@ -71,7 +75,7 @@ assert(bytes<1100000,'compact audio atlas payload');
  failFamily='rotary';run("player.tune.engineSwap=4;mixPlayerEngine(player,true,18,.8,1,1)");
  await run("engineBankCache.get('rotary').promise");
  const n=requests.length;
- run(`assert(engineBankCache.get('rotary').failed);for(let i=0;i<20;i++)assert.equal(mixPlayerEngine(player,true,18+i*.05,.8,1,1),0)`);
+ run(`assert(engineBankCache.get('rotary').failed);for(let i=0;i<20;i++)assert.equal(mixPlayerEngine(player,true,18+i*.05,.8,1,1),0);audioMix({});assert(loops[0].gain.gain.value>=oldMotorLevel*.99)`);
  assert.equal(requests.length,n,'no repeated failing fetch');assert.equal(sources,6);
  console.log('PASS 15 seamless PCM loops, all five motor mappings, RPM/gear/load/duck/cockpit, mute, bounded source reuse, swap and missing-file fallback');
 })().catch(e=>{console.error(e);process.exitCode=1});
