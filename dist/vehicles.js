@@ -84,7 +84,7 @@ function lampBezel(m,P,side,poly,body='222b35',inner='526675',direction=-1){
    m.tri(A(i,.86,.011),A(j,.86,.011),P(0,0,.011),inner,56,[n,n,n]);
  }
 }
-const lampSlant=[[-.50,-.30],[-.42,-.50],[.21,-.50],[.28,-.45],[.50,.40],[.46,.50],[-.42,.50],[-.50,.30]];
+const lampSlant=[[-.50,-.30],[-.42,-.50],[.46,-.50],[.50,-.40],[.28,.45],[.21,.50],[-.42,.50],[-.50,.30]];
 const lampOct=[[-.50,-.27],[-.40,-.50],[.36,-.50],[.50,-.28],[.50,.27],[.40,.50],[-.36,.50],[-.50,.29]];
 // Headlight unit. Works in metres around the lamp centre (x outwards, y up) so
 // that round parts stay round on every car. d is the height above the nose:
@@ -221,7 +221,7 @@ function lampPattern(m,P,side,mode,front,poly=lampOct,tint=0,scale=1){
      lens(-.43,-.29,-.38,.02,'c9d0d2',false);lens(-.29,.01,-.38,.02,col,true);lens(.01,.27,-.38,.02,col,true);lens(.27,.43,-.38,.02,'c9782a',false);break}
    case 18:{
      // Slanted grid: upright at the inner end, leaning further with every column.
-     const cols=7,rows=3,U=(i,v)=>mix(-.42,mix(.20,.395,(v+.38)/.76),i/cols),V=j=>-.38+j*.76/rows;
+     const cols=7,rows=3,U=(i,v)=>mix(-.42,mix(.395,.20,(v+.38)/.76),i/cols),V=j=>-.38+j*.76/rows;
      for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
        const g=.010,b=V(j)+.022,t=V(j+1)-.022,q=[[U(i,b)+g,b],[U(i+1,b)-g,b],[U(i+1,t)-g,t],[U(i,t)+g,t]],u=(q[0][0]+q[1][0]+q[2][0]+q[3][0])/4,v=(b+t)/2,r0=rgb('ff2f3c'),r1=rgb('ff3fa6'),c=r0.map((x,k)=>mix(x,r1[k],i/(cols-1)));
        for(let k=0;k<4;k++){const a=q[k],z=q[(k+1)%4],s=[[0,-1],[side,0],[0,1],[-side,0]][k];m.tri(P(...a,.026),P(...z,.026),P(u,v,.046),tone(c,[.70,.86,1.08,.92][k]),mat,Array(3).fill(norm([s[0]*.6,s[1]*.6,1])))}
