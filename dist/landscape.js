@@ -57,6 +57,30 @@ function propFootprint(t,info){
    default:return null
  }
 }
+// Hall shared by workshop and spray shop: walls to the ground, framed door
+// openings at both ends, roof with parapet and sign.
+function garageShell(m,{len,half,door},o){
+ const {localGround,groundTop,H}=o,out=half+.58,top=3.86;
+ for(let i=-Math.ceil(half);i<Math.ceil(half);i++)for(let j=-len-2;j<len+2-.01;j+=1.6){
+   const a=max(-half-.05,i),b=min(half+.05,i+1),z=min(j+1.6,len+2),V=(x,q)=>[x,groundTop(x,q)+.155,q];if(b>a)m.quad(V(a,j),V(b,j),V(b,z),V(a,z),o.floor,receiverMat(16))
+ }
+ for(const side of [-1,1]){
+   for(let j=0;j<6;j++){const z=-len+(j+.5)*len/3,w=len/3,b=min(localGround(side*out,z-w/2),localGround(side*out,z+w/2),localGround(side*half,z));
+     m.box(side*(half+.32),b,z,.52,H-b,w+.01,o.wall,32);m.box(side*(half+.04),b,z,.06,H-b-.05,w+.01,o.inner,121);
+     m.box(side*(out+.02),b,z-w/2,.10,H-b,.22,o.frame,33);
+     m.box(side*(out+.01),2.55,z,.06,.62,w*.62,'263744',34)}
+   for(const end of [-1,1]){
+     const z=end*len,b=min(localGround(side*out,z),localGround(side*door,z));
+     // Jamb between door and side wall, guide rail and bollard.
+     m.box(side*(door+out)/2,b,z,out-door,H-b,.42,o.wall,32);m.box(side*(door+.06),b,z,.16,top-b,.56,o.frame,33);
+     const g=localGround(side*(door+.45),z+end*.75);m.tube([side*(door+.45),g,z+end*.75],[side*(door+.45),g+1.1,z+end*.75],.11,.11,'e9b33f',2,10);
+   }
+ }
+ for(const end of [-1,1]){const z=end*len;m.box(0,top,z,door*2+.3,H-top,.42,o.wall,32);m.box(0,top-.10,z+end*.24,door*2+.3,.14,.10,o.glow,7);
+   m.box(0,H+.30,z+end*.10,out*2+.2,1.15,.30,o.sign,32);
+   if(!o.paint){m.box(0,H+.80,z+end*.28,.95,.20,.05,'ddfff0',6);m.box(0,H+.42,z+end*.28,.20,.95,.05,'ddfff0',6)}}
+ m.box(0,H,0,out*2+.35,.30,len*2+.6,o.frame,33);m.box(0,H-.06,0,half*2,.05,len*2-.4,'aab4b8',121);
+}
 function propGround(x,z,a,s,foot){
  if(!foot)return height(x,z);
  let top=-Infinity;
@@ -127,9 +151,7 @@ function prop(t,x,z,a=0,s=1,info=0){
    const q=rampPoint(info,0,7.2);addLayerSolid(info,7.2,0,2.42,5.22,height(q.x,q.z)-.25,y+3.3,false,true);
    const signpost=rampPoint(info,9.6,-8.7);addLayerSolid(info,-8.7,9.6,.18,.18,height(signpost.x,signpost.z)-.2,y+4.2,false,true)
  }
- if(t==='repairShop')for(const side of [-1,1])for(const f of [-9,-6,-3,0,3,6,9]){
-   const q=rampPoint(info,f,side*4.75);addSolid(q.x,q.z,.33,.33,4.6)
- }
+ if(t==='repairShop'||t==='paintShop')registerGarage(info,y);
  if(t==='carWash')for(const side of [-1,1])for(const f of [-8,0,8]){
    const X=x+cos(a)*side*4.1+sin(a)*f,Z=z+sin(a)*side*4.1-cos(a)*f;
    addSolid(X,Z,.38,.38,4.7)
@@ -1977,37 +1999,37 @@ function buildProp(m,p,light,lights){
      }
    }
  }else if(t==='repairShop'){
-   // Open both ends, conform the floor to the terrain; all equipment
-   // remains outside the 6.9m-wide service lane.
-   for(let i=-5;i<5;i+=2)for(let j=-12;j<12;j+=2){
-     const V=(a,b)=>[a,groundTop(a,b)+.155,b];
-     m.quad(V(i,j),V(i+2,j),V(i+2,j+2),V(i,j+2),'53656b',receiverMat(16))
-   }
+   // Closed hall with a roller door at each end; the floor follows the terrain.
+   garageShell(m,garageSpec.repair,{localGround,groundTop,H:4.5,wall:'7d8f97',inner:'e9efef',frame:'2f3b44',floor:'59666b',line:'f8c76c',glow:'9af7cc',sign:'336b5b'});
+   const wx=garageSpec.repair.half;
    for(const side of [-1,1]){
-     for(const z of [-9,-6,-3,0,3,6,9]){
-       const x=side*4.75,b=localGround(x,z);
-       m.box(x,b,z,.36,4.55-b,.38,'637682',33)
+     // Work benches, drawers, tool board and tyre racks along the walls.
+     for(const z of [-6.8,-2.6,2.6,6.8]){
+       const g=groundTop(side*(wx-.3),z);
+       if(z===-2.6*side||z===6.8*side){for(let j=0;j<2;j++)for(let k=0;k<3;k++)m.tube([side*(wx-.02),g+.55+j*.78,z-.75+k*.75],[side*(wx-.30),g+.55+j*.78,z-.75+k*.75],.33,.33,'20242a',0,14);for(const y of [.18,.96])m.box(side*(wx-.18),g+y,z,.36,.05,2.5,'8b979d',33)}
+       else{
+         m.box(side*(wx-.22),g+.10,z,.44,.82,2.5,'b3422f',33);m.box(side*(wx-.24),g+.92,z,.50,.07,2.6,'c9b48a',35);
+         for(let k=0;k<3;k++)for(let j=0;j<3;j++)m.box(side*(wx-.45),g+.18+j*.25,z-.82+k*.82,.02,.20,.70,'d25a41',33);
+         m.box(side*(wx-.03),g+1.35,z,.05,1.1,2.4,'2d3a43',33);
+         for(let k=0;k<7;k++)m.box(side*(wx-.07),g+1.55+(k%2)*.22,z-1.0+k*.33,.03,.42+(k%3)*.10,.07,k%3?'cfd6da':'e2a53c',10)
+       }
      }
-     for(const z of [-7,-3,1,5,8]){
-       m.box(side*4.72,localGround(side*4.72,z),z,.28,3.65-localGround(side*4.72,z),2.65,'414e56',32);
-       m.box(side*4.40,.35,z,.38,1.05,1.65,z%2?'b86538':'71838b',33)
-     }
-     for(let j=-10;j<10;j+=2){
-       const V=(x,z)=>[x,groundTop(x,z)+.18,z];
-       m.quad(V(side*3.4-.055,j),V(side*3.4+.055,j),V(side*3.4+.055,j+1.4),V(side*3.4-.055,j+1.4),'f8c76c',receiverMat(59))
-     }
-     m.box(side*3.55,4.06,0,.18,.115,17,'bdf4e2',7);
-     lamp(side*3.6,4.06,0,'b6f3e2',6.0);
-     floorLamp(side*2.55,0,5.4,'71c7aa')
+     for(const z of [-7,-2.35,2.35,7])m.box(side*2.1,4.36,z,.42,.06,3.4,'f4fffb',120);for(const z of [-5.2,5.2])lamp(side*2.1,4.0,z,'f2fffa',7.5);
+     for(let z=-9;z<9;z+=2){const V=(x,q)=>[x,groundTop(x,q)+.18,q];m.quad(V(side*2.75-.06,z),V(side*2.75+.06,z),V(side*2.75+.06,z+1.4),V(side*2.75-.06,z+1.4),'f8c76c',receiverMat(59))}
    }
-   m.box(0,4.42,0,10.55,.32,20.5,'303d48',33);
-   for(const f of [-10.1,10.1]){
-     m.box(0,4.72,f,10.15,.87,.26,'336b5b',32);
-     m.box(0,4.45,f,9.5,.10,.30,'9af7cc',7);
-     // White repair cross over both entrances.
-     m.box(0,4.82,f+sign(f)*.16,1.15,.19,.045,'ddfff0',6);
-     m.box(0,4.60,f+sign(f)*.16,.19,.63,.045,'ddfff0',6)
+ }else if(t==='paintShop'){
+   garageShell(m,garageSpec.paint,{localGround,groundTop,H:4.5,wall:'5a6d9c',inner:'f1f4f7',frame:'1d2438',floor:'3a4256',line:'4ce7c7',glow:'4ce7c7',sign:'3c5a80',paint:true});
+   const wx=garageSpec.paint.half;
+   for(const side of [-1,1]){
+     // Filter walls, paint shelves and light columns of the spray booth.
+     for(const z of [-3.6,0,3.6]){const g=groundTop(side*(wx-.2),z);m.box(side*(wx-.06),g+.35,z,.10,2.5,2.3,'e7ebee',33);for(let k=0;k<5;k++)m.box(side*(wx-.13),g+.55+k*.46,z,.03,.06,2.2,'8f9ba6',33)}
+     for(const z of [-5.6,5.6]){const g=groundTop(side*(wx-.35),z);m.box(side*(wx-.35),g+.1,z,.6,.06,1.9,'87929b',33);m.box(side*(wx-.35),g+.95,z,.6,.06,1.9,'87929b',33);
+       for(let k=0;k<5;k++)for(const y of [.16,1.01])m.tube([side*(wx-.35),g+y,z-.72+k*.36],[side*(wx-.35),g+y+.30,z-.72+k*.36],.13,.13,['e0457a','39b6d8','f0b23c','7a5be0','43c98a'][(k+(y>1?2:0))%5],2,12)}
+     for(const z of [-1.8,1.8])m.box(side*(wx-.12),1.0,z,.12,2.6,.16,'7dffd8',120);
+     for(const z of [-4.2,0,4.2])m.box(side*3.0,4.36,z,.5,.06,3.2,'f1fffb',120);for(const z of [-3.6,3.6])lamp(side*3.0,4.0,z,'e6fff8',7.5);
+     m.box(side*(wx+.60),1.0,0,.05,.32,13.4,'e0457a',2);m.box(side*(wx+.60),1.42,0,.05,.14,13.4,'4ce7c7',2)
    }
+   for(const z of [-1,1])signFace(m,[-1.1*z,6.11,z*7.70],[1.1*z,6.11,z*7.70],[1.1*z,4.99,z*7.70],[-1.1*z,4.99,z*7.70],11);
  }else if(t==='carWash'){
    // Open drive-through bay. Drainage deck conforms to terrain; the lane
    // remains clear of posts, brushes and invisible collision planes.
@@ -2041,29 +2063,6 @@ function buildProp(m,p,light,lights){
      for(let x=-2.7;x<3;x+=.68)m.box(x,4.14,f*.70,.18,.18,.17,'77c8e6',10)
    }
    m.box(0,4.32,0,8.2,.27,.4,'b9d4df',32)
- }else if(t==='paintShop'){
-   // Open, drive-through spray booth. Columns are outside the driving lane.
-   for(let i=-8;i<8;i+=2)for(let j=-8.5;j<8.5;j+=2){
-     const q=min(j+2,8.5),v=(a,b)=>[a,groundTop(a,b)+.125,b];
-     m.quad(v(i,j),v(i+2,j),v(i+2,q),v(i,q),'343c50',receiverMat(16))
-   }
-   for(let sx of [-1,1])for(let sz of [-1,1]){
-     const base=localGround(sx*6.7,sz*6.9);m.box(sx*6.7,base,sz*6.9,.32,4.6-base,.32,'303b58');
-     m.box(sx*6.7,.35,sz*6.9,.39,3.5,.39,'4eeacc',6)
-   }
-   m.box(0,4.5,0,14.1,.45,15.4,'252b43');
-   for(let sz of [-1,1]){
-     m.box(0,4.96,sz*7.45,11.9,1.3,.32,'243751');
-     signFace(m,[-1.1,6.11,sz*7.65],[1.1,6.11,sz*7.65],[1.1,4.99,sz*7.65],[-1.1,4.99,sz*7.65],11);
-     m.box(0,4.15,sz*7.69,12.6,.19,.27,'4ce7c7',6);
-     for(let j of [-1,1])for(let k=0;k<7;k++){const z0=sz*3.9-3.6+k*1.03,z1=z0+1.03;m.quad([j*4.3-.09,groundTop(j*4.3,z0)+.15,z0],[j*4.3+.09,groundTop(j*4.3,z0)+.15,z0],[j*4.3+.09,groundTop(j*4.3,z1)+.15,z1],[j*4.3-.09,groundTop(j*4.3,z1)+.15,z1],'6effce',receiverMat(7))}
-   }
-   for(let side of [-1,1]){
-     m.box(side*6.4,2,0,.25,1.8,13.5,'2f4258');
-     m.box(side*6.17,2.43,0,.2,.11,13,'5dffc6',6);
-     floorLamp(side*4.5,0,9,'21dca8');
-     lamp(side*4.5,3.9,0,'46ffce',2.3)
-   }
  }else if(t==='pad'){
    // Radial mesh with small cells follows the hillside instead of using
    // one giant horizontal disk above the ground.
@@ -2774,7 +2773,7 @@ function stopLandscapeWorker(){
 function startLandscapeWorker(){
  if(landscapeWorker||landscapeWorkerDisabled||typeof Worker==='undefined')return;
  try{
-   const worker=new Worker('terrain-worker.js?v=110');
+   const worker=new Worker('terrain-worker.js?v=111');
    landscapeWorker=worker;landscapeWorkerStart=typeof performance!=='undefined'?performance.now():0;
    const failed=()=>{
      if(landscapeWorker!==worker)return;

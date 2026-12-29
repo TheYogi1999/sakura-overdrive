@@ -156,7 +156,7 @@ addEventListener('keydown',e=>{
  pressed.add(code);
  if(code==='PageUp'||code==='PageDown'){if(profile.manualShift){e.preventDefault();if(!e.repeat)queueGearShift(player,code==='PageUp'?1:-1)}return}
  if(e.repeat)return;
- const action={KeyZ:()=>toggleSignal(-1),KeyX:()=>toggleSignal(1),KeyU:()=>toggleSignal(2),Enter:menuActions.localEvent,KeyN:changeTime,KeyT:changeSeason,KeyC:nextCamera,KeyV:menuActions.weatherMode,KeyG:menuActions.garage,KeyM:menuActions.map,KeyJ:menuActions.reportHere,KeyR:()=>{if(race?.index===0&&race.wanted)tip('Während der Fahndung gesperrt.');else resetCar()},KeyH:menuActions.controls,KeyL:menuActions.popupLights,KeyF:fullscreen};
+ const action={KeyZ:()=>toggleSignal(-1),KeyX:()=>toggleSignal(1),KeyU:()=>toggleSignal(2),Enter:menuActions.localEvent,KeyN:changeTime,KeyT:changeSeason,KeyC:nextCamera,KeyV:menuActions.weatherMode,KeyG:menuActions.garage,KeyM:menuActions.map,KeyJ:menuActions.reportHere,KeyR:()=>{if(race?.index===0&&race.wanted)tip('Während der Fahndung gesperrt.');else resetCar()},KeyH:menuActions.controls,KeyL:menuActions.popupLights,KeyI:menuActions.repairKit,KeyF:fullscreen};
  if(action[code]){action[code]();if(code==='KeyV'){saveGame();note(weatherNames[profile.weather],'Wetter',1.6)}}
 });
 addEventListener('keyup',e=>pressed.delete(e.code));
@@ -357,18 +357,25 @@ function updateSignalHUD(){
 // Update the meter only when the displayed percentage changes (not per render frame).
 let engineHudPercent=-1;
 function updateEngineHUD(v){
- const percent=round(100*engineCondition(v));
+ const broken=engineLimp(v),percent=broken?0:round(100*engineCondition(v));
  if(percent===engineHudPercent)return;
  engineHudPercent=percent;
  const engine=$('engineCondition'),arc=$('engineConditionArc');
- const state=percent===0?'limit':percent<40?'critical':percent<75?'moderate':'good';
- const label=state==='limit'?'Am Schadenslimit':state==='critical'?'Kritisch':state==='moderate'?'Beschädigt':'Gut';
+ const state=broken||percent===0?'limit':percent<40?'critical':percent<75?'moderate':'good';
+ const label=broken?'Motor kaputt · Notlauf':state==='limit'?'Am Schadenslimit':state==='critical'?'Kritisch':state==='moderate'?'Beschädigt':'Gut';
  engine.setAttribute('data-engine-state',state);
  engine.setAttribute('aria-valuenow',String(percent));
  engine.setAttribute('aria-valuetext',percent+' % · '+label);
  engine.title='Motorzustand: '+percent+' % · '+label;
  arc.setAttribute('stroke-dashoffset',String(100-percent));
  $('enginePercent').innerHTML=percent+'<i>%</i>'
+}
+let kitHudKey='';
+function updateKitHUD(v){
+ const free=race?.index===0||race?.index===4,show=stage==='drive'&&free&&engineCondition(v)<=.45,key=show?(profile.repairKits||0)+(engineLimp(v)?'b':''):'';
+ if(key===kitHudKey)return;kitHudKey=key;const el=$('repairKit');el.hidden=!show;if(!show)return;
+ el.disabled=!(profile.repairKits>0);el.dataset.broken=engineLimp(v);
+ $('repairKitText').textContent=profile.repairKits>0?'Notfall-Kit × '+profile.repairKits:'Kein Kit · Werkstatt'
 }
 function updatePursuitHUD(){
  const p=race.pursuit;$('pursuitStats').hidden=!p;if(!p)return;
@@ -395,7 +402,7 @@ function updateHUD(){
  $('dials').classList.toggle('manualShift',profile.manualShift);
  const shifts=$('touchShift');if(shifts)shifts.hidden=!profile.manualShift;
  $('revs').firstElementChild.style.transform='scaleX('+clamp(v.rpm)+')';$('dials').classList.toggle('shiftCue',v.rpm>.91&&v.throttle>.35);
- updateEngineHUD(v);
+ updateEngineHUD(v);updateKitHUD(v);
  $('nitroFill').style.transform='scaleX('+v.nitro/v.spec.nitro+')';
  updateWorldReadout();
  $('district').textContent=zone(v.x,v.z);
