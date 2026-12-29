@@ -595,7 +595,43 @@ float blossom(vec2 p){
  float petal=.75+.25*cos(5.*a)-.19*pow(.5+.5*cos(5.*a),18.);
  return (1.-smoothstep(petal-.06,petal,r))*smoothstep(.08,.15,r);
 }
+// Police marking on white paint: uTrimPaint is black, uAccent gold.
+vec3 policePaint(vec3 p,vec3 white){
+ float x=abs(p.x),y=p.y,z=p.z;vec3 black=uTrimPaint,c=black;
+ if(uLivery<13.5){ // patrol: white doors and roof
+   if(y>1.30||(y<.985&&z>-.80+.12*(y-.5)&&z<.90+.12*(y-.5)))c=white;
+   if(y<.985&&abs(y-.42)<.012&&c.r>.5)c=uAccent;
+ }else if(uLivery<14.5){ // interceptor: white, dark sill sweep and roof
+   c=white;float sweep=y-.33-.11*(z+.7);
+   if(sweep<0.||y>1.10)c=black;
+   if(abs(sweep-.022)<.009)c=uAccent;
+   if(y<.90&&y>.45&&x>.6&&abs(z-1.02-.8*(y-.6))<.045)c=black;
+ }else if(uLivery<15.5){ // rare: black with white shards
+   float a=y-.30-1.05*abs(fract(z*.42+.23)-.5),b=y-.52-.75*abs(fract(z*.42+.23)-.5);
+   if(x>.62&&y<.98&&z<1.25&&a<.16&&b<.05&&a>-.10)c=white;
+   if(z<-1.0&&x<.62&&abs(x-.10-.42*(-z-1.0))<.05+.05*(-z-1.0))c=white;
+   if(z>1.45&&x<.70&&abs(x-.50*(z-1.40))<.07)c=white;
+   if(y>1.10&&x<.50)c=white;
+ }else if(uLivery<16.5){ // cruiser: raked door, three bars, bonnet wedge
+   float q=z-.34*(y-.55);
+   if(y<.965&&q>-.62&&q<.62)c=white;
+   if(y<.44&&q>.70&&q<1.12&&fract((q-.70)/.14)<.58)c=white;
+   if(z<-1.02&&y>.70&&x<.56-.20*(-z-1.02))c=white;
+   if(y>1.18)c=white;
+ }else if(uLivery<17.5){ // highway: leaning white field and gold bars
+   float q=z-.55*(y-.5);
+   if(y<.90&&y>.30&&q>-.72&&q<.52)c=white;
+   if(y<.90&&y>.30&&((q>.58&&q<.66)||(q>.72&&q<.77)))c=uAccent;
+   if(z<-1.25&&abs(x-.43)<.014)c=uAccent;
+ }else{ // utility: white doors including pillars, white roof
+   if(z>-.98&&z<.98&&y<1.80)c=white;
+   if(y>1.80)c=white;
+   if(z>-.98&&z<.98&&abs(y-.80)<.011)c=uAccent;
+ }
+ return c;
+}
 vec3 wrapPaint(vec3 p,vec3 c){
+ if(uLivery>12.5)return policePaint(p,c);
  // The two user-selected secondary colours define every wrap accent.
  vec3 first=uAccent,second=uTrimPaint;
  float x=abs(p.x),y=p.y,z=p.z;
@@ -2881,7 +2917,7 @@ function policeBeaconPulse(side,at=wall){
  return .14+.86*smooth(-.12,.12,sin(at*13)*side)
 }
 function policeBeaconAnchor(v,side,frame=vehicleBodyFrame(v)){
- const local=v.carrier?[.72*side,2.38,-1.02]:v.armoredTruck?[.44*side,2.66,-.38]:v.heavyPolice?[.39*side,2.18,.18]:[.36*side,(v.body?.roof??1.35)+.20,.2];
+ const spot=v.body?.beacon,local=spot?[spot[0]*side,spot[1],spot[2]]:v.carrier?[.72*side,2.38,-1.02]:v.armoredTruck?[.44*side,2.66,-.38]:v.heavyPolice?[.39*side,2.18,.18]:[.36*side,(v.body?.roof??1.35)+.20,.2];
  return vehicleAnchor(v,local,frame)
 }
 function policeBeaconSelection(hero,cam,budget,dark,at=wall){

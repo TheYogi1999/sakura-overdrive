@@ -1375,6 +1375,27 @@ const newCars={
   design:[.065,.040,.026,.026,.040,.070],flare:.065,flareStyle:1,two:0,grille:[1.18,.17,.62,.07,1],lamp:[.67,.61,.44,.13],slant:-.012,sweep:.014,rear:[.58,.76,.66,.17],fl:8,rl:8,
   kit:[1.06,1.05,.90,1.02,.70],cockpitNose:-2.45,stock:{customPaint:'#a8541f',customPaint2:'#a8541f',customPaint3:'#1d1f24',rim:12,wing:6,splitter:1,exhaust:4,finish:2}}
 };
+// Bodies of the police cars. Handling stays with the listed base model, so
+// the garage, traffic and saves do not know these shapes.
+const policeShapes={
+ patrol:{base:2.48,w:.985,nose:-2.36,tail:2.36,roof:1.44,front:-1.02,back:1.60,fh:.93,rh:1.00,nh:.78,th:.98,hp:.75,a:.62,b:.94,crown:.045,turn:.11,sculpt:.016,four:true,
+  design:[.060,.045,.022,.030,.030,.080],flare:.020,flareStyle:0,two:0,grille:[1.10,.15,.62,.11,1],lamp:[.64,.68,.42,.15],slant:.006,sweep:.022,rear:[.66,.80,.44,.20],fl:4,rl:3,kit:[.94,1.0,1.05,.92,.50],
+  stock:{rim:6,rimFinish:1,wing:0,splitter:0,hood:0,headlight:0,taillight:0,kit:0,exhaust:0},
+  police:{livery:13,badge:[-.34,.62,.175],text:[.50,.66,.155,'15181c'],num:[1.86,.74,.12,'f3f4f5'],hood:[-1.58,.19,'f3f4f5'],rear:[.84,.085],bar:[.12,.62],push:[.40,.36,.84],spot:true}},
+ cruiser:{base:2.64,w:1.00,nose:-2.40,tail:2.28,roof:1.32,front:-.98,back:1.80,fh:.90,rh:.98,nh:.74,th:.98,hp:.65,a:.62,b:.90,crown:.050,turn:.17,sculpt:.030,
+  design:[.085,.060,.044,.036,.060,.090],flare:.045,flareStyle:0,two:0,grille:[1.02,.17,.50,.10,1],lamp:[.66,.66,.42,.15],slant:.024,sweep:.030,rear:[.66,.80,.46,.17],fl:10,rl:11,kit:[1.02,1.06,.92,1.02,.70],
+  stock:{rim:3,rimFinish:7,wing:3,splitter:1,hood:3,headlight:0,taillight:0,kit:0,exhaust:0,tyre:1},
+  police:{livery:16,badge:[-.10,.62,.18],text:[1.86,.86,.085,'f3f4f5'],num:[2.03,.70,.085,'f3f4f5'],hood:[-1.98,.13,'15181c'],rear:[.80,.08],bar:[.20,.58],push:[.36,.32,.70]}},
+ interceptor:{base:2.79,w:1.03,nose:-2.38,tail:2.20,roof:1.225,front:-1.10,back:1.72,fh:.82,rh:.95,nh:.60,th:.93,hp:.75,a:.60,b:.92,crown:.055,turn:.24,sculpt:.045,
+  design:[.120,.075,.075,.050,.085,.095],flare:.055,flareStyle:0,two:0,grille:[1.05,.18,.36,.05,1],lamp:[.68,.56,.44,.12],slant:.050,sweep:.050,rear:[.60,.76,.56,.15],fl:11,rl:17,kit:[1.08,1.10,.86,1.10,.80],
+  stock:{rim:7,rimFinish:9,wing:12,splitter:2,hood:0,headlight:0,taillight:0,kit:0,exhaust:8,tyre:2},
+  police:{livery:14,badge:[-.38,.60,.165],text:[.34,.70,.125,'15181c'],num:[1.93,.80,.085,'15181c'],hood:[-1.60,.17,'15181c'],rear:[.76,.075],rare:{badge:[-.16,.60,.17],text:[.38,.79,.105,'f3f4f5'],num:[1.93,.80,.085,'f3f4f5'],hood:[-1.60,.17,'f3f4f5']},bar:[.22,.54],push:[.34,.28,.56,1]}},
+ highway:{base:2.73,w:1.04,nose:-2.36,tail:2.24,roof:1.135,front:-1.28,back:1.92,fh:.76,rh:.95,nh:.50,th:.93,hp:1,a:.24,b:.62,crown:.022,turn:.12,sculpt:.018,sharp:true,
+  design:[.070,.040,.030,.014,.040,.065],flare:.050,flareStyle:0,two:0,grille:[1.16,.13,.30,.04,1],lamp:[.62,.44,.50,.09],slant:0,sweep:.010,rear:[.60,.74,.56,.13],fl:9,rl:13,kit:[1.06,1.02,.82,1.0,.40],plateY:.46,
+  stock:{rim:19,rimFinish:6,wing:13,splitter:1,hood:0,headlight:15,taillight:0,kit:0,exhaust:7,tyre:2},
+  police:{livery:17,badge:[-.42,.54,.15],text:[.10,.56,.14,'15181c'],num:[1.88,.66,.10,'f3f4f5'],hood:[-1.62,.17,'f3f4f5'],rear:[.80,.075],bar:[.26,.52]}}
+};
+const bodyDesign=id=>newCars[id]||policeShapes[id],bodyId=v=>v.policeBody||v.id;
 const models=[
  {name:'Kaze S',tag:'GT-Coupé',drive:'RWD',mass:1380,hp:318,limit:68,acc:8.6,grip:1.08,balance:1.0,base:2.66,price:0},
  {name:'Raiden R',tag:'Rallye',drive:'AWD',mass:1240,hp:296,limit:61,acc:9.4,grip:1.14,balance:.89,base:2.48,price:6400},
@@ -1578,7 +1599,7 @@ function paintHex(t,zone=0){
 }
 function finishZone(t,zone=0){return zone===0?(t?.finish||0):((zone===1?t?.finish2:t?.finish3)||0)>0?(zone===1?t.finish2:t.finish3)-1:(t?.finish||0)}
 function vehicleShape(id,t={}){
- const extension=kitExtension(id,t),width=([1.006,.965,1.045,.89,.985,.963,.925,.925,.865,1.025,.88,.86,.87,.90,...Object.values(newCars).map(d=>d.w)][id]||.96)+extension,flare=(newCars[id]?.flare||0)*.72;
+ const extension=kitExtension(id,t),width=(policeShapes[id]?.w??([1.006,.965,1.045,.89,.985,.963,.925,.925,.865,1.025,.88,.86,.87,.90,...Object.values(newCars).map(d=>d.w)][id]||.96))+extension,flare=(bodyDesign(id)?.flare||0)*.72;
  const bodyScale=tuneValue(t,'bodyWidth')/100*(isKei(id)?.84:1),baseScale=(isKei(id)?.84:id===4?.965:1),frontWheelScale=tuneValue(t,'frontWheelSize')/100*baseScale,rearWheelScale=tuneValue(t,'rearWheelSize')/100*baseScale,wheelScale=(frontWheelScale+rearWheelScale)*.5,slim=isKei(id)?.80:1,frontTyreScale=tuneValue(t,'frontWheelWidth')/100*slim,rearTyreScale=tuneValue(t,'rearWheelWidth')/100*slim,inset=isKei(id)?.062:0,frontHalf=(width-.091-extension*.31)*bodyScale-inset+flare+tuneValue(t,'frontWheelOffset')/100,rearHalf=(width-.091-extension*.31)*bodyScale-inset+flare+tuneValue(t,'rearWheelOffset')/100;
  return {width:width*bodyScale,bodyScale,wheelScale,frontWheelScale,rearWheelScale,frontRadius:.362*frontWheelScale,rearRadius:.362*rearWheelScale,frontTyreScale,rearTyreScale,frontHalf,rearHalf,tyreScale:(frontTyreScale+rearTyreScale)*.5,half:(frontHalf+rearHalf)*.5,radius:.362*wheelScale,ride:tuneValue(t,'rideHeight')/100}
 }

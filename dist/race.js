@@ -81,7 +81,7 @@ function readWorldReports(){try{const list=JSON.parse(localStorage.getItem(REPOR
 let worldReports=readWorldReports(),reportSequence=0;
 function makeReportDraft(p,source='Fahrzeug'){
  const x=clamp(p.x,-WEDGE,WEDGE),z=clamp(p.z,-WEDGE,WEDGE),n=nearest(x,z);
- return {id:'r-'+Date.now().toString(36)+'-'+(++reportSequence).toString(36),x,z,y:Number.isFinite(p.y)?p.y:driveHeight(x,z),heading:p.a||0,district:zone(x,z),road:n.r?.title||'',roadDistance:round(n.d||0),source,conditions:currentWorldStatus(),car:models[player.id]?.name||'',created:new Date().toISOString(),version:123,category:REPORT_CATEGORIES[0],radius:30,comment:''}
+ return {id:'r-'+Date.now().toString(36)+'-'+(++reportSequence).toString(36),x,z,y:Number.isFinite(p.y)?p.y:driveHeight(x,z),heading:p.a||0,district:zone(x,z),road:n.r?.title||'',roadDistance:round(n.d||0),source,conditions:currentWorldStatus(),car:models[player.id]?.name||'',created:new Date().toISOString(),version:124,category:REPORT_CATEGORIES[0],radius:30,comment:''}
 }
 function persistWorldReports(){try{localStorage.setItem(REPORT_KEY,JSON.stringify(worldReports));return true}catch(e){return false}}
 function clearAllWorldReports(){
@@ -104,7 +104,7 @@ function storeWorldReport(draft,comment,category,radius){
  const i=worldReports.findIndex(o=>o.id===r.id);if(i>=0)worldReports[i]=r;else if(worldReports.length<150)worldReports.push(r);else return null;
  return {report:r,persisted:persistWorldReports()};
 }
-function exportWorldReports(){return JSON.stringify({game:'Sakura Overdrive',schema:1,version:123,coordinateSystem:'Spielwelt, X/Z in Metern; Y Höhe',reports:worldReports},null,2)}
+function exportWorldReports(){return JSON.stringify({game:'Sakura Overdrive',schema:1,version:124,coordinateSystem:'Spielwelt, X/Z in Metern; Y Höhe',reports:worldReports},null,2)}
 function worldSelection(k){
  if(k==='weather')return selectedWeather();
  if(k==='season')return profile.autoSeason?0:1+selectedSeason();
@@ -435,13 +435,15 @@ function updateRivals(dt){
 // police vehicle. Debounce overlapping contact circles to avoid double hits.
 const COP_DURABILITY=118;
 const heatCopCap=level=>[0,3,4,6,8,11,14][clamp(level,0,6)]||2;
-const policeClasses=[{name:'Patrouille',id:1,hp:136,cap:1},{name:'Interceptor',id:2,hp:156,cap:1.15},{name:'Straßensperre',id:4,hp:195,cap:.95},{name:'Schwerer Einsatz-SUV',id:4,hp:460,cap:1.05},{name:'Landpatrouille Pickup',id:4,hp:300,cap:.98},{name:'Gepanzerter SWAT-Truck',id:4,hp:720,cap:.92},{name:'Gelände-Spezialeinheit',id:4,hp:390,cap:1.06},{name:'Schwerer Rammschutz-Pickup',id:4,hp:535,cap:1.02},{name:'Autobahnpolizei',id:9,hp:205,cap:1.15},{name:'Polizei-Radpanzer',id:4,hp:980,cap:.80}];
+const policeClasses=[{name:'Patrouille',id:1,hp:136,cap:1},{name:'Interceptor',id:2,hp:156,cap:1.15},{name:'Cruiser',id:4,hp:195,cap:.95},{name:'Einsatz-SUV',id:4,hp:460,cap:1.05},{name:'Landpolizei-Pickup',id:4,hp:300,cap:.98},{name:'Gepanzerter SWAT-Truck',id:4,hp:720,cap:.92},{name:'Geländewagen',id:4,hp:390,cap:1.06},{name:'Schwerer Geländewagen',id:4,hp:535,cap:1.02},{name:'Highway Interceptor',id:9,hp:205,cap:1.15},{name:'Polizei-Radpanzer',id:4,hp:980,cap:.80}];
 // First wanted level at which each class may be sent out or join a roadblock.
 const policeClassLevel=Object.freeze([1,3,3,4,1,5,3,5,3,6]);
 const POLICE_CARRIER=9; // six wheels, unarmed
 const HIGHWAY_POLICE=8,HIGHWAY_POLICE_SPEED=300/3.6;
+const policeBodyNames=Object.freeze({0:'patrol',1:'interceptor',2:'cruiser',8:'highway'});
+const RARE_INTERCEPTOR=.05; // share of interceptors with the black and white shards
 function makeCop(p,kind=0){
- const c=policeClasses[kind],t={...standard(c.id),engine:kind?2:1,brakes:1,driveTrain:1,neon:5,tyre:kind===4||kind===6||kind===7?1:standard(c.id).tyre},o=spawn(p,c.id,t);
+ const c=policeClasses[kind],body=policeBodyNames[kind],t={...standard(c.id),...(body?policeShapes[body].stock:{}),engine:kind?2:1,brakes:1,driveTrain:1,neon:5,tyre:kind===4||kind===6||kind===7?1:standard(c.id).tyre},o=spawn(p,c.id,t);
  // Roadworthy pursuit setup: slightly heavier and better planted, not invulnerable.
  const spec=o.spec;spec.mass*=1.12;spec.acc*=1.10;spec.limit*=1.065;spec.grip*=1.12;spec.balance*=.86;spec.turn*=1.075;
  if(kind===HIGHWAY_POLICE){
@@ -452,6 +454,8 @@ function makeCop(p,kind=0){
    Object.assign(spec,{mass:8600,base:3.4,limit:46*roadPerformance.speed,acc:8.2*roadPerformance.acceleration,grip:1.25,hp:620,turn:.80,offroadPolice:true});
    o.heavyPolice=o.offroadPolice=o.carrier=true;Object.assign(o,{bodyRadius:1.20,bodyAxle:1.72,bodyReach:1.75});t.wing=0;t.kit=0;t.rim=10
  }else if(kind>=3){Object.assign(o.spec,{mass:[0,0,0,3300,2650,5600,2820,3620][kind],base:2.96,limit:(kind===5?61:kind===6?70:68)*roadPerformance.speed,acc:(kind===5?9.5:kind===6?11.8:11.2)*roadPerformance.acceleration,grip:kind===6?1.32:1.23,hp:kind===5?560:kind===7?540:465,turn:kind===5?.86:kind===6?1.09:.96});o.heavyPolice=true;if(kind===5){o.armoredTruck=true;Object.assign(o,{bodyRadius:1.17,bodyAxle:1.55,bodyReach:1.62})}o.offroadPolice=kind===4||kind===6||kind===7;o.spec.offroadPolice=o.offroadPolice;t.wing=0;t.kit=0;t.rim=10}
+ if(body)o.policeBody=body;
+ if(kind===1&&Math.random()<RARE_INTERCEPTOR&&!opponents.some(v=>v.rareLivery&&!v.wreck))o.rareLivery=t.rareLivery=true;
  return Object.assign(o,{police:true,copClass:kind,tune:t,integrity:c.hp,maxIntegrity:c.hp,damage:0,stuck:0,memory:0,paint:0});
 }
 // Spawn only beyond the immediate camera frustum or behind actual occluders.
@@ -2087,7 +2091,7 @@ function spawnIncomingSUV(r,v,active){
    if(!policeSpawnHidden(point,v,undefined,!(route.motorway&&d>490))||active.some(o=>dist2(o,point)<28))continue;
    const o=startIncoming(makeCop(point,kinds[floor(simulationTick/7)%kinds.length]),route,-travel);
    o.speed=o.u=20;o.vx=sin(o.a)*20;o.vz=-cos(o.a)*20;
-   opponents.push(o);r.incomingAt=elapsedSim;note(o.heavyPolice?'Schwerer Einsatz-SUV voraus':'Frontalangriff voraus','Gegenverkehr · ausweichen!',2.0);return true
+   opponents.push(o);r.incomingAt=elapsedSim;note(o.heavyPolice?policeClasses[o.copClass].name+' voraus':'Frontalangriff voraus','Gegenverkehr · ausweichen!',2.0);return true
  }
  return false
 }
