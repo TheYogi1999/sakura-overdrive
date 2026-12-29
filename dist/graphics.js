@@ -1420,12 +1420,20 @@ void main(){
    base*=.87+.20*noise(vPanel.yz*135.)+.12*rib-.11*rings*sidewall;
    shine=.048+uWeather.x*.09;specPower=22.;
  }else if(mat==65.){
-   float radius=length(vPanel.yz),angle=atan(vPanel.z,vPanel.y);
-   float grain=.5+.5*sin(radius*730.+noise(vPanel.yz*63.)*2.);
-   float holes=1.-smoothstep(.05,.22,length(vec2(fract(angle*3.82)-.5,fract(radius*36.)-.5)));
-   holes*=smoothstep(.105,.128,radius)*(1.-smoothstep(.169,.184,radius));
-   base=mix(vec3(.19,.21,.23)*(1.+.30*grain),vec3(.023,.028,.033),holes*.86);
-   shine=.44*(1.-holes);specPower=52.;
+   // vMaterial.y runs from the inner to the outer edge of the friction ring,
+   // vMaterial.z selects the pattern: drilled, drilled and slotted, race slots.
+   float ringPos=clamp(vMaterial.y,0.,1.),kind=vMaterial.z,turn=atan(vPanel.z,vPanel.y)/6.2831853;
+   float grain=.5+.5*sin(ringPos*150.+noise(vPanel.yz*63.)*2.);
+   float row=ringPos*4.-.5,lane=floor(row),count=kind>.5?22.:18.;
+   vec2 cell=vec2((fract(turn*count+lane*.34)-.5)*(.72+ringPos*.5)*(kind>.5?1.5:1.8),fract(row)-.5);
+   float inside=step(0.,lane)*step(lane,2.);
+   float holes=inside*(1.-smoothstep(.13,.24,length(cell)));
+   float slotPhase=fract(turn*(kind>1.5?12.:8.)+ringPos*(kind>1.5?.62:.40));
+   float slots=step(.5,kind)*(1.-smoothstep(.022,.042,abs(slotPhase-.5)))*smoothstep(.06,.11,ringPos)*(1.-smoothstep(.89,.94,ringPos));
+   if(kind>1.5)holes*=.0;
+   float swept=smoothstep(.03,.07,ringPos)*(1.-smoothstep(.945,.975,ringPos)),cut=max(holes,slots*.85);
+   base=mix(mix(vec3(.17,.155,.145),vec3(.40,.42,.44)*(.90+.18*grain),swept),vec3(.022,.026,.030),cut);
+   shine=mix(.14,.62,swept)*(1.-cut);specPower=46.;
  }else if(mat==53.){
    // Polished workshop concrete, trowel marks and restrained environment reflection.
    vec4 surface=sampleSurface(g*.58);
