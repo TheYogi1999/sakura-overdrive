@@ -290,7 +290,7 @@ function showResults(){
  showPop(record.why,summary+'<div class="actions">'+btn('Nochmal','restart','raceFlag',true)+btn('Andere Events','events')+btn('Garage','garage','wrench')+btn('Hauptmenü','home')+'</div>',false,false)
 }
 const tuning={
- engineSwap:{name:'Motorumbau',labels:engines.map(e=>e.name),cost:3000,desc:'Andere Leistung, Drehmoment und Gewicht'},
+ engineSwap:{name:'Motorumbau',labels:engines.map(e=>e.name),cost:3000,desc:'Andere Leistung, Drehmoment, Gewicht und eigener Motorklang'},
  turbo:{name:'Turbolader',labels:['Serie','Street','Twin Scroll','Big Turbo'],cost:1600,desc:'Ladedruck und Ansprechzeit'},
  engine:{name:'Motor',labels:['Serie','Stufe 1','Stufe 2','Stufe 3'],cost:1250,desc:'Mehr Leistung und Tempo'},
  brakes:{name:'Bremsen',labels:['Serie','Sport','Rennen'],cost:750,desc:'Kürzerer Bremsweg'},

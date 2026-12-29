@@ -16,6 +16,9 @@ python -m http.server 8080 --directory dist
 
 Open http://localhost:8080. Use a current browser with WebGL support. WebGPU is an optional rendering mode. Keyboard, gamepad and touch controls are supported.
 
+## Engine audio (v97)
+The player's engine uses five original generated motor characters (I4, boxer, I6, rotary, V8). Each mono PCM bank contains three seamless RPM loops. The V8 audition chosen by the user is used for the Shiden GTR and V8 swaps; other characters follow stock cars or motor swaps. The existing engine/load samples are retained quietly and serve as a fallback. Three active player voices are reused, banks are loaded only when needed, and the existing spatial NPC audio is unchanged. The offline loop preparation recipe is `tools/build-engine-banks97.py` (requires the original audition WAVs, NumPy and SciPy; no runtime dependency).
+
 ## Development
 
 - `dist/`: complete playable source (HTML, CSS, JavaScript and assets).
