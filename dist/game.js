@@ -367,11 +367,15 @@ function updateEngineHUD(v){
  engine.setAttribute('aria-valuenow',String(percent));
  engine.setAttribute('aria-valuetext',percent+' % · '+label);
  engine.title='Motorzustand: '+percent+' % · '+label;
- arc.setAttribute('stroke-dashoffset',String(100-percent))
+ arc.setAttribute('stroke-dashoffset',String(100-percent));
+ $('enginePercent').innerHTML=percent+'<i>%</i>'
 }
+let weatherHudIcon='',roadHudState='';
 function updateWorldReadout(){
- const live=currentWorldStatus();
- for(const [id,value] of [['liveWeather',live.weather],['liveTime',live.time],['liveSeason',live.season]]){const field=$(id);if(field&&field.textContent!==value)field.textContent=value}
+ const live=currentWorldStatus(),road=roadCondition(player),symbol=weatherSymbol(live);
+ if(symbol!==weatherHudIcon){weatherHudIcon=symbol;$('weatherIcon').setAttribute('href','#'+symbol)}
+ if(road.state!==roadHudState){roadHudState=road.state;$('roadState').setAttribute('data-road',road.state)}
+ for(const [id,value] of [['liveWeather',live.weather],['liveTime',live.time],['liveSeason',live.season],['ground',road.text]]){const field=$(id);if(field&&field.textContent!==value)field.textContent=value}
 }
 function updateHUD(){
  updateSignalHUD();
@@ -385,7 +389,6 @@ function updateHUD(){
  const shifts=$('touchShift');if(shifts)shifts.hidden=!profile.manualShift;
  $('revs').firstElementChild.style.transform='scaleX('+clamp(v.rpm)+')';$('dials').classList.toggle('shiftCue',v.rpm>.91&&v.throttle>.35);
  updateEngineHUD(v);
- $('ground').textContent=['Asphalt','Schotter',weights()[3]>.65?'Schnee':'Wiese'][v.ground]+(weatherState.wet>.35?' · Nass':'');
  $('nitroFill').style.transform='scaleX('+v.nitro/v.spec.nitro+')';
  updateWorldReadout();
  $('district').textContent=zone(v.x,v.z);

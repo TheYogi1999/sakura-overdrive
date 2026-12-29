@@ -70,11 +70,20 @@ for(const fallback of [false,true]){
   assert.equal(els.engineCondition.attrs['aria-valuenow'],String(percent));
   assert.equal(els.engineConditionArc.attrs['stroke-dashoffset'],String(100-percent));
   assert(!els.ground.textContent.includes('⚠'));
+  assert(els.enginePercent.content.startsWith(String(percent)));
  }
  run("serviceVehicle(player,'repair');updateHUD()");
  assert.equal(els.engineCondition.attrs['aria-valuenow'],'100');
  assert.equal(els.engineConditionArc.attrs['stroke-dashoffset'],'0');
  console.log('PASS engine HUD conditions, ring, accessible value and repair');
+ // Condition tile: surface, road state and matching weather symbol.
+ for(const [w,ground,text,state] of [['wet:0,snowCover:0',0,'Asphalt · Trocken','dry'],['wet:.2,snowCover:0',0,'Asphalt · Feucht','damp'],['wet:.8,snowCover:0',1,'Schotter · Nass','wet'],['wet:0,snowCover:1',2,'Schnee','snow'],['wet:0,snowCover:1',0,'Asphalt · Schnee','snow']]){
+  assert.equal(run(`(()=>{const keep={...weatherState};Object.assign(weatherState,{season:0,${w}});const q=roadCondition({ground:${ground}});Object.assign(weatherState,keep);return q.text+'|'+q.state})()`),text+'|'+state)
+ }
+ for(const [name,hour,id] of [['Klar',12,'wxClear'],['Klar',23,'wxNight'],['Regen',12,'wxRain'],['Starkregen',12,'wxRain'],['Sonnenschauer',12,'wxShower'],['Gewitter',12,'wxStorm'],['Sturmregen',12,'wxStorm'],['Schneesturm',12,'wxSnow'],['Bodennebel',12,'wxFog'],['Nebel',12,'wxFog'],['Wolkig',12,'wxCloud']]){
+  test(`weatherSymbol({weather:'${name}',hour:${hour}})`,id);assert(html.includes('id="'+id+'"'))
+ }
+ console.log('PASS condition tile: road state and weather symbols');
  key('Escape');click('settings');const settingsFrozen=run('JSON.stringify([race.t,player.x,player.z])');step(3);test('JSON.stringify([race.t,player.x,player.z])',settingsFrozen);click('back');click('resume');test('stage','drive');test("document.body.classList.contains('liveSettings')",false);
  // Benchmark runs actual gameplay sampling without changing the save.
  if(!fallback){
