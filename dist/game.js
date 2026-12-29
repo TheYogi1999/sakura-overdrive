@@ -370,6 +370,13 @@ function updateEngineHUD(v){
  arc.setAttribute('stroke-dashoffset',String(100-percent));
  $('enginePercent').innerHTML=percent+'<i>%</i>'
 }
+function updatePursuitHUD(){
+ const p=race.pursuit;$('pursuitStats').hidden=!p;if(!p)return;
+ const set=(id,value)=>{const field=$(id);if(field.textContent!==value)field.textContent=value};
+ set('pursuitTime',pursuitClock(pursuitTime(p)));set('pursuitWrecks',String(p.wrecks));set('pursuitBounty',money(p.bounty));
+ const fresh=elapsedSim-p.flashAt<1.8;$('bountyFlash').hidden=!fresh;
+ if(fresh){set('bountyFlashPoints','+'+money(p.flashSum));set('bountyFlashLabel',p.flash)}
+}
 let weatherHudIcon='',roadHudState='';
 function updateWorldReadout(){
  const live=currentWorldStatus(),road=roadCondition(player),symbol=weatherSymbol(live);
@@ -439,6 +446,7 @@ function updateHUD(){
    paintNav.setAttribute('aria-label',paintNav.title);
    const progress=state==='paint'?r.paintProgress/2.2:state==='capture'?r.held/4:state==='seen'?0:r.index===4?r.away/6:r.escapeClock/searchDuration(r.wanted);
    $('wantedBar').firstElementChild.style.transform='scaleX('+clamp(progress)+')';
+   updatePursuitHUD()
  }
 
  $('jumpHud').hidden=v.air<=0;
@@ -464,7 +472,7 @@ function frame(time){
  if(typeof policeRadioFrame==='function')policeRadioFrame();
  if(document.hidden){if(gameBenchmark)gameBenchmark.last=null;return}
  if(gameBenchmark&&(!menuBox.hidden||!['drive','count','garage'].includes(stage)))gameBenchmark.last=null;
- let dt=prevFrame?clamp((time-prevFrame)/1000,0,.105):0;prevFrame=time;
+ const realDt=prevFrame?(time-prevFrame)/1000:0;let dt=clamp(realDt,0,.105);prevFrame=time;
  if(stage!=='photo')wall+=dt;
  if(perfProbe){padState();if(sampleFpsProbe(time))return;}
  const submitted=clockMs();
@@ -486,6 +494,8 @@ function frame(time){
  }else {fpsSince=0;fpsFrames=0;}
  let effectsDt=0;
  if(isPlaying()){
+   // The pursuit clock runs in real time, also during slow motion.
+   if(race?.pursuit&&race.wanted&&stage==='drive')race.pursuit.time+=clamp(realDt,0,2);
    const timeScale=advanceCinematic(dt);
    accumulator+=dt*timeScale;
    while(accumulator>=STEP){captureRenderPose(player);tick(STEP,input);accumulator-=STEP}

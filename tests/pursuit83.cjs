@@ -9,7 +9,7 @@ for(const f of ['sim','race','replay','graphics','landscape','vehicles','camera'
 run(`
 layoutWorld();newEvent(0);stage='drive';profile.sound=true;race.wanted=6;race.amnesty=0;opponents=[];
 player=spawn(boulevard.at(145));markSeen(race,player);
-assert.equal(heatCopCap(6),14);assert.equal(policeClasses.length,8);
+assert.equal(heatCopCap(6),14);assert.equal(policeClasses.length,9);
 for(const kind of [3,5,6,7]){
  const o=makeCop({...player,a:0},kind);
  const frontal={impact:85,nx:0,nz:1};assert(!policeFlipImpact(o,frontal));
@@ -23,7 +23,7 @@ for(const kind of [3,5,6,7]){
 const off=makeCop(player,6),road=makeCop(player,0);
 assert(off.offroadPolice&&off.spec.tyre===1&&off.spec.offroadPolice&&!road.spec.offroadPolice);
 gpu={upload(m){assert(m.data.every(Number.isFinite));assert(m.indices.every(i=>i>=0&&i<m.data.length/12));return m},remove(){}};for(const k of [6,7]){const a=buildPoliceSUV(makeCop(player,k).tune,k);assert(a.body.data.every(Number.isFinite));assert(a.rollHull.length>0)}
-console.log('PASS eight classes; four reinforced vehicles survive first powerful frontal and lateral hits, but eventually wreck; finite new meshes and terrain setup');
+console.log('PASS nine classes; four reinforced vehicles survive first powerful frontal and lateral hits, but eventually wreck; finite new meshes and terrain setup');
 race.roadblocks=[];race.blockClock=25;opponents=[];markSeen(race,player);
 // Force only the visibility predicate for a deterministic spawn test.
 // The production hidden-spawn function is restored immediately below.

@@ -1,6 +1,6 @@
 # Sakura Overdrive
 
-**Japan-inspired open-world browser racing game · Version 99**
+**Japan-inspired open-world browser racing game · Version 102**
 
 [Play Sakura Overdrive](https://theyogi1999.github.io/sakura-overdrive/)
 
@@ -18,6 +18,15 @@ Open http://localhost:8080. Use a current browser with WebGL support. WebGPU is 
 
 ## Engine audio (v97)
 The player's engine uses five original generated motor characters (I4, boxer, I6, rotary, V8). Each mono PCM bank contains three seamless RPM loops. The V8 audition chosen by the user is used for the Shiden GTR and V8 swaps; other characters follow stock cars or motor swaps. The existing engine/load samples are retained quietly and serve as a fallback. Three active player voices are reused, banks are loaded only when needed, and the existing spatial NPC audio is unchanged. The offline loop preparation recipe is `tools/build-engine-banks97.py` (requires the original audition WAVs, NumPy and SciPy; no runtime dependency).
+
+## AIR ONE helicopter (v101)
+
+The redesigned patrol helicopter has an original faceted silver/navy airframe, geometric cockpit glazing, twin recessed-engine intakes, swept stabilizers, POLICE and AIR 01 markings, metal skids, a mechanical two-blade main rotor, and a hollow fenestron with a seven-blade tail fan. Existing pursuit logic, searchlight, sirens, radio actors and audio behavior are retained. The Canvas fallback has a matching simplified silhouette. Both rotors share explicit model-space anchors with their animation transforms; the body, main rotor and tail rotor remain cached GPU meshes (three draws per visible helicopter per pass).
+
+- Geometry and renderer entry point: `dist/vehicles.js` (`buildAirOneMeshes`, `renderHelicopter`).
+- Fallback: `dist/fallback.js`.
+- Regression: `node tests/air-one-model101.cjs`.
+- [Model preview](docs/air-one-preview.png) (offline render of the actual generated geometry, not an in-game screenshot).
 
 ## Development
 
@@ -42,3 +51,6 @@ This repository starts with the existing version 84 snapshot. Older versions rem
 
 ## Police radio map expansion (v99)
 The spoken English radio has 136 new natural segments and matching classic recordings (272 segments total), retaining the established ground, air and dispatch actors. All 32 slip roads are identified by their eight interchange names and entry/exit direction; the Sakura Ring has four sectors. Local feeder, village and industrial roads have their own reports. Road lookup considers the vehicle's actual elevation and local road segments so traffic below an elevated motorway does not trigger a false motorway call. More pursuit, visual-contact, roadblock and action variants share the existing queue and persistent least-recently-used history. Audio banks are loaded on demand; if an extension bank fails, only a recorded phrase from the same locked speaker family is used. Original scripts and offline preparation recipes are in `tools/radio-motorway99-lines.json`, `tools/pack-motorway-radio99.py` (requires the three source speech reels and their timed plans), and `tools/build-radio-classic-motorway99.py`.
+
+## Civilian collision radio (v100)
+Significant direct player/traffic contacts now use a dedicated radio event rather than a generic obstacle-impact report. A ground patrol or Air One must actually see the collision; a patrol can report it before pursuit begins without changing the wanted level. Contacts are debounced for eight simulation seconds, use the existing queue and never interrupt an active transmission. Two distinct traffic desk speakers relay the witnessed collision: Traffic Control for significant impacts, Traffic Supervisor for hard impacts. They have ten new English phrases in two separate recorded MP3 banks, use one fixed voice each, and never borrow old recordings. Old units retain their existing voices and do not speak the new text. The permanent actor IDs, exact transcripts, packing recipe and extension rules are documented in [RADIO-VOICES.md](RADIO-VOICES.md) and `tools/radio-voices100.json`.

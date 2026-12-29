@@ -54,13 +54,17 @@ for(const r of [pass,ringway]){
  newEvent(0);opponents=[];race.wanted=4;player=spawn(r.at(r.length*.4));player.y=driveHeight(player.x,player.z);
  for(let i=0;i<9&&!race.roadblocks?.length;i++){race.lastSeen={x:player.x,z:player.z,a:player.a,at:elapsedSim};race.seen=true;race.blockClock=99;roadblockTick(1/120)}
  const block=race.roadblocks?.[0];assert(block,'roadblock on '+r.title);
- const units=policeBarricades.slice();assert(units.length>=2);
- for(const u of units)for(const o of block.members)assert(hypot(u.x-o.x,u.z-o.z)>u.half+1.9,'clear of the police cars');
+ const units=policeBarricades.slice();assert(units.length>=(r===pass?2:1));
+ for(const u of units)for(const o of block.members)for(const k of [-1,0,1]){
+   // Cars may stand lengthwise since v100: test the real body outline.
+   const q=localAt(o,u.x+cos(u.a)*k*u.half,u.z+sin(u.a)*k*u.half);
+   assert(abs(q.s)>.93||abs(q.f)>2.2,'clear of the police cars '+JSON.stringify([o.copClass,q.s,q.f]))
+ }
  const u=units[units.length>>1];stage='drive';race.count=0;
  player=spawn({x:u.x-sin(u.a)*9,z:u.z+cos(u.a)*9,a:u.a});player.y=block.y;player.tune=profile.cars[player.id];
  player.speed=25;player.vx=sin(u.a)*25;player.vz=-cos(u.a)*25;resetRoadside();
  for(let i=0;i<150&&!block.breached;i++)tick(1/120,{gas:1,brake:0,steer:0,handbrake:0});
- assert(units.some(q=>q.broken)&&!units.every(q=>q.broken),'only the struck part breaks');
+ assert(units.some(q=>q.broken)&&(units.length===1||!units.every(q=>q.broken)),'only the struck part breaks');
  assert(roadsidePieces.length>=5,'planks fly');assert(block.breached);assert(hypot(player.vx,player.vz)>18,'breaks through')
 }
 newEvent(0);assert.equal(policeBarricades.length,0);

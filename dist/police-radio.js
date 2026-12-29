@@ -102,7 +102,15 @@ function radioRemember(line){
  while(h.size>512)h.delete(h.keys().next().value);
  try{localStorage.setItem('sakura-radio-history-v80',JSON.stringify([...h]))}catch{}
 }
-function radioVoice(speaker){return speaker==='Dispatch'?'dispatch':speaker==='Air One'?'air':'ground'}
+// Additional traffic desk call signs have their own exclusive recorded voice
+// family. They relay witnessed collisions, rather than impersonating a unit.
+const radioTrafficRoles=Object.freeze({'Traffic Control':'traffic-control','Traffic Supervisor':'traffic-supervisor'});
+function radioTrafficRole(speaker){return Object.hasOwn(radioTrafficRoles,speaker)?radioTrafficRoles[speaker]:null}
+function radioTrafficActor(speaker){
+ const role=radioTrafficRole(speaker),actor=role&&typeof RADIO_CIVILIAN!=='undefined'?RADIO_CIVILIAN.speakers?.[speaker]:null;
+ return actor?.role===role?actor:null
+}
+function radioVoice(speaker){return radioTrafficRole(speaker)||(speaker==='Dispatch'?'dispatch':speaker==='Air One'?'air':'ground')}
 // A radio call sign identifies a physical unit, not a randomly picked voice.
 // The setting is sampled when a speaker first reports; even if the player
 // pauses, changes settings or loses visual contact, this unit keeps its actor.
@@ -112,7 +120,9 @@ function radioSpeakerProfile(speaker,preview=false){
  const role=radioVoice(speaker),m=policeRadio;
  if(!preview&&m.speakerProfiles.has(speaker))return m.speakerProfiles.get(speaker);
  const unit=Number(String(speaker).match(/^Unit (\d+)$/)?.[1]||11);
- const natural=typeof RADIO_NATURAL!=='undefined'&&profile.policeRadioVoice!=='classic'&&!!RADIO_NATURAL[role];
+ const traffic=!!radioTrafficRole(speaker);
+ // The new traffic voices have only one family, even in classic mode.
+ const natural=traffic||typeof RADIO_NATURAL!=='undefined'&&profile.policeRadioVoice!=='classic'&&!!RADIO_NATURAL[role];
  const rate=role==='ground'?radioUnitRates[((unit-11)%radioUnitRates.length+radioUnitRates.length)%radioUnitRates.length]:1;
  const identity=Object.freeze({role,natural,rate,id:role+'|'+(natural?'natural':'classic')+'|'+speaker});
  if(!preview)m.speakerProfiles.set(speaker,identity);
@@ -123,20 +133,25 @@ function radioRegionalTable(identity){
  return data&&(identity.natural?data.cues[identity.role]:data.classicCues?.[identity.role])
 }
 function radioLine(group,speaker,extras=[],identity=radioSpeakerProfile(speaker),regional=true){
+ const trafficRole=radioTrafficRole(speaker),traffic=radioTrafficActor(speaker);
+ // Legacy actors lack the new recording group. New traffic actors likewise
+ // remain silent for any group not explicitly recorded by their own actor.
+ if((group==='civilianImpact'&&!traffic)||(trafficRole&&(!traffic||identity.role!==trafficRole||!traffic.groups?.[group])))return null;
  const voice=identity.role,expansion=typeof RADIO_PURSUIT!=='undefined'?RADIO_PURSUIT:null;
- const extraGroup=expansion?.groups[group],choices=extraGroup||RADIO_GROUPS[group]||[],h=radioHistory();
+ const extraGroup=traffic?null:expansion?.groups[group],choices=traffic?traffic.groups[group]:(extraGroup||RADIO_GROUPS[group]||[]),h=radioHistory();
  const reserved=new Set(policeRadio.queue.map(q=>q.variant));
  if(policeRadio.active?.variant)reserved.add(policeRadio.active.variant);
- const table=identity.natural?RADIO_NATURAL[voice]:RADIO_CUES[voice];
+ const table=traffic?traffic.cues:(identity.natural?RADIO_NATURAL[voice]:RADIO_CUES[voice]);
  const expanded=extraGroup?(identity.natural?expansion.cues[voice]:expansion.classicCues?.[voice]):null;
- const regionalTable=regional?radioRegionalTable(identity):null;
+ const regionalTable=regional&&!traffic?radioRegionalTable(identity):null;
  const extraChoices=regionalTable?RADIO_MOTORWAY.groups[group]||[]:[];
  const entries=[];
  const add=(list,cues,prefix)=>list.forEach((t,i)=>{
-   if(cues?.[t]&&!entries.some(e=>e.t===t)){const id=group+'|'+prefix+i;entries.push({t,id,age:h.get(id)??-1})}
+   if(cues?.[t]&&!entries.some(e=>e.t===t)){const id=group+'|'+(traffic?voice+'|':'')+prefix+i;entries.push({t,id,age:h.get(id)??-1})}
  });
  add(choices,extraGroup?expanded:table,'');add(extraChoices,regionalTable,'world|');
  if(!entries.length){
+   if(trafficRole)return null;
    const fallback=radioExpansionFallback(group);
    if(fallback!==group)return radioLine(fallback,speaker,extras,identity,regional);
    if(identity.natural&&extras.length&&table?.['Copy. Confirmed report.']){
@@ -194,7 +209,7 @@ function radioLoadBank(name,ctx){
  if(radioBankCache.has(name)){const e=radioBankCache.get(name);radioBankCache.delete(name);radioBankCache.set(name,e);return Promise.resolve(e.buffer)}
  if(radioBankPending.has(name))return radioBankPending.get(name);
  const task=Promise.resolve().then(async()=>{
-   const response=await fetch('assets/radio/'+name+'.mp3?v=99');
+   const response=await fetch('assets/radio/'+name+'.mp3?v=102');
    if(!response.ok)throw Error('Radio audio '+response.status);
    const buffer=await ctx.decodeAudioData(await response.arrayBuffer());
    if(radioBankContext===ctx){
@@ -287,6 +302,9 @@ function radioQueue(key,speaker,body,priority=1,condition='active',cooldown=7){
 function radioValid(msg){
  if(!race||msg!==policeRadio.active&&elapsedSim-msg.at>11)return false;
  if(msg.condition==='end')return !race.wanted;
+ // A witnessed collision is a confirmed past event, even if the unit then
+ // loses visual contact or the patrol has not initiated a pursuit yet.
+ if(msg.condition==='civilianImpact')return true;
  if(!race.wanted)return false;
  if(msg.condition==='seen')return !!race.seen&&!!race.lastSeen;
  if(msg.condition==='lost')return !race.seen;
@@ -304,14 +322,19 @@ async function radioPlay(line,playback,isCurrent,done){
  // incomplete atlas fails before scheduling any speech. Expansion failures
  // may use a base phrase only from this exact speaker's locked voice family.
  const identity=line.voiceIdentity||radioSpeakerProfile(line.speaker||({air:'Air One',ground:'Unit 11',dispatch:'Dispatch'})[line.voice]);
- const table=identity.natural?RADIO_NATURAL[identity.role]:RADIO_CUES[identity.role];
- const expanded=line.expansion&&typeof RADIO_PURSUIT!=='undefined'?(identity.natural?RADIO_PURSUIT.cues[identity.role]:RADIO_PURSUIT.classicCues?.[identity.role]):null;
- const regionalTable=line.regional!==false?radioRegionalTable(identity):null;
+ const trafficRole=radioTrafficRole(line.speaker),traffic=radioTrafficActor(line.speaker);
+ if(trafficRole&&(!traffic||identity.role!==trafficRole||line.voice!==trafficRole))throw Error('Missing fixed traffic voice');
+ const table=traffic?traffic.cues:(identity.natural?RADIO_NATURAL[identity.role]:RADIO_CUES[identity.role]);
+ const expanded=!traffic&&line.expansion&&typeof RADIO_PURSUIT!=='undefined'?(identity.natural?RADIO_PURSUIT.cues[identity.role]:RADIO_PURSUIT.classicCues?.[identity.role]):null;
+ const regionalTable=!traffic&&line.regional!==false?radioRegionalTable(identity):null;
  const entries=line.parts.map(text=>expanded?.[text]||table?.[text]||regionalTable?.[text]);
  if(!entries.length||entries.some(e=>!e))throw Error('Missing phrase for fixed radio voice');
+ if(trafficRole&&entries.some(e=>!new RegExp('^traffic\\d+-'+trafficRole+'-').test(e[0])))throw Error('Traffic cue belongs to another actor');
  let banks;
  try{banks=new Map(await Promise.all([...new Set(entries.map(e=>e[0]))].map(async file=>[file,await radioLoadBank(file,ctx)])))}
  catch(e){
+   // A missing traffic bank is silence, not an excuse to use another actor.
+   if(trafficRole)throw e;
    // A new bank may fail to load (offline or cache eviction). Drop only
    // the regional extension and retry a recorded base line of this actor.
    if(regionalTable&&line.parts.some(t=>regionalTable[t]&&!table?.[t]&&!expanded?.[t])&&isCurrent()&&!playback.cancelled){
@@ -380,10 +403,31 @@ async function radioTest(){
 function radioWitness(){
  return opponents.filter(o=>policeReady(o)&&o.knows).sort((a,b)=>dist2(a,race.lastSeen||player)-dist2(b,race.lastSeen||player))[0]||null
 }
+function radioCivilianImpact(details){
+ const m=policeRadio,r=race,car=details.target;
+ if(!car?.traffic||car.police||!Number.isFinite(details.impact)||details.impact<7||elapsedSim-(m.keyAt['civilianImpact']??-Infinity)<8)return;
+ // Check the actual sightline at contact, not merely the last pursuit
+ // position. A non-pursuing patrol can also witness a fresh collision.
+ let witness=null,distance=Infinity;
+ for(const o of opponents){
+   if(!policeReady(o)||(!r.wanted&&!o.patrol))continue;
+   const d=dist2(o,player);
+   if(d<distance&&canSpot(o,player)){witness=o;distance=d}
+ }
+ const air=!!(r.wanted&&helicopter?.seen&&dist2(helicopter,player)<152&&player.y<helicopter.y-4&&!overheadCover(player.x,player.z,player.y)&&aerialLineClear(helicopter,player));
+ if(!witness&&!air)return;
+ // Ground/Air One may supply observations, but their old voice recordings
+ // do not contain these lines. Distinct traffic desk speakers relay them.
+ const speaker=details.impact>=16?'Traffic Supervisor':'Traffic Control';
+ if(radioSay('civilianImpact',speaker,'civilianImpact',[],4,'civilianImpact',8))m.lastReport=elapsedSim;
+}
 function radioPositionLine(info){return [info.heading,info.spoken].filter(Boolean).join(' ')}
 function policeRadioEvent(kind,details={}){
- if(!race?.wanted||!radioEnabled()||stage!=='drive')return;
- radioEnsureSession();const r=race,known=r.lastSeen,seen=r.seen&&known&&r.t-known.at<.4;
+ if(!race||!radioEnabled()||stage!=='drive')return;
+ radioEnsureSession();
+ if(kind==='civilianImpact'){radioCivilianImpact(details);return}
+ if(!race.wanted)return;
+ const r=race,known=r.lastSeen,seen=r.seen&&known&&r.t-known.at<.4;
  switch(kind){
   case 'containment':if(seen)radioSay('containment','Dispatch','containment',[],1,'seen',40);break;
   case 'roadblock':radioSay('block','Dispatch',details.more?'blockMore':'block',radioPositionParts(radioPosition(details.position)),2,'active',11);break;

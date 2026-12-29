@@ -435,7 +435,6 @@ function bridgeAt(x,z,pad=0){
  return found
 }
 function bridgeDeckHeight(b,s,x,z){
- const t=clamp((s-b.start)/max(1,b.end-b.start)),base=height(x,z);
  if(b.profile){
    const p=b.profile,k=clamp((b.closed?wrap(s,b.route.length):s-b.start)/p.ds,0,p.ys.length-1),i=min(p.ys.length-2,floor(k));
    const ground=visualGround(x,z);
@@ -449,6 +448,7 @@ function bridgeDeckHeight(b,s,x,z){
    for(const j of b.joints||[]){const d=abs(s-j.s),cap=.10*max(0,d-24);y=clamp(y,j.h-cap,j.h+cap)}
    return max(ground,y)
  }
+ const t=clamp((s-b.start)/max(1,b.end-b.start)),base=height(x,z);
  const ramp=smooth(0,.17,t)*(1-smooth(.83,1,t)),grade=mix(b.h0,b.h1,t)+b.rise*sin(t*PI)**2;
  return max(base,mix(base,grade,ramp))
 }
@@ -456,8 +456,8 @@ function bridgeDrivingHeight(x,z,y){
  const j=elevatedInterchanges.some(k=>abs(k.x-x)<36&&abs(k.z-z)<36)?junctionPad(x,z):null;
  if(j?.deckY!=null){const deck=max(visualGround(x,z),j.deckY);return y==null||y>=deck-1.15?deck:null}
  const q=bridgeAt(x,z);if(!q)return null;
- const deck=bridgeDeckHeight(q.b,q.s,x,z),base=height(x,z);
- return y==null||y>=deck-1.15||deck-base<1.20?deck:null
+ const deck=bridgeDeckHeight(q.b,q.s,x,z);
+ return y==null||y>=deck-1.15||deck-height(x,z)<1.20?deck:null
 }
 function wallScrape(v,nx,nz,normalImpact,dt=1/120){
  const away=v.vx*nx+v.vz*nz,tx=v.vx-away*nx,tz=v.vz-away*nz,tangent=hypot(tx,tz);
@@ -1287,6 +1287,7 @@ function breakRoadside(p,v,impact,nx,nz){
  if(p.broken)return false;
  p.broken=true;brokenRoadside.add(p);dirtyRoadside(p);
  const cfg=roadsideTypes[p.t];
+ if(typeof player!=='undefined'&&v===player&&typeof addBounty==='function')addBounty(cfg.hazard?400:60+cfg.drag*600,'Sachschaden');
  const loss=min(8.5,impact*cfg.drag);
  v.vx+=nx*loss;v.vz+=nz*loss;v.rot*=1-cfg.drag*.48;
  if(loss>2.5)v.hit=max(v.hit||0,min(.18,loss*.021));
@@ -1528,7 +1529,7 @@ function vehicleShape(id,t={}){
 }
 const normalizePlateText=value=>String(value??"").toUpperCase().replace(/[^A-Z0-9 -]/g,"").slice(0,8);
 const standard=(i)=>({paint:[0,2,3,7,4,0,2,2,0,0,4,3,0,4][i],neon:[0,1,5,5,1,5,5,5,5,5,5,5,5,5][i],rim:i===9?13:i===5?1:i%3,rimFinish:i===9?2:0,wing:0,kit:0,rearLip:0,frontBrakeColor:0,rearBrakeColor:0,livery:i===9?12:0,tyre:[0,1,2,2,1,0,2,1,0,2,0,2,1,0][i],engine:0,brakes:0,boost:0,susp:0,finish:i===5||i===9?2:0,hood:i===7||i===9?2:0,splitter:0,exhaust:0,driveTrain:0,engineSwap:0,turbo:0,headlight:0,taillight:0,rallyLights:0,roofLights:0,popupMode:0,plateText:"",lampHousing:0,lampTint:0,lampPower:1,wingMaterial:0,stickers:normalizeStickers(),freePaint:[],paintUVVersion:2,windowColor:"#293b4b",windowTint:35,gears:0,paint2:0,paint3:0,finish2:0,finish3:0,customPaint:i===9?'#c7d0db':'',customPaint2:i===9?'#145cba':'',customPaint3:i===9?'#163563':'',customNeon:'',...Object.fromEntries(Object.entries(tuneRanges).map(([k,r])=>[k,r.def]))});
-const blankProfile=()=>({mapTheme:"auto",manualShift:false,credits:8500,active:0,owned:models.map((_,i)=>i===0),cars:models.map((_,i)=>standard(i)),best:{},jumpRecords:{},speedRecords:{},sound:true,npcVolume:2,sirenVolume:2,policeRadioVolume:2,policeRadioCaptions:false,policeRadioAudioVersion:80,policeRadioVoice:'natural',quality:1,autoClock:true,autoSeason:true,km:0,discovered:{},cinematic:true,weather:0,resolution:0,webgpu:false,hdr:false,rayTracing:false,antialias:1,autoExposure:true,headlightShadows:true,headlightTerrainShadows:false,farShadows:true,gpuTiming:false,sharpen:1,fov:55,hdrPeak:2,hdrPeakScale:null,hdrPaperWhite:100,hdrBlackPoint:0,ambientBrightness:100,nightBrightness:100,motionBlur:1,depthOfField:0,colorGrade:1,normalDetail:1,textureFilter:0,visualFilter:0,postBloom:1,postFlare:1,postVignette:1,heatHaze:1,lightShafts:1,groundMist:1,roadSpray:1,postGrain:0,postChromatic:0,postExposure:0,fixedHour:16.8,fixedSeason:0});
+const blankProfile=()=>({mapTheme:"auto",manualShift:false,credits:8500,active:0,owned:models.map((_,i)=>i===0),cars:models.map((_,i)=>standard(i)),best:{},jumpRecords:{},speedRecords:{},pursuitRecords:{bounty:0,time:0,wrecks:0},sound:true,npcVolume:2,sirenVolume:2,policeRadioVolume:2,policeRadioCaptions:false,policeRadioAudioVersion:80,policeRadioVoice:'natural',quality:1,autoClock:true,autoSeason:true,km:0,discovered:{},cinematic:true,weather:0,resolution:0,webgpu:false,hdr:false,rayTracing:false,antialias:1,autoExposure:true,headlightShadows:true,headlightTerrainShadows:false,farShadows:true,gpuTiming:false,sharpen:1,fov:55,hdrPeak:2,hdrPeakScale:null,hdrPaperWhite:100,hdrBlackPoint:0,ambientBrightness:100,nightBrightness:100,motionBlur:1,depthOfField:0,colorGrade:1,normalDetail:1,textureFilter:0,visualFilter:0,postBloom:1,postFlare:1,postVignette:1,heatHaze:1,lightShafts:1,groundMist:1,roadSpray:1,postGrain:0,postChromatic:0,postExposure:0,fixedHour:16.8,fixedSeason:0});
 const calibrationRanges={
  ambientBrightness:{min:40,max:200,step:5,def:100,unit:'%'},
  nightBrightness:{min:25,max:200,step:5,def:100,unit:'%'},

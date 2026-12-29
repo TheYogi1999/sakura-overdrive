@@ -8,7 +8,7 @@
 <link rel="preload" as="image" href="assets/pass.webp">
 <link rel="preload" as="font" href="assets/Signage.woff" type="font/woff" crossorigin>
 <link rel="preload" as="font" href="assets/BarlowCondensed_700Bold_Italic.ttf" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="style.css?v=99">
+<link rel="stylesheet" href="style.css?v=102">
 </head>
 <body data-stage="home">
 <svg width="0" height="0" aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -35,6 +35,8 @@
 <symbol id="wxSnow" viewBox="0 0 24 24"><path fill="#cfdce6" stroke="none" d="M7 14.6a4 4 0 0 1-.4-8 5.6 5.6 0 0 1 10.7 1A3.6 3.6 0 0 1 17.3 14.6Z"/><g fill="#eaf8ff" stroke="none"><circle cx="7.3" cy="18.4" r="1.45"/><circle cx="12.2" cy="20.8" r="1.45"/><circle cx="17" cy="18.4" r="1.45"/></g></symbol>
 <symbol id="wxFog" viewBox="0 0 24 24"><path fill="#cfdce6" stroke="none" d="M7 12.6a3.7 3.7 0 0 1-.3-7.4 5.5 5.5 0 0 1 10.4 1A3.3 3.3 0 0 1 17.3 12.6Z"/><path stroke="#a9c3d3" stroke-width="2.1" d="M3 16.3h13M19.5 16.3h1.5M5 20.3h3M11.5 20.3h8"/></symbol>
 <symbol id="surfaceIcon" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M8.2 3h7.6L22 21H2ZM11.2 5v3.2h1.6V5ZM11 10.7v3.6h2v-3.6ZM10.8 16.8V21h2.4v-4.2Z"/></symbol>
+<symbol id="wreckIcon" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M4 10.5 6.6 5.2A2.2 2.2 0 0 1 8.6 4h6.8a2.2 2.2 0 0 1 2 1.2L20 10.5a2.5 2.5 0 0 1 2 2.5v6h-3.5v-2h-13v2H2v-6a2.5 2.5 0 0 1 2-2.5Zm2.9-.5h10.2l-1.7-3.5H8.6Z"/><path stroke="#ff5b78" stroke-width="2.6" d="m8.5 10.5 7 7m0-7-7 7"/></symbol>
+<symbol id="bountyIcon" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M4 2h16v20l-2.7-1.8-2.6 1.8-2.7-1.8L9.3 22l-2.6-1.8L4 22ZM12 5.5l1.8 3.7 4 .6-2.9 2.8.7 4-3.6-1.9-3.6 1.9.7-4-2.9-2.8 4-.6Z"/></symbol>
 <symbol id="heliIcon" viewBox="0 0 24 24"><path d="M2 4h20M12 4v4M8 8h8a4 4 0 0 1 0 8H8a4 4 0 0 1 0-8ZM5 12H2l-1-4M7 20h12m-9-4-2 4m8-4 2 4"/></symbol>
 <symbol id="shelterIcon" viewBox="0 0 24 24"><path d="M2 9 12 3l10 6M5 9v12m14-12v12M8 21v-6h8v6"/></symbol>
 <symbol id="viewIcon" viewBox="0 0 24 24"><path d="M2 8V3h5m10 0h5v5M22 16v5h-5m-10 0H2v-5"/><circle cx="12" cy="12" r="4"/></symbol>
@@ -91,7 +93,7 @@
 </section>
 <section id="drive" class="screen" hidden>
  <div id="status">
-  <div class="course"><span id="modeLabel"></span><b id="eventName"></b></div><div id="metrics"></div><div id="worldReadout" aria-label="Wetter und Straßenlage"><span><svg class="wx"><use id="weatherIcon" href="#wxClear"/></svg><b id="liveWeather">Klar</b></span><span><svg><use href="#clock"/></svg><b id="liveTime">16:48</b></span><span id="roadState" data-road="dry"><svg><use href="#surfaceIcon"/></svg><b id="ground">Asphalt · Trocken</b></span><span><svg><use href="#bloom"/></svg><b id="liveSeason">Frühling</b></span></div><div id="wanted" hidden aria-label="Fahndung"><div class="wantedRow"><div id="stars"></div><div id="policeIntel"></div><div id="shopDistance"></div></div><div id="wantedBar"><i></i></div></div>
+  <div class="course"><span id="modeLabel"></span><b id="eventName"></b></div><div id="metrics"></div><div id="worldReadout" aria-label="Wetter und Straßenlage"><span><svg class="wx"><use id="weatherIcon" href="#wxClear"/></svg><b id="liveWeather">Klar</b></span><span><svg><use href="#clock"/></svg><b id="liveTime">16:48</b></span><span id="roadState" data-road="dry"><svg><use href="#surfaceIcon"/></svg><b id="ground">Asphalt · Trocken</b></span><span><svg><use href="#bloom"/></svg><b id="liveSeason">Frühling</b></span></div><div id="wanted" hidden aria-label="Fahndung"><div class="wantedRow"><div id="stars"></div><div id="policeIntel"></div><div id="shopDistance"></div></div><div id="wantedBar"><i></i></div><div id="pursuitStats" hidden><span title="Dauer der Verfolgung"><svg><use href="#clock"/></svg><b id="pursuitTime">0:00</b></span><span title="Zerstörte Polizeiautos"><svg><use href="#wreckIcon"/></svg><b id="pursuitWrecks">0</b></span><span class="bounty" title="Kopfgeld"><svg><use href="#bountyIcon"/></svg><b id="pursuitBounty">0</b></span></div><div id="bountyFlash" hidden><b id="bountyFlashPoints"></b> <span id="bountyFlashLabel"></span></div></div>
  </div>
  <div id="navInfo"></div><div id="paceNote"></div><div id="jumpHud" hidden></div><button id="localEvent" data-action="localEvent" hidden></button>
  <div class="tools driveTools">
@@ -135,8 +137,8 @@
 <div id="loading" hidden role="status" aria-live="polite"><div class="loadingBackdrop"></div><div class="loadingTop"><span>サクラ・オーバードライブ</span></div><div class="loadingContent"><div class="loadingTitle">SAKURA <em>OVERDRIVE</em></div><div class="loadingPhase" id="loadingPhase">Welt wird vorbereitet</div><div class="loadingTrack"><i id="loadingFill"></i></div><div class="loadingMeta"><span id="loadingTip">Karte · Wähle Ziele und Zwischenziele im Navi.</span><b id="loadingPercent">0%</b></div></div></div>
 </main>
 <noscript>Bitte JavaScript für das Spiel aktivieren.</noscript>
-<script src="sim.js?v=99"></script><script src="race.js?v=99"></script><script src="replay.js?v=99"></script>
-<script src="graphics.js?v=99"></script><script src="landscape.js?v=99"></script>
-<script src="vehicles.js?v=99"></script><script src="camera.js?v=99"></script>
-<script src="tracks.js?v=99"></script><script src="foliage.js?v=99"></script><script src="litter.js?v=99"></script><script src="effects.js?v=99"></script><script src="radio-catalog.js?v=99"></script><script src="radio-natural.js?v=99"></script><script src="radio-pursuit.js?v=99"></script><script src="radio-motorway.js?v=99"></script><script src="police-radio.js?v=99"></script><script src="fallback.js?v=99"></script><script src="menus.js?v=99"></script><script src="webgpu.js?v=99"></script><script src="game.js?v=99"></script>
+<script src="sim.js?v=102"></script><script src="race.js?v=102"></script><script src="replay.js?v=102"></script>
+<script src="graphics.js?v=102"></script><script src="landscape.js?v=102"></script>
+<script src="vehicles.js?v=102"></script><script src="camera.js?v=102"></script>
+<script src="tracks.js?v=102"></script><script src="foliage.js?v=102"></script><script src="litter.js?v=102"></script><script src="effects.js?v=102"></script><script src="radio-catalog.js?v=102"></script><script src="radio-natural.js?v=102"></script><script src="radio-pursuit.js?v=102"></script><script src="radio-motorway.js?v=102"></script><script src="radio-civilian.js?v=102"></script><script src="police-radio.js?v=102"></script><script src="fallback.js?v=102"></script><script src="menus.js?v=102"></script><script src="webgpu.js?v=102"></script><script src="game.js?v=102"></script>
 </body></html>
