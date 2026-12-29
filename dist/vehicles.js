@@ -149,24 +149,102 @@ function frontOpticMode(id,t){
  return [4,0,0,8,4,8,0,4,6,4,8,8,8,8][id]||0
 }
 function rearOpticMode(id,t){return t.taillight||[4,3,9,8,7,8,6,4,2,12,8,3,8,8][id]||1}
+// Round driving lamp: turned bowl, chrome ring, stepped reflector, lit bulb
+// glass and a stone guard. scale undoes the later body width scaling.
+function roundSpot(m,x,y,z,r,scale,side,n=20){
+ const ring=(k,rad,d)=>{const a=k*TAU/n;return [x+cos(a)*rad/scale,y+sin(a)*rad,z+d]};
+ const band=(r0,d0,r1,d1,col,mat,forward=0)=>{for(let k=0;k<n;k++){
+   const nn=q=>{const a=q*TAU/n;return norm([cos(a)*(1-abs(forward)),sin(a)*(1-abs(forward)),forward||(d1-d0>0?.35:-.35)])};
+   m.quad(ring(k,r0,d0),ring(k+1,r0,d0),ring(k+1,r1,d1),ring(k,r1,d1),col,mat,null,[nn(k),nn(k+1),nn(k+1),nn(k)])}};
+ band(r*.34,.105,r*.74,.080,'23292f',0,.6);band(r*.74,.080,r*.98,.030,'262c33',0);band(r*.98,.030,r*1.03,.004,'2c333a',0);
+ for(let k=0;k<n;k++)m.tri(ring(k,r*.34,.105),ring(k+1,r*.34,.105),[x,y,z+.110],'23292f',0,Array(3).fill([0,0,1]));
+ band(r*1.03,.004,r*1.02,-.010,'c3cbd1',10);band(r*1.02,-.010,r*.90,-.012,'d3dade',10,-1);
+ band(r*.90,-.012,r*.86,.012,'59636c',10);band(r*.86,.012,r*.60,.020,'b9c6cf',56,-1);
+ for(let k=0;k<n;k++)m.tri(ring(k,r*.60,.006),ring(k+1,r*.60,.006),[x,y,z-.004],'e9f6ff',12,Array(3).fill([0,0,-1]));
+ for(const d of [-.34,.34])m.box(x,y+d*r-.004,z-.013,r*1.72/scale,.008,.006,'2a3138',0);
+ (m.frontEmitters??=[]).push({p:[x*scale,y,z-.022],size:.115,weight:.45,side})
+}
+// Compact LED element: rounded housing, cooling fins and separate lit cells.
+function ledModule(m,x,y,z,w,h,cols,rows,scale,side,bow=0,glow=1){
+ const F=(u,v,d)=>[x+u*w,y+v*h,z+bow*u*u+d],face=Array(4).fill([0,0,-1]),n=max(1,bow?10:1);
+ for(let k=0;k<n;k++){
+   const a=k/n-.5,b=(k+1)/n-.5;
+   m.quad(F(a,-.5,0),F(b,-.5,0),F(b,.5,0),F(a,.5,0),'1b2026',0,null,face);
+   for(const v of [-.5,.5]){m.quad(F(a,v,0),F(b,v,0),F(b,v*.86,.075),F(a,v*.86,.075),'2b3239',0,null,Array(4).fill([0,sign(v),0]));m.quad(F(a,v,-.007),F(b,v,-.007),F(b,v*.86,-.007),F(a,v*.86,-.007),'8d979f',10,null,face);m.quad(F(a,v,-.007),F(b,v,-.007),F(b,v,.004),F(a,v,.004),'8d979f',10,null,Array(4).fill([0,sign(v),0]))}
+   m.quad(F(a,-.43,.075),F(b,-.43,.075),F(b,.43,.075),F(a,.43,.075),'20262c',0,null,Array(4).fill([0,0,1]))
+ }
+ for(const u of [-.5,.5]){m.quad(F(u,-.5,0),F(u,.5,0),F(u,.43,.075),F(u,-.43,.075),'2b3239',0,null,Array(4).fill([sign(u),0,0]));m.quad(F(u,-.5,-.007),F(u,.5,-.007),F(u*(1-.03/w),.5,-.007),F(u*(1-.03/w),-.5,-.007),'8d979f',10,null,face)}
+ const fins=clamp(round(w/.045),3,22);for(let k=0;k<fins;k++){const u=(k+.5)/fins-.5,q=F(u,0,.082);m.box(q[0],q[1]-h*.36,q[2],.010,h*.72,.022,'353d45',0)}
+ for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){
+   const u=((i+.5)/cols-.5)*.93,v=((j+.5)/rows-.5)*.80,du=.93/cols*.42,dv=.80/rows*.42;
+   m.quad(F(u-du,v-dv,-.003),F(u+du,v-dv,-.003),F(u+du,v+dv,-.003),F(u-du,v+dv,-.003),'a9b8c2',56,null,face);
+   m.quad(F(u-du*.66,v-dv*.66,-.006),F(u+du*.66,v-dv*.66,-.006),F(u+du*.66,v+dv*.66,-.006),F(u-du*.66,v+dv*.66,-.006),'e9f6ff',12,null,face)
+ }
+ for(let k=0;k<glow;k++){const u=((k+.5)/glow-.5)*.88,q=F(u,0,-.02);(m.frontEmitters??=[]).push({p:[q[0]*scale,q[1],q[2]],size:.10,weight:.40,side:side||(q[0]<0?-1:1)})}
+}
 function accessoryLamps(m,t,nose,roof,w,scale,roofZ=-.18){
  const start=m.data.length;
- const unit=(x,y,z,size,rect,side)=>{
-   const P=(u,v,off=0)=>[x+u*size,y+v*size*(rect?.53:1),z-off];
-   coachBox(m,x,y-size*(rect?.28:.46),z+.033,size*1.12,size*(rect?.65:1.04),.13,.023,'27313b');
-   const poly=rect?lampOct:Array.from({length:16},(_,i)=>[.5*cos(i*TAU/16),.5*sin(i*TAU/16)]);
-   const es=lampPattern(m,P,1,rect?9:16,true,poly);
-   attachEmitters(m,true,side,es.map(e=>({...e,weight:e.weight*.45})),scale);
- };
- if(t.rallyLights){const n=t.rallyLights===1?2:t.rallyLights===2?4:6;
-   for(let i=0;i<n;i++){const x=(i-(n-1)/2)*min(.27,w*1.46/n),y=.53+(t.rallyLights===3?.09:0);m.box(x,y-.18,nose-.005,.06,.13,.15,'252d36');unit(x,y,nose-.105,n===2?.23:.185,false,x<0?-1:1)}
+ if(t.rallyLights){
+   // Lamps sit above the number plate on a tube with two stays to the nose.
+   const n=[0,2,4,6][t.rallyLights],r=n===2?.105:n===4?.092:.078,step=min(n===2?.46:r*2.28/scale,w*1.62/n),y=.500+r,z=nose-.165,barY=y-r-.012,half=(n-1)*step/2+r*.9/scale;
+   m.tube([-half,barY,z+.045],[half,barY,z+.045],.014,.014,'2a3037',0,8);
+   for(const side of [-1,1]){
+     const x=side*max(.24,half*.62);m.tube([x,barY,z+.045],[x*.96,barY-.012,nose+.05],.012,.012,'2a3037',0,7);
+     m.tube([x,y+r*.55,z+.075],[x*.96,y+r*.35,nose+.05],.009,.009,'2a3037',0,6)
+   }
+   for(let i=0;i<n;i++){
+     const x=(i-(n-1)/2)*step;
+     m.box(x,barY,z+.045,.030,r*.42,.030,'323940',0);roundSpot(m,x,y,z,r,scale,x<0?-1:1)
+   }
  }
  if(t.roofLights){
-   const n=t.roofLights===1?4:t.roofLights===2?2:6,wid=w*.70,z=roofZ;
-   m.box(0,roof+.035,z,wid*1.88,.055,.14,'333b44');
-   for(let i=0;i<n;i++){const x=(i-(n-1)/2)*wid*1.65/n;unit(x,roof+.15,z-.10,t.roofLights===2?wid*.79:.18,t.roofLights!==1,x<0?-1:1)}
+   const wid=w*.60,z=roofZ,y=roof+.045;
+   for(const side of [-1,1]){m.box(side*wid*.90,roof-.055,z,.055,.10,.10,'272d34',0);m.box(side*wid*.90,roof+.030,z,.075,.014,.13,'3a424a',0)}
+   if(t.roofLights===2){
+     // Two stacked, slightly bowed LED bars.
+     for(const k of [0,1])ledModule(m,0,y+.045+k*.082,z-.045+k*.018,wid*2.02,.066,18,1,scale,0,.10,6);
+     for(const side of [-1,1])m.box(side*wid*.90,roof+.035,z+.010,.028,.155,.045,'323940',0)
+   }else{
+     m.tube([-wid,y,z],[wid,y,z],.017,.017,'2a3037',0,8);
+     if(t.roofLights===1)for(let i=0;i<4;i++){const x=(i-1.5)*wid*.56;m.box(x,y,z,.030,.045,.030,'323940',0);roundSpot(m,x,y+.105,z-.055,.086,scale,x<0?-1:1)}
+     else for(let i=0;i<6;i++){const x=(i-2.5)*wid*.375;m.box(x,y,z,.028,.030,.030,'323940',0);ledModule(m,x,y+.068,z-.055,.112/scale,.094,2,2,scale,x<0?-1:1)}
+   }
  }
  markVehiclePart(m,'auxLights',start)
+}
+// Pop-up headlamp. The painted shell is hinged at the back, its lower edge
+// follows the bonnet, and the lamp is set into the dark front opening.
+// top(x,z) is the bonnet height. Closed lamps are a flush panel with a gap.
+function popupLamp(m,side,x,z0,length,mode,open,top,tint,scale,size=1,wide=9){
+ const W=min(wide,(mode===15?.35:mode===14?.27:.225)*size/scale)*.5,H=(mode===15?.135:mode===14?.155:.17)*size;
+ if(!open){
+   const P=(a,b,k=1,lift=.004)=>{const X=x+(a-.5)*2*W*k,Z=z0+length/2+(b-.5)*length*k;return [X,top(X,Z)+lift,Z]};
+   skinGrid(m,(a,b)=>P(a,b,1.05,.0035),8,6,'20262c',0,()=>[0,1,0]);
+   skinGrid(m,(a,b)=>P(a,b,1,.0065),8,6,'ffffff',8,()=>[0,1,0]);return null
+ }
+ // Front outline: flat foot, rounded shoulders.
+ const n=20,outline=a=>{const q=a*2-1,e=abs(q)<.42?0:(abs(q)-.42)/.58,c=.30;
+   if(!e)return [q/.42*(1-c),1];const f=min(1,e/.45),g=clamp((e-.45)/.55);
+   return [sign(q)*(1-c+c*sin(f*PI/2)),g?mix(1-c*1.05,0,g):1-c*1.05*(1-cos(f*PI/2))]};
+ const lean=.10,shell=(a,s)=>{
+   const [u,v]=outline(a),X=x+u*W*(1-.10*s*s),Z=z0+length*s+lean*H*v*(1-s),h=H*(1-s)**.72*(1-.10*s)+.006;
+   return [X,mix(top(X,Z)-.020,top(X,Z)+h,v),Z]
+ };
+ skinGrid(m,shell,n,9,'ffffff',8,q=>[(q[0]-x)*2,.12,-.02]);
+ // Dark lip and recessed front plate.
+ const front=(a,k,d)=>{const q=shell(a,0),cy=top(x,z0)+H*.47;return [mix(x,q[0],k),mix(cy,q[1],k),q[2]+d]};
+ const N=Array(4).fill([0,0,-1]);
+ for(let i=0;i<n;i++){const a=i/n,b=(i+1)/n;
+   m.quad(front(a,1,0),front(b,1,0),front(b,.93,-.003),front(a,.93,-.003),'ffffff',8,null,N);
+   m.quad(front(a,.93,-.003),front(b,.93,-.003),front(b,.90,.022),front(a,.90,.022),'15191e',0);
+   m.tri(front(a,.90,.022),front(b,.90,.022),[x,top(x,z0)+H*.47,z0+.024],'1a1f25',0,N.slice(1))
+ }
+ // Gap around the lid in the bonnet.
+ for(const s of [-1,1])for(let k=0;k<6;k++){const a=k/6,b=(k+1)/6,Q=c=>{const X=x+s*W*(1.05-.10*c*c),Z=z0+length*c;return [X,top(X,Z)+.003,Z]};m.tube(Q(a),Q(b),.004,.004,'20262c',0,4,false)}
+ // Lens area keeps true proportions; single lamps are round.
+ const lh=H*.74,lw=mode===16?lh/scale:mode===14?W*1.66:W*1.72,cy=top(x,z0)+H*.50;
+ const poly=mode===16?Array.from({length:18},(_,i)=>[.5*cos(i*TAU/18),.5*sin(i*TAU/18)]):lampOct;
+ return lampPattern(m,(u,v,d=0)=>[x+side*u*lw,cy+v*lh,z0+.012+lean*H*(v*.74+.5)-d*.55],side,mode,true,poly,tint)
 }
 function wheelGeometry(which,side,shape={tyreScale:1,wheelScale:1},finish=0){
  const m=new Mesh(),cfg=rimStyles[which]||rimStyles[0],f=rimFinishes[finish]||rimFinishes[0],r=cfg.r,x=side,n=cfg.n;
@@ -460,10 +538,13 @@ function buildKeiPickup(id,t,low=false){
      const P=(u,v,off=0)=>{const x=bar?side*(u+.5)*w*.92:cx+side*u*lw,y=cy+v*(bar?.10:lh);return d<0?onFace(x,y,.020+off):[x,y,tail+.006+off]};
      if(low){const a=[P(-.5,-.5),P(.5,-.5),P(.5,.5),P(-.5,.5)],b=[P(-.42,-.38,.012),P(.42,-.38,.012),P(.42,.38,.012),P(-.42,.38,.012)];m.quad(...a,'27313a',0,null,Array(4).fill([0,0,d]));m.quad(...b,d<0?'effbff':'fc3d48',d<0?12:11,null,Array(4).fill([0,0,d]));continue}
      let optics;
-     if(d<0&&t.headlight>=14&&!t.popupMode){
-       const zz=nose+.19,y=belt+.01;coachBox(m,cx,y-.05,zz,lw,.22,.20,.023,'303740');
-       optics=lampPattern(m,(u,v,off=0)=>[cx+side*u*lw,y+.06+v*lh,zz-.115-off],side,mode,true,lampOct,t.lampTint)
-     }else optics=lampPattern(m,P,side,d<0&&t.headlight>=14&&t.popupMode?9:mode,d<0,lampOct,t.lampTint);
+     if(d<0&&t.headlight>=14){
+       // On the short cowl between front panel and windscreen.
+       const top=(X,Z)=>{const u=X/(w+.0),q=rows.at(-1),a=frontZ(u,q[2]),b=nose+base+.055*u*u;return mix(belt,cowlY,clamp((Z-a)/max(.01,b-a)))};
+       const slim=(u,v,off=0)=>P(u*.86,v*.40,off),raised=popupLamp(m,side,side*(w-.215),nose+.135,.125,t.headlight,t.popupMode!==1,top,t.lampTint,shape.bodyScale,.80);
+       if(raised){optics=raised;lampBezel(m,slim,side,lampOct,'202a34','526675',-1);m.quad(slim(-.42,-.28,.022),slim(.42,-.28,.022),slim(.42,.28,.022),slim(-.42,.28,.022),'c7863a',56,null,Array(4).fill([0,0,-1]))}
+       else optics=lampPattern(m,slim,side,9,true,lampOct,t.lampTint)
+     }else optics=lampPattern(m,P,side,mode,d<0,lampOct,t.lampTint);
      attachEmitters(m,d<0,side,optics,shape.bodyScale);
    }
    if(!low)markVehiclePart(m,d<0?'headlights':'taillights',start)
@@ -784,17 +865,14 @@ function buildCar(id,parts,police=false){
    const poly=parts.lampHousing===1?lampOct.map(([u,v])=>[u,v*.93]):parts.lampHousing===2?lampOct.map(([u,v])=>[u,v*.80]):parts.lampHousing===3?lampOct.map(([u,v])=>[u,v*(.85+.17*u)]):id===5||id===3?lampOct:lampOct.map(([u,v])=>[u,v*(1-.20*max(0,u))]);
    let optics;
    if(parts.headlight>=14){
-     const zz=nose+.28,hy=topAt(zz),hw=w*.87,hh=max(.15,h),closed=parts.popupMode===1;
-     // Hinged painted lid, recessed black support and raised lens faces.
-     coachBox(m,x,hy-.035,zz,hw,.070,.35,.028,'f3f3f3',paint);
-     if(closed){optics=lampPattern(m,p,side,9,true,poly,parts.lampTint)}
-     else{
-       const py=hy+.13,pz=zz-.14;
-       coachBox(m,x,hy-.01,zz,hw,.23,.31,.025,'303740');
-       m.quad([x-hw*.52,hy+.23,zz-.16],[x+hw*.52,hy+.23,zz-.16],[x+hw*.52,hy+.025,zz+.19],[x-hw*.52,hy+.025,zz+.19],'ffffff',paint);
-       const P=(u,v,d=0)=>[x+side*u*hw,py+v*hh,pz-d];
-       optics=lampPattern(m,P,side,parts.headlight,true,lampOct,parts.lampTint)
-     }
+     // Bonnet height across the car, taken from the actual body section.
+     const top=(X,Z)=>{const q=panel(clamp(Z,nose+.02,tail),1),a=abs(X);for(let k=8;k>5;k--)if(a<=q[k-1][0])return mix(q[k][1],q[k-1][1],clamp((a-q[k][0])/max(.001,q[k-1][0]-q[k][0])));return q[5][1]};
+     const z0=nose+(id===5?.17:.15),px=side*min(abs(x),widthAt(z0+.1)-.125/shape.bodyScale-shoulder*.6);
+     const raised=popupLamp(m,side,px,z0,id>=10?.27:.32,parts.headlight,parts.popupMode!==1,top,parts.lampTint,shape.bodyScale,clamp(lampSize,.8,1.15));
+     // Slim running light stays in the nose in both positions.
+     const slim=(u,v,d=0)=>{const q=p(u*.86,v*.40,d);return q};
+     if(raised){optics=raised;lampBezel(m,slim,side,lampOct,'202a34','526675',-1);const c=[slim(-.42,-.28,.022),slim(.42,-.28,.022),slim(.42,.28,.022),slim(-.42,.28,.022)];m.quad(...c,'c7863a',56,null,Array(4).fill([0,0,-1]))}
+     else optics=lampPattern(m,slim,side,9,true,lampOct,parts.lampTint)
    }else if(parts.headlight===9){
      const limit=widthAt(nose)*.91,P=(u,v,d=0)=>{const X=side*(u+.5)*limit;return [X,y+v*.10,nose+endShape(X,nose)-nose-.04-d]};
      optics=lampPattern(m,P,side,9,true,lampOct,parts.lampTint)
