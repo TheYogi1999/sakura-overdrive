@@ -246,6 +246,56 @@ function popupLamp(m,side,x,z0,length,mode,open,top,tint,scale,size=1,wide=9){
  const poly=mode===16?Array.from({length:18},(_,i)=>[.5*cos(i*TAU/18),.5*sin(i*TAU/18)]):lampOct;
  return lampPattern(m,(u,v,d=0)=>[x+side*u*lw,cy+v*lh,z0+.012+lean*H*(v*.74+.5)-d*.55],side,mode,true,poly,tint)
 }
+// Shared by rotor and caliper: brake upgrades use a larger disc.
+const rotorRadius=(rimRadius,level=0)=>min(rimRadius-.049,[.180,.192,.204][level]||.180);
+// Ventilated two-plate rotor with vanes, bell and friction surface (material
+// 65 draws the drilling and slots; uv holds ring position and pattern).
+function brakeRotor(m,side,rim,level,hubX){
+ const R=rotorRadius(rim,level),inner=R*.545,n=48,x=side,x0=.032,x1=.058,hat=min(.092,hubX-.014),N=s=>Array(4).fill([s,0,0]);
+ const P=(d,r,a)=>[x*d,r*cos(a),r*sin(a)];
+ for(let i=0;i<n;i++){
+   const a=i*TAU/n,b=(i+1)*TAU/n,rn=q=>[0,cos(q),sin(q)],edge=[rn(a),rn(b),rn(b),rn(a)],uv=[0,level,0,level,1,level,1,level];
+   for(const [d,s] of [[x1,x],[x0,-x]])m.quad(P(d,inner,a),P(d,inner,b),P(d,R,b),P(d,R,a),'858b91',65,uv,N(s));
+   // Outer rims of both plates; the dark slot between them shows the vanes.
+   m.quad(P(x1,R,a),P(x1,R,b),P(x1-.009,R,b),P(x1-.009,R,a),'6d747a',10,null,edge);
+   m.quad(P(x0,R,a),P(x0,R,b),P(x0+.009,R,b),P(x0+.009,R,a),'6d747a',10,null,edge);
+   m.quad(P(x0+.009,R-.012,a),P(x0+.009,R-.012,b),P(x1-.009,R-.012,b),P(x1-.009,R-.012,a),'15181c',0,null,edge);
+   if(i%2===0)m.quad(P(x0+.009,R-.012,a),P(x0+.009,R-.001,a),P(x1-.009,R-.001,a),P(x1-.009,R-.012,a),'555c62',0)
+ }
+ // Bell: aluminium as standard, anodised two-piece bell for racing brakes.
+ const bell=level===2?'b98a3c':level===1?'3a4148':'9299a0';
+ m.tube([x*(x1-.002),0,0],[x*hat,0,0],inner+.004,inner*.80,bell,level===1?0:10,28,true);
+ if(level)for(let i=0;i<10;i++){const a=i*TAU/10,r=inner-.001;m.tube(P(x1-.001,r,a),P(x1+.006,r,a),.0062,.0055,'c8ced3',10,6,true)}
+}
+// Fixed caliper: one shaped body around the rotor with pistons, bridge bolts,
+// pads, a cooling window and a hose. It does not turn with the wheel.
+function brakeCaliper(side,rim,level,color,angle){
+ const m=new Mesh(),R=rotorRadius(rim,level),half=[.36,.45,.56][level]||.36,n=10,x=side;
+ const section=u=>{const e=abs(u)**4,lo=R-mix(.056,.040,e),hi=R+mix(.018,.006,e),w=mix(.030,.024,e),c=.045;
+   return [[c+w*.86,lo],[c+w,lo+.010],[c+w,hi-.013],[c+w*.70,hi],[c-w*.70,hi],[c-w,hi-.013],[c-w,lo+.010],[c-w*.86,lo]]};
+ const P=(d,r,u)=>{const a=angle+u*half;return [x*d,r*cos(a),r*sin(a)]},S=(u,k)=>P(...section(u)[k%8],u);
+ for(let i=0;i<n;i++)for(let k=0;k<8;k++){
+   const a=i/n*2-1,b=(i+1)/n*2-1,q=[S(a,k),S(b,k),S(b,k+1),S(a,k+1)],mid=[0,1,2].map(j=>(q[0][j]+q[2][j])/2),am=angle+(a+b)/2*half,core=[x*.045,(R-.02)*cos(am),(R-.02)*sin(am)];
+   let v=norm(cross(vsub(q[1],q[0]),vsub(q[3],q[0])));if(v[0]*(mid[0]-core[0])+v[1]*(mid[1]-core[1])+v[2]*(mid[2]-core[2])<0)v=v.map(c=>-c);
+   m.quad(...q,color,0,null,Array(4).fill(v))
+ }
+ for(const u of [-1,1]){const a=angle+u*half,o=[0,-sin(a)*u,cos(a)*u];for(let k=1;k<7;k++)m.tri(S(u,0),S(u,k),S(u,k+1),color,0,Array(3).fill(o))}
+ // Piston housings on the visible outer face.
+ const pistons=[1,2,3][level]||1;
+ for(let i=0;i<pistons;i++){
+   const u=pistons===1?0:mix(-.60,.60,i/(pistons-1)),r=R-.024,c=P(.073,r,u),d=P(.0795,r,u),size=pistons===1?.0185:.0155;
+   m.tube(c,d,size,size*.88,color,0,14,true);m.tube(d,P(.0808,r,u),size*.50,size*.46,tone(color,.62),0,10,true)
+ }
+ // Light name bar without any brand, bolts, window, pads, hose.
+ const bar=(u0,u1,r0,r1,d,col,mat)=>{for(let i=0;i<4;i++){const a=mix(u0,u1,i/4),b=mix(u0,u1,(i+1)/4);m.quad(P(d,r0,a),P(d,r0,b),P(d,r1,b),P(d,r1,a),col,mat,null,Array(4).fill([x,0,0]))}};
+ if(level)bar(-.36,.36,R-.003,R+.002,.0757,color==='#e5e6e7'?'2b3138':'eef1f3',0);
+ for(const u of [-.86,.86]){m.tube(P(.071,R-.006,u),P(.0785,R-.006,u),.0062,.0055,'cbd1d6',10,6,true);m.tube(P(.020,R+.006,u*.8),P(.070,R+.006,u*.8),.0060,.0060,'aab1b7',10,6,true)}
+ for(let i=0;i<4;i++){const a=mix(-.30,.30,i/4),b=mix(-.30,.30,(i+1)/4),r=R+.0188;m.quad(P(.035,r,a),P(.055,r,a),P(.055,r,b),P(.035,r,b),'14171b',0,null,Array(4).fill([0,cos(angle),sin(angle)]))}
+ for(const d of [.0275,.0625])for(let i=0;i<4;i++){const a=mix(-.62,.62,i/4),b=mix(-.62,.62,(i+1)/4),g=[P(d-.004,R-.066,a),P(d-.004,R-.066,b),P(d+.004,R-.066,b),P(d+.004,R-.066,a)];
+   m.quad(...g,'8d6a48',0);m.quad(P(d+.004,R-.066,a),P(d+.004,R-.066,b),P(d+.004,R-.045,b),P(d+.004,R-.045,a),'2a2e33',0,null,Array(4).fill([x,0,0]))}
+ m.tube(P(.018,R-.015,-.5),P(-.045,R-.050,-.7),.0055,.0055,'1b1e22',0,6);m.tube(P(-.045,R-.050,-.7),P(-.10,R-.085,-.4),.0055,.0055,'1b1e22',0,6);
+ return m
+}
 function wheelGeometry(which,side,shape={tyreScale:1,wheelScale:1},finish=0){
  const m=new Mesh(),cfg=rimStyles[which]||rimStyles[0],f=rimFinishes[finish]||rimFinishes[0],r=cfg.r,x=side,n=cfg.n;
  const color=f.color||cfg.color,metal=f.metal===null?(which!==0&&cfg.style!=='steel'&&cfg.style!=='beadlock'):f.metal,mat=metal?10:0;
@@ -256,10 +306,11 @@ function wheelGeometry(which,side,shape={tyreScale:1,wheelScale:1},finish=0){
  // Rim barrel, polished stepped lip and a recessed brake rotor.
  radialProfile(m,[[.075,r-.019],[.140,r-.006],[.148,r],[.155,r-.001],[.160,r-.007],[.160,r-.014],[.152,r-.021]],side,style==='beadlock'?color:polished,10,44);
  if(dish)tube(hubX,.151,r-.046,r-.014,style==='dish'?'cdd3da':color,10,36);
- tube(.077,.080,r-.025,r-.025,'252a34',0,32,true);
- tube(.103,.106,.184,.184,'858b91',65,40,true);
- // Material 65 supplies drilled perforations and concentric machining
- // marks without the heavy mesh of projecting rods over the brake disc.
+ // Open barrel with a real depth: the brake sits inside, the dark back plate
+ // closes the wheel towards the car.
+ radialProfile(m,[[.004,r-.026],[.030,r-.021],[.078,r-.019]],side,'59616a',10,40);
+ tube(.002,.005,r-.026,r-.026,'14171b',0,32,true);
+ brakeRotor(m,side,r,shape.brakes||0,hubX);
  // Sculpted, tapered radial spokes. The x-depth follows the dish, giving genuine 3D concavity.
  const blade=(a,b,ra,rb,wa,wb,xa,xb)=>{
    const A=pt(xa,ra,a-wa/ra),B=pt(xa,ra,a+wa/ra),C=pt(xb,rb,b+wb/rb),D=pt(xb,rb,b-wb/rb);
@@ -613,15 +664,15 @@ function buildKeiPickup(id,t,low=false){
  const primaryFront=[...(m.frontEmitters||[])];if(!low)accessoryLamps(m,t,nose-.045,roof,w,shape.bodyScale,-.80);
  scalePart(m,0,shape.bodyScale);
  const mk=(tyre,wheelScale)=>[-1,1].map(side=>{
-   if(!low)return wheelGeometry(t.rim,side,{...shape,wheelScale,tyreScale:tyre},t.rimFinish);
+   if(!low)return wheelGeometry(t.rim,side,{...shape,wheelScale,tyreScale:tyre,brakes:t.brakes},t.rimFinish);
    const q=new Mesh();radialProfile(q,[[-.14,.23],[-.14,.31],[-.085,.36],[.085,.36],[.14,.31],[.14,.23]],side,'20262d',54,12);
    q.tube([side*.14,0,0],[side*.151,0,0],.24,.24,'9ca8af',10,12,true);scalePart(q,0,tyre,wheelScale,wheelScale);return q.build()
  });
  const wheels=mk(shape.frontTyreScale,shape.frontWheelScale),rearWheels=shape.rearTyreScale===shape.frontTyreScale&&shape.frontWheelScale===shape.rearWheelScale?wheels:mk(shape.rearTyreScale,shape.rearWheelScale);
  const dims={wheels,rearWheels,nose,tail,wb,w:shape.width,roof,frontHalf:shape.frontHalf,rearHalf:shape.rearHalf,frontWheelRadius:shape.frontRadius,rearWheelRadius:shape.rearRadius,wheelRadius:shape.radius,wheelHalf:shape.half};
  if(low)return {body:m.build(),rollHull:policeSupportHull(m,shape,wb),lampAnchors:lampCentres(m,12,true),tailAnchors:lampCentres(m,11,false),...dims};
- const calipers=(tyre,wheelScale,color)=>[-1,1].map(side=>{const q=new Mesh();q.ellipsoid(side*.10,.12,-.07,.039,.050,.044,brakePalette[color]||brakePalette[0],10,12,6);scalePart(q,0,tyre,wheelScale,wheelScale);return q.build()});
- const frontCalipers=calipers(shape.frontTyreScale,shape.frontWheelScale,t.frontBrakeColor),rearCalipers=calipers(shape.rearTyreScale,shape.rearWheelScale,t.rearBrakeColor);
+ const calipers=(tyre,wheelScale,color,axle)=>[-1,1].map(side=>{const q=brakeCaliper(side,(rimStyles[t.rim]||rimStyles[0]).r,t.brakes||0,brakePalette[color]||brakePalette[0],axle*1.12);scalePart(q,0,tyre,wheelScale,wheelScale);return q.build()});
+ const frontCalipers=calipers(shape.frontTyreScale,shape.frontWheelScale,t.frontBrakeColor,1),rearCalipers=calipers(shape.rearTyreScale,shape.rearWheelScale,t.rearBrakeColor,-1);
  return {...assembleVehicleBody(m),rollHull:policeSupportHull(m,shape,wb),lampAnchors:lampGroups(primaryFront,lampCentres(m,12,true)),tailAnchors:lampGroups(m.rearEmitters,lampCentres(m,11,false)),frontEmitters:m.frontEmitters,rearEmitters:m.rearEmitters,frontCalipers,rearCalipers,...dims}
 }
 function buildCar(id,parts,police=false){
@@ -1209,17 +1260,13 @@ function buildCar(id,parts,police=false){
  accessoryLamps(m,parts,nose,roof,width,shape.bodyScale);
  scalePart(m,0,shape.bodyScale);
  const tailAnchors=lampGroups(m.rearEmitters,lampCentres(m,11,false));lampAnchors.push(...lampGroups(primaryFront,lampCentres(m,12,true)));const rollHull=policeSupportHull(m,shape,wb);
- const makeWheels=(scale,wheelScale)=>[-1,1].map(side=>wheelGeometry(parts.rim,side,{...shape,wheelScale,tyreScale:scale},parts.rimFinish));
+ const makeWheels=(scale,wheelScale)=>[-1,1].map(side=>wheelGeometry(parts.rim,side,{...shape,wheelScale,tyreScale:scale,brakes:parts.brakes},parts.rimFinish));
  const wheels=makeWheels(shape.frontTyreScale,shape.frontWheelScale),rearWheels=shape.frontTyreScale===shape.rearTyreScale&&shape.frontWheelScale===shape.rearWheelScale?wheels:makeWheels(shape.rearTyreScale,shape.rearWheelScale);
- const calipers=(scale,wheelScale,index)=>[-1,1].map(s=>{
-   const q=new Mesh(),color=brakePalette[index]||brakePalette[0];
-   // Rounded fixed caliper wraps the rotor and stays still as the wheel spins.
-   q.ellipsoid(s*.108,.143,-.074,.037,.062,.045,color,0,12,6);
-   q.box(s*.117,.113,-.09,.033,.058,.031,color);
-   q.box(s*.142,.137,-.078,.008,.022,.032,'cbd0d4',10);
+ const calipers=(scale,wheelScale,index,axle)=>[-1,1].map(s=>{
+   const q=brakeCaliper(s,(rimStyles[parts.rim]||rimStyles[0]).r,parts.brakes||0,brakePalette[index]||brakePalette[0],axle*1.12);
    scalePart(q,0,scale,wheelScale,wheelScale);
    return q.build()
- }),frontCalipers=calipers(shape.frontTyreScale,shape.frontWheelScale,parts.frontBrakeColor),rearCalipers=calipers(shape.rearTyreScale,shape.rearWheelScale,parts.rearBrakeColor);
+ }),frontCalipers=calipers(shape.frontTyreScale,shape.frontWheelScale,parts.frontBrakeColor,1),rearCalipers=calipers(shape.rearTyreScale,shape.rearWheelScale,parts.rearBrakeColor,-1);
  return {rollHull,...assembleVehicleBody(m),wheels,rearWheels,frontCalipers,rearCalipers,lampAnchors,tailAnchors,frontEmitters:m.frontEmitters,rearEmitters:m.rearEmitters,plateY,tail,nose,wb,w:shape.width,roof,wheelHalf:shape.half,frontHalf:shape.frontHalf,rearHalf:shape.rearHalf,frontWheelRadius:shape.frontRadius,rearWheelRadius:shape.rearRadius,wheelRadius:shape.radius}
 }
 // LOD for distant civilian cars: retain silhouette, roof, lights and spinning
@@ -1380,7 +1427,7 @@ function buildPoliceSUV(t,kind=3){
  return {body:m.build(),rollHull:policeSupportHull(m,shape,wb),wheels,lampAnchors,tailAnchors,frontEmitters:m.frontEmitters,rearEmitters:m.rearEmitters,tail,nose,wb,w,roof,frontHalf:1.04,rearHalf:1.04,wheelRadius:.423}
 }
 function carAssets(v,low=false){
- const t=v.tune,tag=[v.id,v.heavyPolice?'utility'+v.copClass:'car',t.kit,t.wing,t.rim,t.rimFinish||0,t.headlight||0,t.taillight||0,t.rallyLights||0,t.roofLights||0,t.popupMode||0,t.lampHousing||0,t.lampTint||0,t.wingMaterial||0,t.susp,t.hood,t.exhaust,t.splitter,t.rearLip||0,t.frontBrakeColor||0,t.rearBrakeColor||0,t.neon===5,!!v.police,low,...Object.keys(tuneRanges).filter(k=>k!=="rideHeight"&&!k.endsWith("Camber")).map(k=>tuneValue(t,k))].join('/');
+ const t=v.tune,tag=[v.id,v.heavyPolice?'utility'+v.copClass:'car',t.kit,t.wing,t.rim,t.rimFinish||0,t.headlight||0,t.taillight||0,t.rallyLights||0,t.roofLights||0,t.popupMode||0,t.lampHousing||0,t.lampTint||0,t.wingMaterial||0,t.susp,t.hood,t.exhaust,t.splitter,t.rearLip||0,t.frontBrakeColor||0,t.rearBrakeColor||0,t.brakes||0,t.neon===5,!!v.police,low,...Object.keys(tuneRanges).filter(k=>k!=="rideHeight"&&!k.endsWith("Camber")).map(k=>tuneValue(t,k))].join('/');
  if(!vehicles.has(tag)){
    if(vehicles.size>=32){let key=vehicles.keys().next().value,old=vehicles.get(key);gpu.remove(old.body);new Set([...old.wheels,...(old.rearWheels||[]),...(old.frontCalipers||[]),...(old.rearCalipers||[])]).forEach(m=>gpu.remove(m));vehicles.delete(key)}
    vehicles.set(tag,v.heavyPolice?buildPoliceSUV(t,v.copClass):low?trafficCar(v.id,t):buildCar(v.id,t,v.police))
