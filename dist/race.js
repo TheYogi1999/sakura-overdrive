@@ -81,7 +81,7 @@ function readWorldReports(){try{const list=JSON.parse(localStorage.getItem(REPOR
 let worldReports=readWorldReports(),reportSequence=0;
 function makeReportDraft(p,source='Fahrzeug'){
  const x=clamp(p.x,-WEDGE,WEDGE),z=clamp(p.z,-WEDGE,WEDGE),n=nearest(x,z);
- return {id:'r-'+Date.now().toString(36)+'-'+(++reportSequence).toString(36),x,z,y:Number.isFinite(p.y)?p.y:driveHeight(x,z),heading:p.a||0,district:zone(x,z),road:n.r?.title||'',roadDistance:round(n.d||0),source,conditions:currentWorldStatus(),car:models[player.id]?.name||'',created:new Date().toISOString(),version:120,category:REPORT_CATEGORIES[0],radius:30,comment:''}
+ return {id:'r-'+Date.now().toString(36)+'-'+(++reportSequence).toString(36),x,z,y:Number.isFinite(p.y)?p.y:driveHeight(x,z),heading:p.a||0,district:zone(x,z),road:n.r?.title||'',roadDistance:round(n.d||0),source,conditions:currentWorldStatus(),car:models[player.id]?.name||'',created:new Date().toISOString(),version:121,category:REPORT_CATEGORIES[0],radius:30,comment:''}
 }
 function persistWorldReports(){try{localStorage.setItem(REPORT_KEY,JSON.stringify(worldReports));return true}catch(e){return false}}
 function clearAllWorldReports(){
@@ -104,7 +104,7 @@ function storeWorldReport(draft,comment,category,radius){
  const i=worldReports.findIndex(o=>o.id===r.id);if(i>=0)worldReports[i]=r;else if(worldReports.length<150)worldReports.push(r);else return null;
  return {report:r,persisted:persistWorldReports()};
 }
-function exportWorldReports(){return JSON.stringify({game:'Sakura Overdrive',schema:1,version:120,coordinateSystem:'Spielwelt, X/Z in Metern; Y Höhe',reports:worldReports},null,2)}
+function exportWorldReports(){return JSON.stringify({game:'Sakura Overdrive',schema:1,version:121,coordinateSystem:'Spielwelt, X/Z in Metern; Y Höhe',reports:worldReports},null,2)}
 function worldSelection(k){
  if(k==='weather')return selectedWeather();
  if(k==='season')return profile.autoSeason?0:1+selectedSeason();

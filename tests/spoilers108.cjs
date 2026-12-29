@@ -16,7 +16,7 @@ const cells=(m,use,box)=>{const D=m.data,I=m.indices,out=new Map,v=i=>[D[i*12],D
 let most=0,count=0;
 for(let id=0;id<models.length;id++){
  const plain=buildCar(id,standard(id)),body=cells(plain.body,()=>true,[-.6,9]);
- for(let wing=1;wing<=16;wing++)for(const tune of [{},wing%2?{wingWidth:125,wingHeight:18,wingDepth:150,wingTilt:18}:{wingWidth:75,wingHeight:-5,wingDepth:65,wingTilt:-12}]){
+ for(let wing=1;wing<=17;wing++)for(const tune of [{},wing%2?{wingWidth:125,wingHeight:18,wingDepth:150,wingTilt:18}:{wingWidth:75,wingHeight:-5,wingDepth:65,wingTilt:-12}]){
   const a=buildCar(id,{...standard(id),wing,...tune}),r=a.modules.wing,name=models[id].name+' wing '+wing+(tune.wingWidth?' tuned '+tune.wingWidth:''),D=a.body.data;
   assert(r&&r.end>r.start,name+' missing');
   let half=0,low=9,high=0;for(let i=r.start*12;i<r.end*12;i+=12){assert(D.slice(i,i+12).every(Number.isFinite),name+' not finite');assert(abs(hypot(D[i+3],D[i+4],D[i+5])-1)<.002,name+' normal');half=max(half,abs(D[i]));low=min(low,D[i+1]);high=max(high,D[i+1])}
