@@ -1,6 +1,6 @@
 # Sakura Overdrive
 
-**Japan-inspired open-world browser racing game · Version 98**
+**Japan-inspired open-world browser racing game · Version 99**
 
 [Play Sakura Overdrive](https://theyogi1999.github.io/sakura-overdrive/)
 
@@ -39,3 +39,6 @@ See [AGENTS.md](AGENTS.md) for the shared ChatGPT/Codex and Claude workflow. Eve
 ## Migration note
 
 This repository starts with the existing version 84 snapshot. Older versions remain in the previous project's history, not in this GitHub repository. Browser-local saves are specific to each website origin; existing saves are not automatically transferred to GitHub Pages.
+
+## Police radio map expansion (v99)
+The spoken English radio has 136 new natural segments and matching classic recordings (272 segments total), retaining the established ground, air and dispatch actors. All 32 slip roads are identified by their eight interchange names and entry/exit direction; the Sakura Ring has four sectors. Local feeder, village and industrial roads have their own reports. Road lookup considers the vehicle's actual elevation and local road segments so traffic below an elevated motorway does not trigger a false motorway call. More pursuit, visual-contact, roadblock and action variants share the existing queue and persistent least-recently-used history. Audio banks are loaded on demand; if an extension bank fails, only a recorded phrase from the same locked speaker family is used. Original scripts and offline preparation recipes are in `tools/radio-motorway99-lines.json`, `tools/pack-motorway-radio99.py` (requires the three source speech reels and their timed plans), and `tools/build-radio-classic-motorway99.py`.
