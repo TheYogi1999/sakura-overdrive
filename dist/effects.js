@@ -213,11 +213,11 @@ const exhaustTune=v=>v.tune||(v===player?profile.cars[v.id]:standard(v.id));
 // World direction of the exhaust stream; side pipes blow outwards and back.
 function exhaustFlow(ex,side,a){const s=sin(a),c=cos(a),x=side*ex.dx;return [c*x-s*ex.dz,s*x+c*ex.dz]}
 function exhaustPoint(v,side){
- const t=exhaustTune(v),ex=exhaustDimensions(v.id,t),body=vehicleBodyFrame(v);
+ const t=exhaustTune(v),ex=exhaustDimensions(bodyId(v),t),body=vehicleBodyFrame(v);
  return vehicleAnchor(v,[side*(ex.x+ex.dx*.015),ex.y,ex.z+ex.dz*.015],body)
 }
 function exhaustBurst(v,boost=false){
- const ex=exhaustDimensions(v.id,exhaustTune(v));
+ const ex=exhaustDimensions(bodyId(v),exhaustTune(v));
  for(const side of [-1,1]){
    const p=exhaustPoint(v,side),[fx,fz]=exhaustFlow(ex,side,v.a),reach=.55+.22*ex.size;
    const end=[p[0]+fx*reach,p[1]+.06,p[2]+fz*reach];
@@ -240,7 +240,7 @@ function updateExhaust(v,dt,snow){
  const rate=(v===player?1:.36)*(effectiveBudget()>=2?.6:1)*(2+gas*5+snow*5+(v.boosting?3:0));
  q.carry+=dt*rate;
  for(let n=min(4,floor(q.carry));n>0;n--){q.carry--;q.side=-q.side;
-   const p=exhaustPoint(v,q.side),ex=exhaustDimensions(v.id,exhaustTune(v)),[fx,fz]=exhaustFlow(ex,q.side,v.a);
+   const p=exhaustPoint(v,q.side),ex=exhaustDimensions(bodyId(v),exhaustTune(v)),[fx,fz]=exhaustFlow(ex,q.side,v.a);
    debris.push({p,c:snow>.3?'e0e7ef':'b5b8c0',t:0,l:randRange(.45,.93),r:(.075+gas*.045)*ex.size,vx:v.vx*.72+fx*1.4+randRange(-.15,.15),vz:v.vz*.72+fz*1.4+randRange(-.15,.15),vy:randRange(.17,.48),turn:randRange(-1,1),phase:ash()*TAU,power:.24+gas*.12+snow*.15})
  }
 }
@@ -713,7 +713,7 @@ function carGlow(v,emit,cam){
      for(const e of anchors.frontEmitters)if(e.side===side)emit(e.p,color,e.size*1.35,(night*.78+.11)*e.strength*min(1,e.weight+.25),120,.008)
    }
    if((v.boostVisual||0)>.05){
-     const k=v.boostVisual,ex=exhaustDimensions(v.id,exhaustTune(v)),reach=.84+.10*sin(wall*31+side),p=vehicleAnchor(v,[side*(ex.x+ex.dx*.04),ex.y,ex.z+ex.dz*.04]),q=vehicleAnchor(v,[side*(ex.x+ex.dx*reach),ex.y+.04,ex.z+ex.dz*reach]);
+     const k=v.boostVisual,ex=exhaustDimensions(bodyId(v),exhaustTune(v)),reach=.84+.10*sin(wall*31+side),p=vehicleAnchor(v,[side*(ex.x+ex.dx*.04),ex.y,ex.z+ex.dz*.04]),q=vehicleAnchor(v,[side*(ex.x+ex.dx*reach),ex.y+.04,ex.z+ex.dz*reach]);
      // Side flames show from every angle on which their own flank is visible.
      if(ex.side?side*sin(v.a-a)<.35:rear>.12){
        emit(p,'27baff',.33,.86*k,80,.015);emit(q,'7746ff',.31,.48*k,80,.012);
@@ -731,7 +731,7 @@ function buildBoostJets(vehicles,at=wall,m=new Mesh()){
  for(const v of vehicles){
    const k=v.boostVisual||0;
    if(k<.025||!v.frame||v.wreck||v.finished||v.truck)continue;
-   const ex=exhaustDimensions(v.id,exhaustTune(v)),speed=clamp(v.speed/58);
+   const ex=exhaustDimensions(bodyId(v),exhaustTune(v)),speed=clamp(v.speed/58);
    const len=(1.0+.93*speed)*ex.size*(.55+.45*k);
    for(const side of [-1,1]){
      const pulse=.92+.08*sin(at*38+side*.65),root=deformVehiclePoint([side*(ex.x+ex.dx*.045),ex.y,ex.z+ex.dz*.045],v.damage||0,damageZones(v));
@@ -1612,7 +1612,7 @@ function requestEngineBank(family){
  const ctx=soundCtx,record={buffer:null,failed:false};engineBankCache.set(family,record);
  // Single asset request per selected family; failures keep the proven old
  // sound for this session and do not trigger a request on every audio frame.
- record.promise=Promise.resolve().then(()=>fetch('assets/engine-banks/'+family+'.wav?v=123')).then(res=>{
+ record.promise=Promise.resolve().then(()=>fetch('assets/engine-banks/'+family+'.wav?v=124')).then(res=>{
    if(!res.ok)throw Error('Engine bank unavailable');return res.arrayBuffer()
  }).then(bytes=>ctx.decodeAudioData(bytes)).then(buffer=>{
    if(!buffer||!Number.isFinite(buffer.duration)||buffer.duration+.001<playerEngineBanks[family][3]/engineBankRate)throw Error('Engine bank incomplete');

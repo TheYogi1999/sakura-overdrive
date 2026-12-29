@@ -2,7 +2,7 @@
 // Build the deterministic scenery in a separate JS realm. Gameplay state and
 // WebGL stay on the main thread; only transferable vertex/index buffers leave
 // this worker. No network, storage or player information is used.
-importScripts('sim.js?v=123','graphics.js?v=123','landscape.js?v=123');
+importScripts('sim.js?v=124','graphics.js?v=124','landscape.js?v=124');
 const packedMesh=m=>{
  if(!m.indices.length)return null;
  if(m.data.length/12<60000)return {data:new Float32Array(m.data),indices:new Uint16Array(m.indices),bounds:meshBounds(m.data)};
