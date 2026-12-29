@@ -281,6 +281,32 @@ function contactTyreDust(v){
  const c=tyreDustColor(v,weights()[3]),contacts=tyreDustContacts(v),vel=hypot(v.vx,v.vz),fx=vel>1?v.vx/vel:sin(v.a),fz=vel>1?v.vz/vel:-cos(v.a);
  return contacts.map((p,i)=>({p:[p[0]-fx*.11,p[1]+.045,p[2]-fz*.11],c,t:0,l:1,r:.28+.18*intensity,phase:wall*1.1+i*1.4,turn:0,power:intensity,contactAlpha:clamp(intensity*.72,.03,.78)}))
 }
+// Rotor wash is a ground effect, not tyre smoke emitted in mid-air.
+// Reuse the sorted smoke batch and global particle cap at every quality.
+function emitRotorWash(h,dt,snow=0){
+ if(!h||!(h.downwash>.06)||!Number.isFinite(h.flightGround)||dist2(h,player)>145){
+   if(h){h.washCarry=0;h.washPrev=null}return
+ }
+ const prev=h.washPrev,continuous=prev&&hypot(h.x-prev.x,h.z-prev.z)<max(7,hypot(h.vx,h.vz)*dt*2.5);
+ h.washPrev={x:h.x,z:h.z};
+ const budget=effectiveBudget(),rate=(profile.quality===0?16:profile.quality===1?25:profile.quality===3?48:37)*(budget>=2?.58:1);
+ const wet=clamp(max(weatherState.wet||0,weatherState.rain||0)),powder=snow>.48;
+ h.washCarry=(h.washCarry||0)+dt*rate*h.downwash*(powder?.85:1-.4*wet);
+ const count=min(8,floor(h.washCarry));h.washCarry-=count;
+ for(let i=0;i<count;i++){
+   const f=(i+ash())/max(1,count),cx=continuous?mix(prev.x,h.x,f):h.x,cz=continuous?mix(prev.z,h.z,f):h.z;
+   const a=ash()*TAU,rad=randRange(2.7,9.2),ux=cos(a),uz=sin(a),x=cx+ux*rad,z=cz+uz*rad;
+   const ground=trackHeight(x,z);
+   // No dust from water, interiors, roofs, or drops below elevated decks.
+   if(waterDepth(x,z)>.14||heliCovered(x,z,ground)||abs(ground-h.flightGround)>3.8||heliColumn(x,z,.25)>ground+2.1)continue;
+   const type=surface(x,z),power=h.downwash*(powder?.84:mix(.72,.38,wet))*(type===0?.78:1);
+   const color=powder?'e6edf4':wet>.55?'bac4c9':type===0?'b8b2a6':type===1?'c9af8c':'c1af8d';
+   const speed=randRange(4.5,9.0)*h.downwash,carry=.10;
+   debris.push({p:[x,ground+.18,z],ground,c:color,t:0,l:randRange(1.0,1.75),r:randRange(.37,.65),
+     vx:ux*speed+h.vx*carry,vz:uz*speed+h.vz*carry,vy:randRange(.65,1.65)*h.downwash,turn:randRange(-1.1,1.1),phase:ash()*TAU,power,rotorWash:true})
+ }
+}
+
 function stepFx(dt){stepRoadsidePieces(dt);updateHeadlightDust(dt);
  for(const q of exhaustFlashes)q.t+=dt;
  exhaustFlashes=exhaustFlashes.filter(q=>q.t<q.l);
@@ -307,6 +333,7 @@ function stepFx(dt){stepRoadsidePieces(dt);updateHeadlightDust(dt);
  const snow=weights()[3];updateExhaust(v,dt,snow);
  for(const o of opponents)if((!o.traffic||o.streetRacer)&&dist2(o,v)<34)updateExhaust(o,dt,snow);
  emitTyreDust(v,dt,snow);
+ emitRotorWash(helicopter,dt,snow);
  emitRoadSpray(v,dt,snow);for(const o of opponents)if(dist2(o,v)<60)emitRoadSpray(o,dt,snow);
  // Worn engines produce increasingly dark smoke; destroyed units keep smoking.
  for(const o of [v,...opponents])if(o.damage>.55&&dist2(o,v)<90){
@@ -1544,7 +1571,7 @@ function requestEngineBank(family){
  const ctx=soundCtx,record={buffer:null,failed:false};engineBankCache.set(family,record);
  // Single asset request per selected family; failures keep the proven old
  // sound for this session and do not trigger a request on every audio frame.
- record.promise=Promise.resolve().then(()=>fetch('assets/engine-banks/'+family+'.wav?v=111')).then(res=>{
+ record.promise=Promise.resolve().then(()=>fetch('assets/engine-banks/'+family+'.wav?v=112')).then(res=>{
    if(!res.ok)throw Error('Engine bank unavailable');return res.arrayBuffer()
  }).then(bytes=>ctx.decodeAudioData(bytes)).then(buffer=>{
    if(!buffer||!Number.isFinite(buffer.duration)||buffer.duration+.001<playerEngineBanks[family][3]/engineBankRate)throw Error('Engine bank incomplete');

@@ -81,7 +81,7 @@ function readWorldReports(){try{const list=JSON.parse(localStorage.getItem(REPOR
 let worldReports=readWorldReports(),reportSequence=0;
 function makeReportDraft(p,source='Fahrzeug'){
  const x=clamp(p.x,-WEDGE,WEDGE),z=clamp(p.z,-WEDGE,WEDGE),n=nearest(x,z);
- return {id:'r-'+Date.now().toString(36)+'-'+(++reportSequence).toString(36),x,z,y:Number.isFinite(p.y)?p.y:driveHeight(x,z),heading:p.a||0,district:zone(x,z),road:n.r?.title||'',roadDistance:round(n.d||0),source,conditions:currentWorldStatus(),car:models[player.id]?.name||'',created:new Date().toISOString(),version:111,category:REPORT_CATEGORIES[0],radius:30,comment:''}
+ return {id:'r-'+Date.now().toString(36)+'-'+(++reportSequence).toString(36),x,z,y:Number.isFinite(p.y)?p.y:driveHeight(x,z),heading:p.a||0,district:zone(x,z),road:n.r?.title||'',roadDistance:round(n.d||0),source,conditions:currentWorldStatus(),car:models[player.id]?.name||'',created:new Date().toISOString(),version:112,category:REPORT_CATEGORIES[0],radius:30,comment:''}
 }
 function persistWorldReports(){try{localStorage.setItem(REPORT_KEY,JSON.stringify(worldReports));return true}catch(e){return false}}
 function clearAllWorldReports(){
@@ -104,7 +104,7 @@ function storeWorldReport(draft,comment,category,radius){
  const i=worldReports.findIndex(o=>o.id===r.id);if(i>=0)worldReports[i]=r;else if(worldReports.length<150)worldReports.push(r);else return null;
  return {report:r,persisted:persistWorldReports()};
 }
-function exportWorldReports(){return JSON.stringify({game:'Sakura Overdrive',schema:1,version:111,coordinateSystem:'Spielwelt, X/Z in Metern; Y Höhe',reports:worldReports},null,2)}
+function exportWorldReports(){return JSON.stringify({game:'Sakura Overdrive',schema:1,version:112,coordinateSystem:'Spielwelt, X/Z in Metern; Y Höhe',reports:worldReports},null,2)}
 function worldSelection(k){
  if(k==='weather')return selectedWeather();
  if(k==='season')return profile.autoSeason?0:1+selectedSeason();
@@ -872,13 +872,178 @@ function aerialLineClear(h,point,pad=1.2){
  for(let i=1;i<n;i++){const t=i/n;if(height(mix(h.x,point.x,t),mix(h.z,point.z,t))>mix(h.y-.7,point.y+pad,t)+.18)return false}
  return true
 }
-const HELI_TRACK_RATE=84;
+// Air One's flight envelope is in world metres; the 1.15-scaled rotor is
+// 6.4 m in radius. Use an inflated footprint and room below the skids.
+const HELI_RADIUS=8,HELI_ROOF_GAP=4.8,HELI_CRUISE=29,HELI_LOW=11.5,HELI_TRACK_RATE=84;
+const heliSolidHeights=new WeakMap();
+function heliSolidTop(b){
+ let y=heliSolidHeights.get(b);
+ if(y==null){y=b.top??((b.bottom??visualGround(b.x,b.z))+(b.h??9));heliSolidHeights.set(b,y)}
+ return y
+}
+function heliDeck(x,z){
+ // Topmost surface, not the player's layer: Air One never flies UNDER a deck.
+ const ground=visualGround(x,z),q=bridgeAt(x,z,4),deck=q?bridgeDeckHeight(q.b,q.s,x,z):ground;
+ const j=elevatedInterchanges.some(k=>abs(k.x-x)<40&&abs(k.z-z)<40)?junctionPad(x,z,4):null;
+ return max(ground,deck,j?.deckY??ground)
+}
+function heliCovered(x,z,y){
+ if(overheadCover(x,z,y))return true;
+ // v111 garages have drive-through roofs with independently moving doors.
+ // Honour the whole footprint, not just the old service-zone centre.
+ for(const shops of [repairShops,paintShops])for(const s of shops){
+   if(abs(s.x-x)>16||abs(s.z-z)>16)continue;
+   const q=localAt(s,x,z),g=garageSpec[garageType(s)];
+   if(abs(q.s)<g.half+.5&&abs(q.f)<g.len+.3&&y<(s.baseY??height(s.x,s.z))+4.6)return true
+ }
+ return false
+}
+function heliSolidCrown(b){
+ // Trunks are thin in driving physics. Allow room for the visible tree crown.
+ return !b.l&&!b.breakable&&b.w>.18&&(b.h??0)>4?min(3.8,(b.h??0)*.28):0
+}
+// Exact swept horizontal slab test. Unlike eye-to-eye visibility this is
+// deliberately conservative for rotated buildings and the full rotor disk.
+function heliSolidOnLeg(b,ax,az,bx,bz,pad){
+ const crown=heliSolidCrown(b),w=max(crown,b.w),l=max(crown,b.l||b.w);let lo=0,hi=1;
+ for(const [p,d,c,r] of [[ax,bx-ax,b.x,w+pad],[az,bz-az,b.z,l+pad]]){
+   if(abs(d)<.0001){if(abs(p-c)>r)return false}
+   else{const a=(c-r-p)/d,z=(c+r-p)/d;lo=max(lo,min(a,z));hi=min(hi,max(a,z));if(lo>hi)return false}
+ }
+ return true
+}
+function heliLeg(ax,az,bx,bz,pad=HELI_RADIUS){
+ let ground=-Infinity,roof=-Infinity;const d=hypot(bx-ax,bz-az),n=max(1,Math.ceil(d/11));
+ const sx=d>.1?(bz-az)/d:1,sz=d>.1?-(bx-ax)/d:0;
+ for(let i=0;i<=n;i++){
+   const x=mix(ax,bx,i/n),z=mix(az,bz,i/n);
+   ground=max(ground,heliDeck(x,z),visualGround(x+sx*pad*.75,z+sz*pad*.75),visualGround(x-sx*pad*.75,z-sz*pad*.75))
+ }
+ const seen=new Set();
+ for(let i=floor((min(ax,bx)-pad-4)/40);i<=floor((max(ax,bx)+pad+4)/40);i++)for(let j=floor((min(az,bz)-pad-4)/40);j<=floor((max(az,bz)+pad+4)/40);j++){
+   for(const b of solidGrid.get(i+j*200)||[]){
+     if(seen.has(b)||b.breakable?.broken)continue;seen.add(b);
+     if(heliSolidOnLeg(b,ax,az,bx,bz,pad))roof=max(roof,heliSolidTop(b))
+   }
+ }
+ return {ground,roof,top:max(ground,roof)}
+}
+// Cheap local interlock: the planner runs at 6–7 Hz, but the next swept
+// movement is checked at simulation rate so inertia cannot push into a roof.
+function heliColumn(x,z,pad=HELI_RADIUS){
+ let top=heliDeck(x,z);
+ for(let i=floor((x-pad-4)/40);i<=floor((x+pad+4)/40);i++)for(let j=floor((z-pad-4)/40);j<=floor((z+pad+4)/40);j++){
+   for(const b of solidGrid.get(i+j*200)||[]){
+     if(b.breakable?.broken)continue;
+     const crown=heliSolidCrown(b),w=max(crown,b.w),l=max(crown,b.l||b.w);
+     if(abs(b.x-x)<=w+pad&&abs(b.z-z)<=l+pad)top=max(top,heliSolidTop(b))
+   }
+ }
+ return top
+}
+// A low pass needs almost 180 m of straight, open road ahead of the last
+// confirmed car. Sample road heading, lateral deviation, elevation and the
+// relevant world layer; no shortcuts through tunnels or around blind bends.
+function heliStraightPass(known,heading){
+ if((known.speed||0)<24||(known.air||0)>.2||heliCovered(known.x,known.z,known.y))return null;
+ const near=nearest(known.x,known.z),road=near.r;
+ if(!road||near.d>road.width+1||road.length<190)return null;
+ const at=road.at(near.s),dir=cos(angle(at.a-heading))>=0?1:-1;
+ const a=angle(at.a+(dir<0?PI:0));
+ if(abs(angle(a-heading))>.20||abs(roadLevel(road,near.s,at.x,at.z)-known.y)>3.0)return null;
+ const lead=clamp(49+(known.speed||0)*.22,55,72),span=lead+105;
+ if(!road.closed&&(near.s+dir*span<0||near.s+dir*span>road.length))return null;
+ let low=Infinity,high=-Infinity,previous=null;
+ const samples=Math.ceil(span/15);
+ for(let i=0;i<=samples;i++){
+   const f=span*i/samples,s=near.s+dir*f,p=road.at(s),q=angle(p.a+(dir<0?PI:0));
+   if(abs(angle(q-a))>.18||abs((p.x-at.x)*cos(a)+(p.z-at.z)*sin(a))>9||tunnelAt(p.x,p.z)>.12)return null;
+   const deck=roadLevel(road,road.closed?wrap(s,road.length):s,p.x,p.z);
+   if(heliCovered(p.x,p.z,deck)||abs(heliDeck(p.x,p.z)-deck)>2.5)return null;
+   low=min(low,deck);high=max(high,deck);
+   // Check the corridor that the aircraft itself is likely to occupy.
+   if(previous&&f>=26){
+     const c=heliLeg(previous.x,previous.z,p.x,p.z);
+     if(c.top>min(previous.deck,deck)+HELI_LOW-HELI_ROOF_GAP-.7)return null
+   }
+   previous={...p,deck};
+ }
+ if(high-low>10)return null;
+ const s=near.s+dir*lead,p=road.at(s);
+ return {x:p.x,z:p.z,y:roadLevel(road,road.closed?wrap(s,road.length):s,p.x,p.z)+HELI_LOW,heading:a}
+}
+function planHeliFlight(h,known,heading,fresh,age,tx,tz,dt){
+ const pass=fresh&&age<.75?heliStraightPass(known,heading):null;
+ h.straightTime=pass?min(2,(h.straightTime||0)+dt):0;
+ let low=!!pass&&h.straightTime>.65;
+ if(low){
+   // Never dive through the terrain/objects between the helicopter and the road.
+   const join=heliLeg(h.x,h.z,pass.x,pass.z);
+   if(join.top+HELI_ROOF_GAP>pass.y+1.2)low=false
+ }
+ if(low){tx=pass.x;tz=pass.z}
+ const dx=tx-h.x,dz=tz-h.z,d=hypot(dx,dz),a=d>.1?atan2(dx,-dz):heading;
+ const speed=hypot(h.vx,h.vz),look=min(max(1,d),clamp(speed*1.55+26,45,115));
+ const leg=turn=>heliLeg(h.x,h.z,h.x+sin(a+turn)*look,h.z-cos(a+turn)*look);
+ const direct=leg(0),desired=low?max(pass.y,direct.ground+HELI_LOW):max(known.y+28,direct.ground+HELI_CRUISE);
+ const targetY=c=>max(low?max(pass.y,c.ground+HELI_LOW):max(known.y+28,c.ground+HELI_CRUISE),c.roof+HELI_ROOF_GAP+2);
+ let best=direct,turn=0,score=max(0,targetY(direct)-desired)*4;
+ // If a roof blocks the normal altitude, try lateral paths first. Cost
+ // penalises climbing and turning; side preference prevents zigzagging.
+ if(!low&&direct.roof+HELI_ROOF_GAP+2>desired){
+   for(const delta of [.48,.88,1.35])for(const side of [-1,1]){
+     const t=delta*side,c=leg(t),cost=max(0,targetY(c)-desired)*4+delta*20+(h.avoidSide&&side!==h.avoidSide?7:0);
+     if(cost<score-1){score=cost;best=c;turn=t}
+   }
+ }
+ h.avoidSide=turn?sign(turn):0;
+ const pathY=targetY(best);
+ const cap=min(74,d*2.2,turn?max(25,62-abs(turn)*18):74);
+ h.flightPlan={vx:sin(a+turn)*cap,vz:-cos(a+turn)*cap,y:pathY,low,avoidSide:h.avoidSide};
+ h.lowPass=low
+}
+function steerHeli(h,known,heading,fresh,age,tx,tz,dt){
+ h.flightClock=(h.flightClock||0)-dt;h.planElapsed=(h.planElapsed||0)+dt;
+ if(h.flightClock<=0||!h.flightPlan||!fresh&&h.lowPass){
+   planHeliFlight(h,known,heading,fresh,age,tx,tz,h.planElapsed);
+   h.flightClock=.15;h.planElapsed=0
+ }
+ const p=h.flightPlan;
+ const ox=h.vx,oz=h.vz;
+ let vx=expTo(h.vx||0,p.vx,3.9,dt),vz=expTo(h.vz||0,p.vz,3.9,dt);
+ const x=clamp(h.x+vx*dt,-WEDGE+20,WEDGE-20),z=clamp(h.z+vz*dt,-WEDGE+20,WEDGE-20);
+ const local=heliColumn(h.x,h.z),next=heliColumn(x,z),floorY=max(local,next)+HELI_ROOF_GAP;
+ // Inertia and braking distance: raise early along the actual velocity,
+ // even if the planned detour points the other way.
+ h.guardClock=(h.guardClock||0)-dt;
+ if(h.guardClock<=0){
+   const q=heliLeg(h.x,h.z,clamp(h.x+vx*.60,-WEDGE+20,WEDGE-20),clamp(h.z+vz*.60,-WEDGE+20,WEDGE-20));
+   h.guardY=q.top+HELI_ROOF_GAP+1;h.guardClock=.10
+ }
+ const goal=max(p.y,h.guardY??-Infinity,floorY);
+ const rate=clamp((goal-h.y)*2.15,-5.2,16);
+ h.vy=expTo(h.vy||0,rate,4.8,dt);
+ // No sinking below the current safe height. If a new obstruction requires
+ // a climb, hold the horizontal step until the swept rotor can clear it.
+ h.y=max(local+HELI_ROOF_GAP,h.y+h.vy*dt);
+ if(h.y+1e-5>=floorY){h.x=x;h.z=z}
+ else{vx=expTo(vx,0,9,dt);vz=expTo(vz,0,9,dt);h.lowPass=false;h.flightClock=min(h.flightClock,.04)}
+ h.vx=vx;h.vz=vz;
+ const speed=hypot(vx,vz);
+ if(speed>.5)h.a=angle(h.a+angle(atan2(vx,-vz)-h.a)*clamp(dt*2.6));
+ const ax=(vx-ox)/max(dt,.001),az=(vz-oz)/max(dt,.001),side=ax*cos(h.a)+az*sin(h.a);
+ h.roll=expTo(h.roll||0,clamp(-side*.012,-.24,.24),4,dt);
+ h.pitch=expTo(h.pitch||0,clamp(-speed*.002-(ax*sin(h.a)-az*cos(h.a))*.003,-.19,.10),4,dt);
+ h.flightGround=heliDeck(h.x,h.z);
+ h.downwash=clamp((20-(h.y-h.flightGround))/10)*clamp((h.y-h.flightGround-5)/4);
+}
+
 function updateHelicopter(dt){
  const r=race,v=player;if(!r||r.wanted<4){helicopter=null;return false}
  const known=r.lastSeen;if(!known)return false;
  if(!helicopter){
    const a=known.a+.52,x=clamp(known.x+sin(a)*102,-WEDGE+20,WEDGE-20),z=clamp(known.z-cos(a)*102,-WEDGE+20,WEDGE-20);
-   helicopter={x,z,y:height(x,z)+39,a:angle(a+PI),vx:0,vz:0,rotor:0,seen:false,orbit:a,aim:{x:known.x,z:known.z},aimClock:0,beamClear:false};note('Luftunterstützung','Fahndung',1.8)
+   helicopter={x,z,y:max(height(x,z)+39,heliColumn(x,z)+HELI_ROOF_GAP+5),a:angle(a+PI),vx:0,vz:0,vy:0,pitch:0,roll:0,rotor:0,seen:false,orbit:a,aim:{x:known.x,z:known.z},aimClock:0,beamClear:false};note('Luftunterstützung','Fahndung',1.8)
  }
  const h=helicopter;
  // The only target position used in flight is the dispatch record.
@@ -891,13 +1056,9 @@ function updateHelicopter(dt){
  h.orbit=angle(h.orbit+(fresh?angle(desiredOrbit-h.orbit)*min(1,dt*1.5):dt*.27));
  const radius=fresh?clamp(103-(known.speed||0)*.12,91,105):min(103,76+age*2.5);
  const targetX=clamp(known.x+(known.vx||0)*lead+sin(h.orbit)*radius,-WEDGE+20,WEDGE-20),targetZ=clamp(known.z+(known.vz||0)*lead-cos(h.orbit)*radius,-WEDGE+20,WEDGE-20);
- const dx=targetX-h.x,dz=targetZ-h.z,d=hypot(dx,dz)||.001,cap=min(71,d*2.6);
- h.vx=expTo(h.vx||0,dx/d*cap,3.9,dt);h.vz=expTo(h.vz||0,dz/d*cap,3.9,dt);
- h.x=clamp(h.x+h.vx*dt,-WEDGE+20,WEDGE-20);h.z=clamp(h.z+h.vz*dt,-WEDGE+20,WEDGE-20);
- const floorY=max(height(h.x,h.z)+26,height(clamp(h.x+h.vx*.6,-WEDGE+20,WEDGE-20),clamp(h.z+h.vz*.6,-WEDGE+20,WEDGE-20))+24);
- h.y=max(height(h.x,h.z)+20,expTo(h.y,max(floorY,known.y+28)+sin(r.t*.36)*1.65,3.4,dt));
- h.a=angle(h.a+angle(atan2(h.vx,-h.vz)-h.a)*clamp(dt*2.6));h.rotor=wrap(h.rotor+dt*43,TAU);
- h.covered=overheadCover(v.x,v.z,v.y);
+ steerHeli(h,known,heading,fresh,age,targetX,targetZ,dt);
+ h.rotor=wrap(h.rotor+dt*43,TAU);
+ h.covered=!!v.garageHidden||heliCovered(v.x,v.z,v.y);
  h.seen=!h.covered&&dist2(h,v)<152&&v.y<h.y-4&&aerialLineClear(h,v);
  // Gimbal uses a short velocity prediction to compensate its physical lag.
  // There is still bounded movement and a small search drift, not a perfect lock.
@@ -912,7 +1073,7 @@ function updateHelicopter(dt){
  const shift=min(span,dt*HELI_TRACK_RATE,span*(1-Math.exp(-dt*(h.seen?9:3.5))));
  if(span>.001){aim.x+=ex/span*shift;aim.z+=ez/span*shift}
  aim.y=driveHeight(aim.x,aim.z)+.3;
- h.beamClear=!overheadCover(aim.x,aim.z,aim.y)&&dist2(h,aim)<162&&aerialLineClear(h,aim,.3);
+ h.beamClear=!heliCovered(aim.x,aim.z,aim.y)&&dist2(h,aim)<162&&aerialLineClear(h,aim,.3);
  h.lampPower=expTo(h.lampPower||0,h.beamClear?1:0,7,dt);
  return h.seen
 }
