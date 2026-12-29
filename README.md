@@ -1,6 +1,6 @@
 # Sakura Overdrive
 
-**Japan-inspired open-world browser racing game · Version 99**
+**Japan-inspired open-world browser racing game · Version 100**
 
 [Play Sakura Overdrive](https://theyogi1999.github.io/sakura-overdrive/)
 
@@ -42,3 +42,6 @@ This repository starts with the existing version 84 snapshot. Older versions rem
 
 ## Police radio map expansion (v99)
 The spoken English radio has 136 new natural segments and matching classic recordings (272 segments total), retaining the established ground, air and dispatch actors. All 32 slip roads are identified by their eight interchange names and entry/exit direction; the Sakura Ring has four sectors. Local feeder, village and industrial roads have their own reports. Road lookup considers the vehicle's actual elevation and local road segments so traffic below an elevated motorway does not trigger a false motorway call. More pursuit, visual-contact, roadblock and action variants share the existing queue and persistent least-recently-used history. Audio banks are loaded on demand; if an extension bank fails, only a recorded phrase from the same locked speaker family is used. Original scripts and offline preparation recipes are in `tools/radio-motorway99-lines.json`, `tools/pack-motorway-radio99.py` (requires the three source speech reels and their timed plans), and `tools/build-radio-classic-motorway99.py`.
+
+## Civilian collision radio (v100)
+Significant direct player/traffic contacts now use a dedicated radio event rather than the generic obstacle-impact report. A ground patrol or Air One must actually see the collision; a patrol can report it before pursuit begins without changing the wanted level. Contacts are debounced for eight simulation seconds, use the existing queue and never interrupt an active transmission. The collision event reuses only correctly matching existing recorded English collision phrases and, for hard impacts, a matching v99 reaction where available. New civilian-specific wording requires the original natural voice references; no replacement voices or browser speech synthesis are used. Each unit keeps its original voice family and rate.

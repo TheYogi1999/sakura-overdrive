@@ -81,7 +81,7 @@ function readWorldReports(){try{const list=JSON.parse(localStorage.getItem(REPOR
 let worldReports=readWorldReports(),reportSequence=0;
 function makeReportDraft(p,source='Fahrzeug'){
  const x=clamp(p.x,-WEDGE,WEDGE),z=clamp(p.z,-WEDGE,WEDGE),n=nearest(x,z);
- return {id:'r-'+Date.now().toString(36)+'-'+(++reportSequence).toString(36),x,z,y:Number.isFinite(p.y)?p.y:driveHeight(x,z),heading:p.a||0,district:zone(x,z),road:n.r?.title||'',roadDistance:round(n.d||0),source,conditions:currentWorldStatus(),car:models[player.id]?.name||'',created:new Date().toISOString(),version:99,category:REPORT_CATEGORIES[0],radius:30,comment:''}
+ return {id:'r-'+Date.now().toString(36)+'-'+(++reportSequence).toString(36),x,z,y:Number.isFinite(p.y)?p.y:driveHeight(x,z),heading:p.a||0,district:zone(x,z),road:n.r?.title||'',roadDistance:round(n.d||0),source,conditions:currentWorldStatus(),car:models[player.id]?.name||'',created:new Date().toISOString(),version:100,category:REPORT_CATEGORIES[0],radius:30,comment:''}
 }
 function persistWorldReports(){try{localStorage.setItem(REPORT_KEY,JSON.stringify(worldReports));return true}catch(e){return false}}
 function clearAllWorldReports(){
@@ -104,7 +104,7 @@ function storeWorldReport(draft,comment,category,radius){
  const i=worldReports.findIndex(o=>o.id===r.id);if(i>=0)worldReports[i]=r;else if(worldReports.length<150)worldReports.push(r);else return null;
  return {report:r,persisted:persistWorldReports()};
 }
-function exportWorldReports(){return JSON.stringify({game:'Sakura Overdrive',schema:1,version:99,coordinateSystem:'Spielwelt, X/Z in Metern; Y Höhe',reports:worldReports},null,2)}
+function exportWorldReports(){return JSON.stringify({game:'Sakura Overdrive',schema:1,version:100,coordinateSystem:'Spielwelt, X/Z in Metern; Y Höhe',reports:worldReports},null,2)}
 function worldSelection(k){
  if(k==='weather')return selectedWeather();
  if(k==='season')return profile.autoSeason?0:1+selectedSeason();
@@ -309,7 +309,7 @@ function advanceCinematic(dt){
  if(cinematic.age>=cinematic.duration){cinematic=null;return 1}
  return mix(cinematic.kind==='police'?.26:.34,1,smooth(.62,.98,cinematic.age/cinematic.duration))
 }
-function registerPlayerImpact(impact,nx=0,nz=0){
+function registerPlayerImpact(impact,nx=0,nz=0,reportImpact=true){
  if(!Number.isFinite(impact)||impact<7||stage!=='drive')return;
  const v=player;
  if(elapsedSim-(v.impactAt??-99)<.30)return;
@@ -318,7 +318,7 @@ function registerPlayerImpact(impact,nx=0,nz=0){
  applyDirectionalDamage(v,impact,nx,nz);
 
  v.lastCrash={impact,nx,nz,at:elapsedSim};
- if(typeof policeRadioEvent==='function')policeRadioEvent('impact');
+ if(reportImpact&&typeof policeRadioEvent==='function')policeRadioEvent('impact');
  if(typeof emitCrashSparks==='function')emitCrashSparks(v,impact,nx,nz);
  if(typeof crashSound==='function')crashSound(impact,v);
  if(impact>=16)startCinematic('crash',v,impact,nx,nz);
@@ -729,8 +729,15 @@ function collidePlayerCars(v){
  for(const o of opponents)if(!o.finished&&(o.truck||abs(o.y-v.y)<1.65)&&dist2(o,v)<(o.truck?16:5.7)){
    const strongest=vehicleContact(v,o);
    if(!strongest||strongest.impact<.1)continue;
-   registerPlayerImpact(strongest.impact,strongest.nx,strongest.nz);
-   if(o.traffic&&!o.police)damageCivilian(o,strongest.impact,-strongest.nx,-strongest.nz);
+   const civilian=o.traffic&&!o.police;
+   registerPlayerImpact(strongest.impact,strongest.nx,strongest.nz,!civilian);
+   if(civilian){
+     damageCivilian(o,strongest.impact,-strongest.nx,-strongest.nz);
+     // A direct player/traffic contact is distinct from hitting an obstacle
+     // or a police car. The radio has its own debounce and witness check.
+     if(v===player&&strongest.impact>=7&&typeof policeRadioEvent==='function')
+       policeRadioEvent('civilianImpact',{impact:strongest.impact,target:o});
+   }
    if(o.police){
      const h=strongest;
      if(o.roadblock&&h.impact>2.8)o.blockHitAt=elapsedSim;

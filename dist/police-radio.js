@@ -107,6 +107,10 @@ function radioVoice(speaker){return speaker==='Dispatch'?'dispatch':speaker==='A
 // The setting is sampled when a speaker first reports; even if the player
 // pauses, changes settings or loses visual contact, this unit keeps its actor.
 const radioUnitRates=[.955,1.045,.905,1.095,.985,1.015,.93,1.07];
+// Until the original natural-voice references are available for new lines,
+// use only existing recorded collision phrases that also fit traffic hits.
+// Never borrow a different actor or claim an obstacle/wreck was involved.
+const radioCivilianImpactPhrases=['Suspect involved in a collision.','Vehicle has made contact.','Control, the suspect has collided.','I just witnessed an impact.','Collision observed.','Suspect vehicle has taken a hit.'];
 function radioSpeakerProfile(speaker,preview=false){
  if(!preview&&typeof race!=='undefined'&&race)radioEnsureSession();
  const role=radioVoice(speaker),m=policeRadio;
@@ -124,7 +128,7 @@ function radioRegionalTable(identity){
 }
 function radioLine(group,speaker,extras=[],identity=radioSpeakerProfile(speaker),regional=true){
  const voice=identity.role,expansion=typeof RADIO_PURSUIT!=='undefined'?RADIO_PURSUIT:null;
- const extraGroup=expansion?.groups[group],choices=extraGroup||RADIO_GROUPS[group]||[],h=radioHistory();
+ const extraGroup=expansion?.groups[group],choices=extraGroup||(group==='civilianImpact'?radioCivilianImpactPhrases:RADIO_GROUPS[group])||[],h=radioHistory();
  const reserved=new Set(policeRadio.queue.map(q=>q.variant));
  if(policeRadio.active?.variant)reserved.add(policeRadio.active.variant);
  const table=identity.natural?RADIO_NATURAL[voice]:RADIO_CUES[voice];
@@ -194,7 +198,7 @@ function radioLoadBank(name,ctx){
  if(radioBankCache.has(name)){const e=radioBankCache.get(name);radioBankCache.delete(name);radioBankCache.set(name,e);return Promise.resolve(e.buffer)}
  if(radioBankPending.has(name))return radioBankPending.get(name);
  const task=Promise.resolve().then(async()=>{
-   const response=await fetch('assets/radio/'+name+'.mp3?v=99');
+   const response=await fetch('assets/radio/'+name+'.mp3?v=100');
    if(!response.ok)throw Error('Radio audio '+response.status);
    const buffer=await ctx.decodeAudioData(await response.arrayBuffer());
    if(radioBankContext===ctx){
@@ -287,6 +291,9 @@ function radioQueue(key,speaker,body,priority=1,condition='active',cooldown=7){
 function radioValid(msg){
  if(!race||msg!==policeRadio.active&&elapsedSim-msg.at>11)return false;
  if(msg.condition==='end')return !race.wanted;
+ // A witnessed collision is a confirmed past event, even if the unit then
+ // loses visual contact or the patrol has not initiated a pursuit yet.
+ if(msg.condition==='civilianImpact')return true;
  if(!race.wanted)return false;
  if(msg.condition==='seen')return !!race.seen&&!!race.lastSeen;
  if(msg.condition==='lost')return !race.seen;
@@ -380,10 +387,34 @@ async function radioTest(){
 function radioWitness(){
  return opponents.filter(o=>policeReady(o)&&o.knows).sort((a,b)=>dist2(a,race.lastSeen||player)-dist2(b,race.lastSeen||player))[0]||null
 }
+function radioCivilianImpact(details){
+ const m=policeRadio,r=race,car=details.target;
+ if(!car?.traffic||car.police||!Number.isFinite(details.impact)||details.impact<7||elapsedSim-(m.keyAt['civilianImpact']??-Infinity)<8)return;
+ // Check the actual sightline at contact, not merely the last pursuit
+ // position. A non-pursuing patrol can also witness a fresh collision.
+ let witness=null,distance=Infinity;
+ for(const o of opponents){
+   if(!policeReady(o)||(!r.wanted&&!o.patrol))continue;
+   const d=dist2(o,player);
+   if(d<distance&&canSpot(o,player)){witness=o;distance=d}
+ }
+ const air=!!(r.wanted&&helicopter?.seen&&dist2(helicopter,player)<152&&player.y<helicopter.y-4&&!overheadCover(player.x,player.z,player.y)&&aerialLineClear(helicopter,player));
+ if(!witness&&!air)return;
+ const speaker=witness?radioUnit(witness):'Air One',info=radioPosition(player),extras=radioPositionParts(info);
+ // For a hard collision reuse a matching v99 actor's existing urgent
+ // reaction, if recorded. The base collision sentence remains first.
+ if(details.impact>=16)extras.unshift(witness?'That driver is taking some serious chances.':"He's taking some incredible risks down there.");
+ if(radioSay('civilianImpact',speaker,'civilianImpact',extras,4,'civilianImpact',8)){
+   m.lastReport=elapsedSim;if(!witness)m.lastAirReport=elapsedSim
+ }
+}
 function radioPositionLine(info){return [info.heading,info.spoken].filter(Boolean).join(' ')}
 function policeRadioEvent(kind,details={}){
- if(!race?.wanted||!radioEnabled()||stage!=='drive')return;
- radioEnsureSession();const r=race,known=r.lastSeen,seen=r.seen&&known&&r.t-known.at<.4;
+ if(!race||!radioEnabled()||stage!=='drive')return;
+ radioEnsureSession();
+ if(kind==='civilianImpact'){radioCivilianImpact(details);return}
+ if(!race.wanted)return;
+ const r=race,known=r.lastSeen,seen=r.seen&&known&&r.t-known.at<.4;
  switch(kind){
   case 'containment':if(seen)radioSay('containment','Dispatch','containment',[],1,'seen',40);break;
   case 'roadblock':radioSay('block','Dispatch',details.more?'blockMore':'block',radioPositionParts(radioPosition(details.position)),2,'active',11);break;
