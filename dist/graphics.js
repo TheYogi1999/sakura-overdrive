@@ -845,7 +845,7 @@ void main(){
  bool rumblePaint=mat==105.||mat==108.;
  // Blue vertex channel: 1 ordinary road, .6 six-lane motorway, .3 slip road.
  bool motorwayPaint=rumblePaint&&vCol.b>.45&&vCol.b<.8,slipPaint=rumblePaint&&vCol.b<=.45;
- bool openEdge=rumblePaint&&mat==105.&&(vMaterial.y<0.?vCol.r:vCol.g)<.75;
+ bool openEdge=(motorwayPaint||slipPaint)&&mat==105.&&abs(vMaterial.y)<1.002&&(vMaterial.y<0.?vCol.r:vCol.g)<.75;
  bool stableJunction=(mat>=98.&&mat<=101.)||(mat>=106.&&mat<=108.);
  // A constant integer varying is not bit-exact after raster
  // interpolation. fract(2.9999998) returns almost 1, falsely turning
