@@ -448,6 +448,36 @@ function brakeCaliper(side,rim,level,color,angle){
  m.tube(P(.018,R-.015,-.5),P(-.045,R-.050,-.7),.0055,.0055,'1b1e22',0,6);m.tube(P(-.045,R-.050,-.7),P(-.10,R-.085,-.4),.0055,.0055,'1b1e22',0,6);
  return m
 }
+// Printed tyre: rings and curved lettering follow the outer side wall profile.
+const tyreSide=[[.145,.250],[.150,.289],[.148,.316],[.137,.339],[.116,.352]];
+const tyreWallBands=(style,k)=>[[],[[.08,.08+.07*k]],[[.04,.04+.15*k]],[[.04,.04+.30*k]],[[.04,.04+.50*k]],[[0,.98]],[[.06,.06+.08*k],[.06+.16*k,.06+.24*k]],[[.05,.05+.07*k],[.05+.14*k,.05+.21*k],[.05+.28*k,.05+.35*k]],[[.04,.04+.28*k],[.04+.36*k,.04+.43*k]],[[1-.13*k,1]]][style]||[];
+function tyreDecor(t){return {wall:t.tyreWall||0,wallColor:tyrePalette[t.tyreWallColor]?.color||tyrePalette[0].color,text:tyreLabel(t),textColor:tyrePalette[t.tyreTextColor]?.color||tyrePalette[0].color,width:tuneValue(t,'tyreStripeWidth')/100,size:tuneValue(t,'tyreTextSize')/100}}
+function printTyre(m,side,r,d){
+ if(!d||!d.wall&&!d.text)return;
+ const a=r+.007,S=.341-a,R=f=>a+S*f,bands=tyreWallBands(d.wall,d.width).map(q=>[clamp(q[0]),clamp(q[1])]).filter(q=>q[1]-q[0]>.01);
+ const X=q=>{for(let i=1;i<tyreSide.length;i++)if(q<=tyreSide[i][1]){const [x0,r0]=tyreSide[i-1],[x1,r1]=tyreSide[i];return mix(x0,x1,(q-r0)/(r1-r0))}return .116};
+ const N=(q,t)=>{const g=(X(q+.004)-X(q-.004))/.008;return norm([side,-g*cos(t),-g*sin(t)])},P=(q,t,o)=>[side*(X(q)+o),q*cos(t),q*sin(t)];
+ for(const [f0,f1] of bands){
+   const cuts=[R(f0),...tyreSide.map(q=>q[1]).filter(q=>q>R(f0)+.002&&q<R(f1)-.002),R(f1)],n=84;
+   for(let j=1;j<cuts.length;j++)for(let i=0;i<n;i++){const t=i*TAU/n,u=(i+1)*TAU/n,p=cuts[j-1],q=cuts[j];m.quad(P(p,t,.0030),P(p,u,.0030),P(q,u,.0030),P(q,t,.0030),d.wallColor,0,null,[N(p,t),N(p,u),N(q,u),N(q,t)])}
+ }
+ if(!d.text)return;
+ // Letters use the free part of the wall, or sit on top of a full white wall.
+ const outer=d.wall===9,edge=bands.length?outer?bands[0][0]:bands.at(-1)[1]:0;
+ let lo=outer||!bands.length?.10:edge+.05,hi=outer?edge-.05:.96,color=d.textColor;
+ if(hi-lo<.32){lo=.14;hi=.88;if(d.textColor===d.wallColor)color='17191c'}
+ const h=min((hi-lo)*S,min((hi-lo)*S*.90,.048)*d.size),mid=R((lo+hi)/2),count=d.text.length;
+ let w=h*.66,step=w*1.36;const room=2.75*mid;if(count*step>room){w*=room/(count*step);step=w*1.36}
+ const bold=min(h*.17,w*.26);
+ for(const turn of [0,PI])for(let i=0;i<count;i++)for(const line of plateFont[d.text[i]]||[]){
+   const x0=(i-(count-1)/2)*step-w/2,pts=line.map(([u,v])=>[x0+u/4*w,(v/6-.5)*(h-bold)]);
+   const Q=(x,y)=>{const t=-side*(x/mid+turn);return P(mid+y,t,.0046)};
+   // Short pieces, so that every stroke hugs the curved wall.
+   for(let j=1;j<pts.length;j++){const A=pts[j-1],B=pts[j],l=hypot(B[0]-A[0],B[1]-A[1])||1,dx=(B[0]-A[0])/l*bold/2,dy=(B[1]-A[1])/l*bold/2,n=max(1,Math.ceil(l/.012)),at=k=>{const e=k===0?-.55:k===n?.55:0;return [mix(A[0],B[0],k/n)+dx*e,mix(A[1],B[1],k/n)+dy*e]};
+     for(let k=0;k<n;k++){const p=at(k),q=at(k+1);m.quad(Q(p[0]-dy,p[1]+dx),Q(q[0]-dy,q[1]+dx),Q(q[0]+dy,q[1]-dx),Q(p[0]+dy,p[1]-dx),color,0,null,Array(4).fill(N(mid+p[1],-side*(p[0]/mid+turn))))}
+   }
+ }
+}
 function wheelGeometry(which,side,shape={tyreScale:1,wheelScale:1},finish=0){
  const m=new Mesh(),cfg=rimStyles[which]||rimStyles[0],f=rimFinishes[finish]||rimFinishes[0],r=cfg.r,x=side,n=cfg.n;
  const color=f.color||cfg.color,metal=f.metal===null?(which!==0&&cfg.style!=='steel'&&cfg.style!=='beadlock'):f.metal,mat=metal?10:0;
@@ -455,6 +485,7 @@ function wheelGeometry(which,side,shape={tyreScale:1,wheelScale:1},finish=0){
  const tube=(x1,x2,ra,rb,c,k=0,steps=32,caps=false)=>m.tube([x*x1,0,0],[x*x2,0,0],ra,rb,c,k,steps,caps);
  const pt=(x1,r1,a)=>[x*x1,r1*cos(a),r1*sin(a)];
  radialProfile(m,[[-.140,r],[-.149,.291],[-.144,.320],[-.134,.339],[-.112,.352],[-.080,.360],[-.042,.362],[.042,.362],[.085,.360],[.116,.352],[.137,.339],[.148,.316],[.150,.289],[.144,r]],side,tyreBlack,54,42);
+ printTyre(m,side,r,shape.tyre);
  // Rim barrel, polished stepped lip and a recessed brake rotor.
  radialProfile(m,[[.075,r-.019],[.140,r-.006],[.148,r],[.155,r-.001],[.160,r-.007],[.160,r-.014],[.152,r-.021]],side,style==='beadlock'?color:polished,10,44);
  if(dish)tube(hubX,.151,r-.046,r-.014,style==='dish'?'cdd3da':color,10,36);
@@ -968,7 +999,7 @@ function buildKeiPickup(id,t,low=false){
  const primaryFront=[...(m.frontEmitters||[])];if(!low)accessoryLamps(m,t,nose-.045,roof,w,shape.bodyScale,-.80);
  scalePart(m,0,shape.bodyScale);
  const mk=(tyre,wheelScale)=>[-1,1].map(side=>{
-   if(!low)return wheelGeometry(t.rim,side,{...shape,wheelScale,tyreScale:tyre,brakes:t.brakes},t.rimFinish);
+   if(!low)return wheelGeometry(t.rim,side,{...shape,wheelScale,tyreScale:tyre,brakes:t.brakes,tyre:tyreDecor(t)},t.rimFinish);
    const q=new Mesh();radialProfile(q,[[-.14,.23],[-.14,.31],[-.085,.36],[.085,.36],[.14,.31],[.14,.23]],side,'20262d',54,12);
    q.tube([side*.14,0,0],[side*.151,0,0],.24,.24,'9ca8af',10,12,true);scalePart(q,0,tyre,wheelScale,wheelScale);return q.build()
  });
@@ -1692,7 +1723,7 @@ function buildCar(id,parts,police=false){
  accessoryLamps(m,parts,nose,roof,width,shape.bodyScale);
  scalePart(m,0,shape.bodyScale);
  const tailAnchors=lampGroups(m.rearEmitters,lampCentres(m,11,false));lampAnchors.push(...lampGroups(primaryFront,lampCentres(m,12,true)));const rollHull=policeSupportHull(m,shape,wb);
- const makeWheels=(scale,wheelScale)=>[-1,1].map(side=>wheelGeometry(parts.rim,side,{...shape,wheelScale,tyreScale:scale,brakes:parts.brakes},parts.rimFinish));
+ const makeWheels=(scale,wheelScale)=>[-1,1].map(side=>wheelGeometry(parts.rim,side,{...shape,wheelScale,tyreScale:scale,brakes:parts.brakes,tyre:tyreDecor(parts)},parts.rimFinish));
  const wheels=makeWheels(shape.frontTyreScale,shape.frontWheelScale),rearWheels=shape.frontTyreScale===shape.rearTyreScale&&shape.frontWheelScale===shape.rearWheelScale?wheels:makeWheels(shape.rearTyreScale,shape.rearWheelScale);
  const calipers=(scale,wheelScale,index,axle)=>[-1,1].map(s=>{
    const q=brakeCaliper(s,(rimStyles[parts.rim]||rimStyles[0]).r,parts.brakes||0,brakePalette[index]||brakePalette[0],axle*1.12);
@@ -2086,7 +2117,7 @@ function buildPoliceSUV(t,kind=3){
  return {body:m.build(),rollHull:policeSupportHull(m,shape,wb),wheels,lampAnchors,tailAnchors,frontEmitters:m.frontEmitters,rearEmitters:m.rearEmitters,tail,nose,wb,w,roof,frontHalf:1.04,rearHalf:1.04,wheelRadius:.423}
 }
 function carAssets(v,low=false){
- const t=v.tune,tag=[v.id,v.heavyPolice?'utility'+v.copClass:'car',t.kit,t.wing,t.rim,t.rimFinish||0,t.headlight||0,t.taillight||0,t.rallyLights||0,t.roofLights||0,t.popupMode||0,t.lampHousing||0,t.lampTint||0,t.wingMaterial||0,t.susp,t.hood,t.exhaust,t.splitter,t.rearLip||0,t.frontBrakeColor||0,t.rearBrakeColor||0,t.brakes||0,t.neon===5,!!v.police,low,...Object.keys(tuneRanges).filter(k=>k!=="rideHeight"&&!k.endsWith("Camber")).map(k=>tuneValue(t,k))].join('/');
+ const t=v.tune,tag=[v.id,v.heavyPolice?'utility'+v.copClass:'car',t.kit,t.wing,t.rim,t.rimFinish||0,t.headlight||0,t.taillight||0,t.rallyLights||0,t.roofLights||0,t.popupMode||0,t.lampHousing||0,t.lampTint||0,t.wingMaterial||0,t.susp,t.hood,t.exhaust,t.splitter,t.rearLip||0,t.frontBrakeColor||0,t.rearBrakeColor||0,t.brakes||0,t.tyreWall||0,t.tyreWallColor||0,tyreLabel(t),t.tyreTextColor||0,t.neon===5,!!v.police,low,...Object.keys(tuneRanges).filter(k=>k!=="rideHeight"&&!k.endsWith("Camber")).map(k=>tuneValue(t,k))].join('/');
  if(!vehicles.has(tag)){
    if(vehicles.size>=32){let key=vehicles.keys().next().value,old=vehicles.get(key);gpu.remove(old.body);new Set([...old.wheels,...(old.rearWheels||[]),...(old.frontCalipers||[]),...(old.rearCalipers||[])]).forEach(m=>gpu.remove(m));vehicles.delete(key)}
    vehicles.set(tag,v.heavyPolice?buildPoliceSUV(t,v.copClass):low?trafficCar(v.id,t):buildCar(v.id,t,v.police))
