@@ -1644,131 +1644,191 @@ function carFrame(v){
 function truckFrame(p){return mul(matrix(p.x,p.y,p.z,p.a),mul(Xrot(p.pitch),Zrot(p.roll)))}
 // AIR ONE: original faceted police airframe. Local forward is -Z.
 // Shared anchors keep animated rotors aligned with the static airframe.
-const AIR_ONE_ROTOR=[0,1.79,-.10],AIR_ONE_TAIL=[0,1.02,5.07];
-const AIR_ONE_FONT={P:[30,17,17,30,16,16,16],O:[14,17,17,17,17,17,14],L:[16,16,16,16,16,16,31],I:[31,4,4,4,4,4,31],C:[14,17,16,16,16,17,14],E:[31,16,16,30,16,16,31],A:[14,17,17,31,17,17,17],R:[30,17,17,30,20,18,17],0:[14,17,19,21,25,17,14],1:[4,12,4,4,4,4,14],' ':[0,0,0,0,0,0,0]};
+const AIR_ONE_ROTOR=[0,2.06,.02],AIR_ONE_TAIL=[0,1.10,5.12];
+// Hull sections, right half: z, then x/y of roof edge, sill, waist and chine.
+// The canopy sits between roof edge and sill from the third to the seventh one.
+const AIR_ONE_HULL=[
+ [-4.02,.10,-.33,.17,-.38,.19,-.44,.12,-.49],[-3.38,.24,-.09,.41,-.20,.47,-.38,.29,-.58],[-2.92,.33,.07,.60,-.10,.70,-.37,.41,-.68],
+ [-2.15,.42,.56,.85,-.01,.95,-.37,.57,-.77],[-1.38,.49,.97,.99,.07,1.09,-.35,.66,-.83],[-.62,.55,1.09,1.05,.20,1.15,-.33,.71,-.85],[-.10,.58,1.11,1.08,.42,1.18,-.31,.73,-.84],
+ [.88,.56,1.03,1.05,.45,1.15,-.26,.70,-.77],[1.72,.42,.83,.80,.42,.86,-.11,.52,-.53],[2.55,.27,.67,.46,.40,.48,.06,.30,-.16],[3.75,.17,.63,.27,.47,.27,.24,.17,.12],[4.72,.11,.63,.18,.51,.18,.34,.11,.25]];
 function buildAirOneMeshes(){
- const h=new Mesh(),r=new Mesh(),tailRotor=new Mesh(),silver='c5cbd1',light='e0e4e7',grey='87939e',belly='535f6c',blue='19437b',navy='102c55',yellow='efd34c',glass='263f4d',frame='222e37',metal='929ea9';
+ const h=new Mesh(),r=new Mesh(),tailRotor=new Mesh(),SKIN=122,silver='b4bbc2',light='d3d9de',grey='8b959e',belly='6b7680',blue='1c4590',navy='14306b',yellow='f0dc2e',frame='2a3036',dark='14181c',metal='98a3ac';
  // Orient custom panels outwards for the colour and shadow passes.
  function face(m,pts,n,col,mat=0){
    if(vdot(cross(vsub(pts[1],pts[0]),vsub(pts[2],pts[0])),n)<0)pts=[...pts].reverse();
    if(pts.length===3)m.tri(...pts,col,mat);else if(pts.length===4)m.quad(...pts,col,mat);
    else for(let i=1;i<pts.length-1;i++)m.tri(pts[0],pts[i],pts[i+1],col,mat)
  }
- function sidePanel(side,x,points,col,mat=0){face(h,points.map(([z,y])=>[side*(typeof x==='function'?x(z):x),y,z]),[side,0,0],col,mat)}
- function lettering(text,side,x,y,z,unit,col){
-   for(let c=0;c<text.length;c++)for(let row=0;row<7;row++){
-     const bits=AIR_ONE_FONT[text[c]][row];let a=0;
-     while(a<5){if(!(bits&(16>>a))){a++;continue}let b=a+1;while(b<5&&(bits&(16>>b)))b++;
-       const Y=y-row*unit,Z=z-side*(c*6+a)*unit,Z2=z-side*(c*6+b)*unit;
-       sidePanel(side,x,[[Z,Y],[Z2,Y],[Z2,Y-unit],[Z,Y-unit]],col);a=b
-     }
+ const H=AIR_ONE_HULL,corner=(j,k)=>[H[j][1+k*2],H[j][2+k*2],H[j][0]];
+ // Section corner k (0 roof edge .. 3 chine) at any z.
+ const at=(z,k)=>{let j=0;while(j<H.length-2&&z>H[j+1][0])j++;const f=clamp((z-H[j][0])/(H[j+1][0]-H[j][0])),A=corner(j,k),B=corner(j+1,k);return [mix(A[0],B[0],f),mix(A[1],B[1],f),z]};
+ // Point on the flank: band k between two corners, v from its upper edge.
+ const flank=(side,z,k,v,lift=.008)=>{const A=at(z,k),B=at(z,k+1),dx=B[0]-A[0],dy=B[1]-A[1],l=hypot(dx,dy)||1;return [side*(mix(A[0],B[0],v)-dy/l*lift),mix(A[1],B[1],v)+dx/l*lift,z]};
+ const flankY=(side,z,k,y,lift)=>{const A=at(z,k)[1],B=at(z,k+1)[1];return flank(side,z,k,(y-A)/(B-A),lift)};
+ const bandNormal=k=>side=>[side,[.6,.1,-.6][k],0];
+ function strip(side,k,z0,z1,v0,v1,slant,col,lift=.008,mat=SKIN){
+   // Short pieces keep decals on the skin across section joints.
+   const n=max(1,Math.ceil(abs(z1-z0)/.26)),m=2;for(let i=0;i<n;i++)for(let j=0;j<m;j++){const P=(u,q)=>{const v=mix(v0,v1,q);return flank(side,mix(z0,z1,u)+slant*v,k,v,lift)};face(h,[P(i/n,j/m),P((i+1)/n,j/m),P((i+1)/n,(j+1)/m),P(i/n,(j+1)/m)],bandNormal(k)(side),col,mat)}
+ }
+ const seam=(side,k,pts,w=.011,col='59636c')=>{for(let i=0;i<pts.length-1;i++){const [a,b]=pts[i],[c,d]=pts[i+1],n=max(1,Math.ceil(abs(c-a)/.3)),A=q=>flank(side,mix(a,c,q),k,mix(b,d,q),.005),L=hypot(c-a,(d-b)*.7)||1,oz=-(d-b)*.7/L*w,ov=(c-a)/L*w/.7;
+   for(let j=0;j<n;j++){const e=j/n,f=(j+1)/n,P=(q,s)=>flank(side,mix(a,c,q)+oz*s,k,mix(b,d,q)+ov*s,.005);face(h,[P(e,0),P(f,0),P(f,1),P(e,1)],bandNormal(k)(side),col)}}};
+ function lettering(text,side,z0,k,yMid,size,width,gap,bold,col){
+   // Reads front to back on the left flank and back to front on the right one.
+   const step=width+gap,W=text.length*step-gap;
+   for(let c=0;c<text.length;c++)for(const line of plateFont[text[c]]||[])for(let j=1;j<line.length;j++){
+     const G=q=>[c*step+q[0]/4*width,(q[1]/6-.5)*size],a=G(line[j-1]),b=G(line[j]),l=hypot(b[0]-a[0],b[1]-a[1])||1,dx=(b[0]-a[0])/l*bold/2,dy=(b[1]-a[1])/l*bold/2;
+     const P=(u,y)=>flankY(side,z0+(side<0?u:W-u),k,yMid+y,.013);
+     face(h,[P(a[0]-dx*.6-dy,a[1]-dy*.6+dx),P(b[0]+dx*.6-dy,b[1]+dy*.6+dx),P(b[0]+dx*.6+dy,b[1]+dy*.6-dx),P(a[0]-dx*.6+dy,a[1]-dy*.6-dx)],bandNormal(k)(side),col)
    }
  }
- // Ten-sided sections form the pointed chin, steep cockpit, and armoured cabin.
- const rings=[[-3.26,.06,-.24,-.39],[-2.80,.54,.08,-.52],[-2.27,.83,.40,-.65],[-1.55,1.03,.94,-.70],[-.73,1.13,1.06,-.72],[.32,1.17,1.08,-.74],[1.22,1.02,.86,-.63],[1.76,.66,.52,-.39],[2.04,.38,.39,-.17]];
- function ring([z,w,t,b]){const H=t-b;return [[.53*w,t,z],[.91*w,t-.17*H,z],[w,b+.48*H,z],[.77*w,b+.12*H,z],[.35*w,b,z],[-.35*w,b,z],[-.77*w,b+.12*H,z],[-w,b+.48*H,z],[-.91*w,t-.17*H,z],[-.53*w,t,z]]}
- const hull=rings.map(ring);
- for(let j=0;j<hull.length-1;j++)for(let i=0;i<10;i++){
-   const k=(i+1)%10,pts=[hull[j][i],hull[j+1][i],hull[j+1][k],hull[j][k]],n=[(pts[0][0]+pts[3][0])*.5,(pts[0][1]+pts[3][1])*.5-(rings[j][2]+rings[j][3])*.5,0];
-   const pane=j>=1&&j<=3&&[0,1,7,8,9].includes(i);
-   const paint=j>=6?(i===4?belly:i===9?grey:blue):i>=3&&i<=5?belly:i===9?light:i===2||i===6?grey:silver;
-   face(h,pts,n,pane?frame:paint);
-   if(pane){const C=pts.reduce((a,p)=>a.map((v,k)=>v+p[k]/4),[0,0,0]),N=norm(n);
-     face(h,pts.map(p=>p.map((v,k)=>mix(v,C[k],.105)+N[k]*.014)),n,i===9?'36515c':glass,9)}
- }
- for(const j of [0,hull.length-1])face(h,hull[j],[0,0,j===0?-1:1],j===0?silver:blue);
- h.tube([0,.10,1.73],[0,.43,4.63],.40,.19,blue,0,10,true);
- h.tube([0,.39,4.55],[0,.47,5.44],.205,.13,blue,0,8,true);
- for(const side of [-1,1]){
-   const P=(x,y,z)=>[side*x,y,z];
-   // Raised flank panels, graphic lettering, fasteners, handles and hazard strips.
-   const door=[[-1.84,-.34],[-1.47,.09],[-.73,.28],[.58,.28],[1.02,-.11],[.68,-.51],[-1.32,-.54]];
-   for(let i=0;i<door.length;i++){const [z,y]=door[i],[z2,y2]=door[(i+1)%door.length];face(h,[P(1.175,y,z),P(1.175,y2,z2),P(.78,y2,z2),P(.78,y,z)],[side*.1,y+y2+.3,z+z2+.8],grey)}
-   sidePanel(side,1.175,door,frame);sidePanel(side,1.185,door.map(([z,y])=>[mix(z,-.42,.035),mix(y,-.15,.07)]),silver);
-   lettering('POLICE',side,1.194,.045,side>0?.28:-1.40,.047,navy);
-   h.tube(P(1.21,.205,-.12),P(1.21,.205,.27),.024,.024,metal,10,8,true);
-   for(const [z,y] of [[-1.43,-.30],[-.96,-.43],[.52,-.43],[.84,-.11],[-.62,.20]])h.ellipsoid(side*1.192,y,z,.012,.018,.018,'53606b',10,6,4);
-   sidePanel(side,1.20,[[.48,.23],[.57,.23],[.76,.04],[.67,.04]],yellow);
-   const aft=[P(1.18,-.49,.70),P(1.18,.30,.70),P(.68,.49,1.78),P(.60,-.27,1.78)];
-   face(h,aft,[side,0,.3],blue);
-   const at=(u,v)=>aft[0].map((p,k)=>mix(mix(p,aft[3][k],u),mix(aft[1][k],aft[2][k],u),v)+(k===0?side*.015:0));
-   for(const [u,col] of [[.34,light],[.57,yellow]])face(h,[at(u,0),at(u+.15,0),at(u+.30,1),at(u+.15,1)],[side,0,.3],col);
-   // Deep nacelle intakes with independent recessed fan blades.
-   const X=side*1.52,Y=.76;
-   h.tube(P(.97,.69,.52),P(1.34,.75,.52),.29,.31,grey,0,12,true);
-   const prof=[[-.34,.47,metal,10],[-.23,.56,light,0],[.04,.57,blue,0],[.30,.55,blue,0],[.48,.53,light,0],[.62,.51,blue,0],[1.00,.43,blue,0],[1.26,.32,'806d60',10]];
-   for(let k=0;k<prof.length-1;k++){const [z,rad,col,mat]=prof[k],[z2,rad2]=prof[k+1];h.tube([X,Y,z],[X,Y,z2],rad,rad2,col,mat,24,false)}
-   function annulus(z,outer,inner,col,mat,forward){
-     for(let i=0;i<24;i++){const a=i*TAU/24,b=(i+1)*TAU/24,p=(t,q)=>[X+q*cos(t),Y+q*sin(t),z];face(h,[p(a,outer),p(b,outer),p(b,inner),p(a,inner)],[0,0,forward],col,mat)}
+ const bar=(a,b,w,col=frame,mat=0)=>h.tube(a,b,w,w,col,mat,4,true);
+ // ---- Hull
+ for(let j=0;j<H.length-1;j++){
+   const rear=H[j][0]>=.88,cock=j>=2&&j<=5,L=(k,s)=>{const p=corner(j,k);return [s*p[0],p[1],p[2]]},R=(k,s)=>{const p=corner(j+1,k);return [s*p[0],p[1],p[2]]};
+   // Roof: glazed over the cockpit, painted elsewhere.
+   const top=[L(0,-1),R(0,-1),R(0,1),L(0,1)];
+   if(j>=2&&j<=4){for(const s of [-1,1])face(h,[[0,L(0,1)[1]+.02,H[j][0]],[0,R(0,1)[1]+.02,H[j+1][0]],R(0,s),L(0,s)],[0,1,-.4],'3f5258',9)}
+   else face(h,top,[0,1,0],rear?blue:j<2?light:silver,SKIN);
+   for(const s of [-1,1]){
+     if(!cock)face(h,[L(0,s),R(0,s),R(1,s),L(1,s)],[s,.6,0],rear?blue:j<2?silver:light,SKIN);
+     face(h,[L(1,s),R(1,s),R(2,s),L(2,s)],[s,.1,0],rear?blue:j%2?silver:'b9c0c6',SKIN);
+     face(h,[L(2,s),R(2,s),R(3,s),L(3,s)],[s,-.6,0],rear?navy:grey,SKIN)
    }
-   annulus(-.342,.47,.385,'aeb9c3',10,-1);
-   for(let i=0;i<24;i++){const a=i*TAU/24,b=(i+1)*TAU/24,p=(t,q,z)=>[X+q*cos(t),Y+q*sin(t),z];face(h,[p(a,.385,-.342),p(b,.385,-.342),p(b,.405,-.06),p(a,.405,-.06)],[-cos((a+b)/2),-sin((a+b)/2),0],'202c36')}
-   h.tube([X,Y,-.035],[X,Y,-.025],.405,.405,'111a23',0,24,true);
-   for(let j=0;j<16;j++){const a=j*TAU/16,p=(rad,t,z)=>[X+rad*cos(t),Y+rad*sin(t),z];face(h,[p(.085,a,-.20),p(.367,a+.17,-.075),p(.367,a+.33,-.075),p(.085,a+.29,-.20)],[0,0,-1],j%2?'687482':'84919d',10)}
-   h.ellipsoid(X,Y,-.20,.096,.096,.11,'7e8b98',10,12,8);
-   annulus(1.26,.32,.24,'9e8b7b',10,1);
-   // Swept stabilizer winglets.
-   const wing=[P(.94,.01,.46),P(1.88,-.08,.03),P(2.11,-.08,.52),P(1.14,.01,1.26)],bottom=wing.map(p=>[p[0],p[1]-.12,p[2]]);
-   face(h,wing,[0,1,0],blue);face(h,bottom,[0,-1,0],navy);
-   for(let i=0;i<4;i++){const j=(i+1)%4;face(h,[wing[i],wing[j],bottom[j],bottom[i]],[wing[i][0]+wing[j][0]-side*3,0,wing[i][2]+wing[j][2]-1.2],i===0?metal:navy,i===0?10:0)}
-   h.ellipsoid(side*2.00,-.065,.44,.085,.045,.08,side===1?'55ec92':'ff384c',7,10,5);
-   // Load-bearing struts and swept metal skids.
-   for(const z of [-1.19,.66])h.tube(P(.74,-.54,z),P(1.02,-.99,z),.065,.065,metal,10,10,true);
-   const skid=[P(1.02,-.77,-2.06),P(1.02,-.94,-1.79),P(1.02,-1.01,-1.51),P(1.02,-1.01,1.47),P(1.02,-.89,1.76)];
-   for(let i=1;i<skid.length;i++)h.tube(skid[i-1],skid[i],.062,.062,'788793',10,10,i===1||i===skid.length-1);
-   h.ellipsoid(side*1.02,-.77,-2.06,.063,.066,.06,metal,10,10,5);
-   h.box(side*1.21,-.30,.76,.13,.14,.29,side>0?'e5364c':'307ccf',22);
-   const tailSide=z=>.39-(z-2.30)*.074;
-   const plaque=[[2.30,.16],[4.10,.28],[4.10,.53],[2.30,.57]];
-   for(let i=0;i<4;i++){const [z,y]=plaque[i],[z2,y2]=plaque[(i+1)%4];face(h,[P(tailSide(z),y,z),P(tailSide(z2),y2,z2),P(tailSide(z2)-.10,y2,z2),P(tailSide(z)-.10,y,z)],[side*.1,y+y2-.70,z+z2-6.4],blue)}
-   sidePanel(side,tailSide,plaque,blue);
-   lettering('AIR 01',side,z=>tailSide(z)+.008,.49,side>0?3.83:2.38,.039,light);
-   sidePanel(side,z=>tailSide(z)+.009,[[3.94,.27],[4.10,.28],[4.10,.53],[3.94,.53]],yellow);
+   face(h,[L(3,-1),R(3,-1),R(3,1),L(3,1)],[0,-1,0],rear?navy:belly,SKIN)
  }
- // Rotor transmission and mechanical linkages.
- coachBox(h,0,1.00,-.02,1.20,.37,1.29,.14,grey,0);coachBox(h,0,1.33,-.12,.79,.17,.88,.08,silver,0);
+ face(h,[0,1,2,3].map(k=>corner(0,k)).concat([3,2,1,0].map(k=>{const p=corner(0,k);return [-p[0],p[1],p[2]]})),[0,0,-1],grey,SKIN);
+ // Cooling slots on the beak.
+ for(const x of [-.10,0,.10]){const Y=z=>mix(-.33,-.09,(z+4.02)/.64)+.008;face(h,[[x-.022,Y(-3.84),-3.84],[x+.022,Y(-3.84),-3.84],[x*1.35+.026,Y(-3.52),-3.52],[x*1.35-.026,Y(-3.52),-3.52]],[0,1,-.3],dark)}
+ // ---- Cockpit: open side windows onto two seats, instruments and crew.
+ {
+   const floor=-.24;
+   for(let j=2;j<6;j++){const A=corner(j,1),B=corner(j+1,1);face(h,[[-A[0]*.94,floor,A[2]],[-B[0]*.94,floor,B[2]],[B[0]*.94,floor,B[2]],[A[0]*.94,floor,A[2]]],[0,1,0],'3a444b');
+     for(const s of [-1,1])face(h,[[s*A[0]*.985,A[1]-.01,A[2]],[s*B[0]*.985,B[1]-.01,B[2]],[s*B[0]*.94,floor,B[2]],[s*A[0]*.94,floor,A[2]]],[-s,0,0],'48535b')}
+   face(h,[[-1.05,floor,-.13],[1.05,floor,-.13],[1.05,.42,-.13],[.56,1.09,-.13],[-.56,1.09,-.13],[-1.05,.42,-.13]],[0,0,-1],'434d54');
+   const screen=(x,y,z,w,q,col)=>{h.box(x,y,z,w+.03,q+.03,.02,'0d1114');h.box(x,y+.015,z+.012,w,q,.02,col,120)};
+   for(const [z,y,seatZ] of [[-2.42,-.02,-1.86],[-1.34,.18,-.66]]){
+     // Instrument panel with lit displays, stick and seat.
+     coachBox(h,0,y-.14,z,.86,.26,.24,.05,'2b3237',0);
+     for(const [x,c] of [[-.27,'45e08a'],[0,'5cb8f0'],[.27,'45e08a']])screen(x,y-.02,z+.125,.19,.13,c);
+     h.tube([.0,floor,seatZ-.42],[0,floor+.34,seatZ-.36],.018,.022,dark,0,6,true);
+     const s=y-.18;coachBox(h,0,s-.06,seatZ,.46,.12,.46,.04,'343d43',0);h.box(0,s,seatZ+.24,.46,.62,.10,'39434a');h.box(0,s+.62,seatZ+.24,.24,.16,.09,'2d363c');
+     // Crew in dark overalls with light helmets.
+     h.ellipsoid(0,s+.34,seatZ+.05,.20,.27,.14,'34506e',0,10,6);h.ellipsoid(0,s+.72,seatZ+.02,.125,.14,.145,'dfe4e7',10,12,8);h.ellipsoid(0,s+.70,seatZ-.055,.10,.065,.085,'10161b',9,10,5);
+     for(const x of [-.19,.19])h.tube([x,s+.46,seatZ+.03],[x*.55,s+.16,seatZ-.30],.055,.042,'34506e',0,7,true)
+   }
+   for(const s of [-1,1])screen(s*.80,.16,-.20,.16,.20,'45e08a');
+ }
  for(const side of [-1,1]){
-   h.box(side*.397,1.365,-.11,.022,.045,.53,yellow);
-   h.tube([side*.23,1.39,-.10],[side*.10,1.70,-.10],.026,.026,metal,10,8,true);
-   h.tube([side*.33,.98,-.78],[side*.43,1.27,-1.03],.018,.012,'394651',10,6,true)
+   const P=(x,y,z)=>[side*x,y,z],E=(j,k,l=0)=>{const p=corner(j,k);return [side*(p[0]+l),p[1]+l*.5,p[2]]};
+   // Canopy frame. The rear window ends in a slanted corner.
+   for(let j=2;j<5;j++){bar(E(j,0),E(j+1,0),.036);}
+   for(let j=2;j<6;j++)bar(E(j,1,.004),E(j+1,1,.004),.036);
+   bar(E(5,0),E(6,0),.034);bar(E(2,0),E(2,1),.034);bar(E(4,0),E(4,1),.042);
+   face(h,[E(5,0),E(6,0),E(6,1),flank(side,-.36,0,.98,0)],[side,.6,0],silver,SKIN);bar(E(5,0),flank(side,-.36,0,.98,.004),.036);
+   bar([0,corner(2,0)[1]+.02,corner(2,0)[2]],E(2,0),.032);bar([0,corner(4,0)[1]+.02,corner(4,0)[2]],E(4,0),.034);bar([0,corner(5,0)[1]+.02,corner(5,0)[2]],E(5,0),.034);
+   // Livery: diagonal bands, belly line and yellow marks.
+   for(const [z,w,c] of [[.36,.14,light],[.50,.24,blue],[.74,.10,light]]){strip(side,0,z-.12,z+w-.12,0,1,.12,c);strip(side,1,z,z+w,0,1,.22,c);strip(side,2,z+.22,z+w+.22,0,1,.12,c===blue?navy:c)}
+   strip(side,1,2.72,2.90,0,1,-.16,yellow,.010);strip(side,0,2.78,2.96,0,1,-.06,yellow,.010);
+   lettering('POLICE',side,-1.78,1,-.150,.33,.225,.075,.060,navy);
+   lettering('AIR 01',side,3.02,1,.36,.17,.105,.040,.026,light);
+   // Yellow guide arrow above the lettering.
+   strip(side,1,-2.10,-2.04,.02,.50,.16,yellow,.010);
+   {const g=(z,v)=>flank(side,z,1,v,.012);face(h,[g(-2.06,.50),g(-1.88,.50),g(-1.90,.78)],[side,.1,0],yellow,SKIN)}
+   // Panel seams, rivets, hazard triangles, grab handles and vents.
+   for(const z of [-2.92,-2.15,.18,1.72])seam(side,1,[[z,0],[z,1]]);
+   seam(side,1,[[-2.86,.92],[.86,.92]]);seam(side,2,[[-2.2,.5],[.8,.5]]);seam(side,2,[[-1.38,0],[-1.38,1]]);seam(side,2,[[-.10,0],[-.10,1]]);
+   for(const [a,b] of [[1.08,1.40],[1.52,1.86],[1.98,2.32]])seam(side,1,[[a,.22],[b,.22],[b+.05,.76],[a+.05,.76],[a,.22]],.012,'7f97c4');
+   for(let i=0;i<13;i++){const z=-2.75+i*.29,p=flank(side,z,1,.965,.004);h.ellipsoid(...p,.010,.014,.014,'6d7780',10,5,2)}
+   for(const z of [-2.55,-.62]){const v=.24,g=(a,b,l)=>flank(side,z+a,1,v+b,l);face(h,[g(-.10,.17,.009),g(.10,.17,.009),g(0,-.17,.009)],[side,.1,0],'2b2f33');face(h,[g(-.075,.135,.012),g(.075,.135,.012),g(0,-.115,.012)],[side,.1,0],'f2992e')}
+   for(const [z,v] of [[-2.30,.14],[-.60,.10]]){const a=flank(side,z,1,v,.050),b=flank(side,z+.34,1,v,.050);h.tube(a,b,.017,.017,'a4532f',10,8,true);for(const q of [z,z+.34])h.tube(flank(side,q,1,v,0),flank(side,q,1,v,.052),.014,.014,metal,10,6,true)}
+   {const c=flank(side,.12,0,.52,.03);h.box(c[0],c[1]-.12,.12,.10,.25,.20,grey,33);h.box(c[0]+side*.045,c[1]-.09,.12,.03,.18,.13,dark)}
+   // Nacelle: pylon, banded cowling, dark intake and a recessed fan.
+   const X=side*1.56,Y=.80;
+   {const a=[P(.72,.92,.16),P(.98,.52,.16),P(.98,.52,1.02),P(.70,.88,1.02)],b=[P(1.30,1.04,.10),P(1.30,.56,.10),P(1.30,.60,.98),P(1.30,1.00,.98)];face(h,[a[0],b[0],b[3],a[3]],[0,1,0],silver,SKIN);face(h,[a[1],b[1],b[2],a[2]],[0,-1,0],grey,SKIN);face(h,[a[0],b[0],b[1],a[1]],[0,0,-1],light,SKIN);face(h,[a[3],b[3],b[2],a[2]],[0,0,1],blue,SKIN)}
+   const prof=[[-.42,.455,metal,10],[-.36,.505,silver,SKIN],[-.16,.535,'5c666e',0],[-.145,.537,silver,SKIN],[.14,.545,blue,SKIN],[.30,.54,light,SKIN],[.40,.535,blue,SKIN],[.52,.53,light,SKIN],[.62,.525,blue,SKIN],[.98,.475,'5c666e',0],[1.00,.470,'8a6a52',10],[1.22,.385,'6b4a3a',10],[1.36,.335,'4c3a33',10]];
+   for(let k=0;k<prof.length-1;k++){const [z,rad,col,mat]=prof[k],[z2,rad2]=prof[k+1];h.tube([X,Y,z],[X,Y,z2],rad,rad2,col,mat,22,false)}
+   const lip=(z,o,z2,i,col,mat,f)=>{for(let q=0;q<22;q++){const a=q*TAU/22,b=(q+1)*TAU/22,p=(t,rad,zz)=>[X+rad*cos(t),Y+rad*sin(t),zz],n=[-cos((a+b)/2)*f[0],-sin((a+b)/2)*f[0],f[1]];face(h,i?[p(a,o,z),p(b,o,z),p(b,i,z2),p(a,i,z2)]:[p(a,o,z),p(b,o,z),p(a,0,z2)],n,col,mat)}};
+   lip(-.42,.455,-.44,.420,'c3cbd1',10,[.3,-1]);lip(-.44,.420,-.10,.400,'2a3036',0,[1,0]);lip(-.10,.400,-.10,0,dark,0,[0,-1]);
+   for(let j=0;j<18;j++){const a=j*TAU/18,p=(rad,t,z)=>[X+rad*cos(t),Y+rad*sin(t),z];face(h,[p(.09,a,-.24),p(.385,a+.16,-.15),p(.385,a+.40,-.12),p(.09,a+.30,-.20)],[0,0,-1],j%2?'77726a':'99938a',10)}
+   h.ellipsoid(X,Y,-.23,.105,.105,.12,'2b3035',10,14,8);
+   lip(1.36,.335,1.36,.27,'5b463c',10,[0,1]);lip(1.36,.27,1.02,.22,'171310',0,[1,0]);lip(1.02,.22,1.02,0,'0d0b0a',0,[0,1]);
+   // Stub wing: tapered, drooping, with a separate leading edge and tip light.
+   const root=[[1.00,-.02,.26],[.88,-.02,1.52]],tip=[[2.24,-.26,.84],[2.24,-.26,1.50]],W=(u,c,y)=>{const a=root[0].map((v,k)=>mix(v,tip[0][k],u)),b=root[1].map((v,k)=>mix(v,tip[1][k],u)),q=a.map((v,k)=>mix(v,b[k],c));return P(q[0],q[1]+y*mix(1,.55,u),q[2])};
+   const sect=[[0,0],[.10,.055],[.40,.085],[1,.012],[1,-.012],[.40,-.060],[.10,-.045],[0,0]];
+   for(let i=0;i<sect.length-1;i++){const [c,y]=sect[i],[d,e]=sect[i+1],up=y+e>0;face(h,[W(0,c,y),W(1,c,y),W(1,d,e),W(0,d,e)],i===3?[0,0,1]:[0,up?1:-1,c<.1?-1:0],i===0||i===6?'2d5aa8':up?blue:navy,SKIN)}
+   face(h,sect.slice(0,7).map(([c,y])=>W(1,c,y)),[side,0,0],navy,SKIN);
+   for(const u of [.33,.68]){const g=(c,w)=>{const y=c<.4?mix(.055,.085,(c-.1)/.3):mix(.085,.012,(c-.4)/.6);return W(u+w,c,y+.005)};for(const [c,d] of [[.12,.4],[.4,.97]])face(h,[g(c,0),g(d,0),g(d,.010),g(c,.010)],[0,1,0],'8aa3d0')}
+   h.ellipsoid(side*2.25,-.26,1.00,.055,.045,.10,side===1?'55ec92':'ff384c',7,10,5);
+   // Skids: bowed cross tubes and runners curling up at the front.
+   const curve=(pts,rad)=>{for(let i=1;i<pts.length;i++)h.tube(pts[i-1],pts[i],rad,rad,metal,10,8,i===1||i===pts.length-1)};
+   for(const z of [-1.22,.78])curve([P(.50,-.76,z),P(.78,-.84,z),P(1.02,-1.00,z),P(1.14,-1.22,z)],.050);
+   curve([P(1.14,-.98,-2.32),P(1.14,-1.09,-2.22),P(1.14,-1.18,-2.05),P(1.14,-1.23,-1.80),P(1.14,-1.24,-1.45),P(1.14,-1.24,1.42),P(1.14,-1.20,1.66)],.056);
+   h.ellipsoid(side*1.14,-.98,-2.32,.058,.058,.058,metal,10,10,5);
+   for(const z of [-1.22,.78])h.tube(P(1.14,-1.24,z-.10),P(1.14,-1.24,z+.10),.074,.074,'6b757d',10,10,true);
+   // Beacons keep the police flash; tailplane.
+   h.box(side*1.12,-.60,.62,.12,.11,.26,side>0?'e5364c':'307ccf',22);
+   const S=(u,c,y)=>P(mix(.14,.92,u),mix(.52,.58,u)+y,mix(mix(3.62,3.94,u),mix(4.18,4.24,u),c));
+   for(const y of [-1,1])face(h,[S(0,0,0),S(1,0,0),S(1,.5,y*.018),S(0,.5,y*.035)],[0,y,0],blue,SKIN),face(h,[S(0,.5,y*.035),S(1,.5,y*.018),S(1,1,0),S(0,1,0)],[0,y,0],y>0?blue:navy,SKIN);
+   // Whip antennas and the blade aerial behind the canopy.
+   h.tube(P(.30,1.02,.98),P(.34,1.52,1.16),.010,.005,dark,0,5,true)
  }
- h.tube([0,1.38,-.10],[0,1.82,-.10],.105,.082,'566571',10,16,true);h.tube([0,1.49,-.10],[0,1.57,-.10],.17,.17,metal,10,16,true);
- // Sensor pod and visible searchlight; world lighting remains unchanged.
- h.ellipsoid(0,-.77,-1.52,.23,.21,.26,'394752',10,14,8);h.ellipsoid(0,-.84,-1.69,.14,.13,.09,'29465f',9,12,8);
- h.tube([0,-.82,-.43],[0,-1.02,-.54],.20,.16,'667481',10,16,true);h.ellipsoid(0,-1.026,-.55,.13,.035,.13,'f0f6ff',12,14,6);
- // Fenestron: actual hollow ring and a separately animated seven-blade fan.
- const [tx,ty,tz]=AIR_ONE_TAIL,outer=.76,inner=.51,half=.145;
- const T=(x,q,a)=>[x,ty+q*cos(a),tz+q*sin(a)];
- for(let i=0;i<32;i++){
-   const a=i*TAU/32,b=(i+1)*TAU/32,n=[0,cos((a+b)/2),sin((a+b)/2)];
-   face(h,[T(-half,outer,a),T(half,outer,a),T(half,outer,b),T(-half,outer,b)],n,blue);
-   face(h,[T(-half,inner,a),T(-half,inner,b),T(half,inner,b),T(half,inner,a)],n.map(v=>-v),'536677',10);
-   for(const s of [-1,1])face(h,[T(s*half,outer,a),T(s*half,outer,b),T(s*half,inner,b),T(s*half,inner,a)],[s,0,0],i%8===0?'637e9c':blue)
+ // Windscreen wiper and blade aerial.
+ h.tube([.05,.12,-2.90],[.20,.46,-2.34],.012,.009,dark,0,5,true);h.tube([.10,.40,-2.46],[.30,.44,-2.36],.010,.010,dark,0,5,true);
+ wingPlate(h,.40,[[-.44,1.09],[-.24,1.09],[.08,1.52],[.02,1.54]],.022,'5b656d',0,0,false);
+ // ---- Mast fairing
+ {
+   const B=[[.50,1.05,-.78],[.62,1.05,-.30],[.62,1.03,.66],[.44,1.00,1.20]],T=[[.19,1.66,-.32],[.25,1.68,-.16],[.25,1.68,.26],[.18,1.66,.44]],G=(i,v,s,l=0)=>{const a=B[i],b=T[i];return [s*(mix(a[0],b[0],v)+l),mix(a[1],b[1],v)+l*.6,mix(a[2],b[2],v)]};
+   for(const s of [-1,1]){
+     for(let i=0;i<3;i++)face(h,[G(i,0,s),G(i,1,s),G(i+1,1,s),G(i+1,0,s)],[s,.5,i===0?-.6:i===2?.4:0],i===2?blue:i?silver:light,SKIN);
+     const mid=(u,v,l)=>{const a=G(1,v,s,l),b=G(2,v,s,l);return a.map((q,k)=>mix(q,b[k],u))},patch=(u0,u1,v0,v1,sl,c,l=.007,mat=SKIN)=>face(h,[mid(u0,v0,l),mid(u1,v0,l),mid(u1+sl,v1,l),mid(u0+sl,v1,l)],[s,.5,0],c,mat);
+     patch(.56,.80,0,1,0,blue);patch(.80,.86,0,1,0,light);patch(.24,.46,.44,.76,0,'8d979f',.006);patch(.255,.445,.46,.74,0,silver,.009);
+     const f=(u,v,l)=>{const a=G(0,v,s,l),b=G(1,v,s,l);return a.map((q,k)=>mix(q,b[k],u))};for(const v of [.26,.48])face(h,[f(.06,v,.008),f(.94,v,.008),f(.94,v+.13,.008),f(.06,v+.13,.008)],[s,.5,-.6],yellow,SKIN)
+   }
+   face(h,[G(0,0,-1),G(0,0,1),G(0,1,1),G(0,1,-1)],[0,.4,-1],silver,SKIN);face(h,[G(3,0,-1),G(3,0,1),G(3,1,1),G(3,1,-1)],[0,.4,1],navy,SKIN);
+   for(const v of [.26,.48])face(h,[G(0,v,-1,.006),G(0,v,1,.006),G(0,v+.13,1,.006),G(0,v+.13,-1,.006)].map(p=>[p[0],p[1],p[2]-.008]),[0,.4,-1],yellow,SKIN);
+   for(let i=0;i<3;i++)face(h,[G(i,1,-1),G(i,1,1),G(i+1,1,1),G(i+1,1,-1)],[0,1,0],grey,SKIN);
+   const [rx,ry,rz]=AIR_ONE_ROTOR;h.tube([0,1.66,rz],[0,ry-.02,rz],.085,.070,'6f7a83',10,14,true);h.tube([0,1.68,rz],[0,1.74,rz],.17,.15,'4b555d',10,16,true);h.tube([0,1.83,rz],[0,1.88,rz],.19,.19,metal,10,18,true);
+   for(let i=0;i<4;i++){const a=i*TAU/4+.4;h.tube([cos(a)*.17,1.70,rz+sin(a)*.17],[cos(a)*.17,1.86,rz+sin(a)*.17],.014,.014,metal,10,6,true)}
  }
- for(const s of [-1,1]){
-   sidePanel(s,.105,[[4.19,.41],[4.56,.47],[4.64,.65],[4.33,1.06]],blue);
-   sidePanel(s,.105,[[4.65,1.55],[4.57,2.01],[5.02,1.92],[5.24,1.74]],blue);
-   sidePanel(s,.111,[[4.57,2.01],[5.02,1.92],[5.07,1.85],[4.59,1.94]],light)
+ // ---- Sensors: turret under the beak, side camera and searchlight.
+ h.ellipsoid(0,-.66,-3.02,.21,.17,.24,'30373d',10,16,8);h.ellipsoid(0,-.68,-3.21,.10,.09,.07,'1c4f86',9,12,6);
+ for(const s of [-1,1]){const c=[s*.50,-.44,-3.02];h.ellipsoid(c[0],c[1],c[2],.12,.13,.13,dark,0,12,7);h.ellipsoid(c[0]+s*.075,c[1],c[2]-.075,.060,.065,.055,'2c6fc0',9,12,6)}
+ h.tube([0,-.80,-1.78],[0,-.92,-1.80],.075,.075,'4b555d',10,12,true);h.ellipsoid(0,-1.02,-1.76,.17,.16,.18,'4a5259',10,16,9);
+ h.tube([0,-1.04,-1.84],[0,-1.075,-2.00],.140,.155,'2c3338',10,18,false);h.tube([0,-1.072,-1.985],[0,-1.076,-2.002],.128,.128,'f3f8ff',12,18,true);
+ // ---- Tail: swept fin through the shroud, hollow fenestron ring.
+ const [tx,ty,tz]=AIR_ONE_TAIL,outer=.68,inner=.51,half=.15,T=(x,q,a)=>[x,ty+q*cos(a),tz+q*sin(a)];
+ for(let i=0;i<36;i++){
+   const a=i*TAU/36,b=(i+1)*TAU/36,n=[0,cos((a+b)/2),sin((a+b)/2)],q=outer-.045;
+   face(h,[T(-half+.05,outer,a),T(half-.05,outer,a),T(half-.05,outer,b),T(-half+.05,outer,b)],n,blue,SKIN);
+   face(h,[T(-half,inner,a),T(-half,inner,b),T(half,inner,b),T(half,inner,a)],n.map(v=>-v),'3a4b63',10);
+   for(const s of [-1,1]){face(h,[T(s*(half-.05),outer,a),T(s*(half-.05),outer,b),T(s*half,q,b),T(s*half,q,a)],[s,n[1],n[2]],'2d5aa8',SKIN);face(h,[T(s*half,q,a),T(s*half,q,b),T(s*half,inner,b),T(s*half,inner,a)],[s,0,0],blue,SKIN)}
  }
- h.box(0,.40,4.16,1.58,.08,.42,blue);h.ellipsoid(0,1.99,4.70,.07,.045,.065,'f8f1d9',7,10,6);
- for(let j=0;j<7;j++){
-   tailRotor.frame=Xrot(j*TAU/7);
-   const p=[[-.036,.02,.09],[.035,-.05,.09],[.062,-.12,.465],[-.038,.012,.465]];
-   face(tailRotor,p,[1,0,0],metal,10);face(tailRotor,p.map(v=>[-v[0],v[1],v[2]]),[-1,0,0],'596777',10)
+ // Leading web from the boom to the ring, lower keel and tall raked fin.
+ wingPlate(h,0,[[3.72,.58],[4.72,.52],[4.60,.72],[4.545,.92],[4.55,1.32],[4.62,1.50],[4.50,1.44]],.13,blue,SKIN);
+ wingPlate(h,0,[[4.55,.28],[4.95,.22],[5.42,.38],[5.38,.50],[5.12,.46],[4.82,.52],[4.60,.66]],.13,navy,SKIN);
+ wingPlate(h,0,[[4.95,1.70],[5.30,1.70],[5.62,1.46],[5.78,1.40],[6.24,2.62],[5.80,2.66],[5.57,1.84]],.11,blue,SKIN);
+ for(const s of [-1,1]){const g=(z,y)=>[s*.062,y,z];face(h,[g(5.80,2.65),g(6.23,2.61),g(6.17,2.45),g(5.75,2.47)],[s,0,0],light,SKIN);face(h,[g(5.75,2.47),g(6.17,2.45),g(6.15,2.39),g(5.73,2.40)],[s,0,0],yellow,SKIN);face(h,[g(5.64,2.04),g(6.01,2.02),g(6.005,2.005),g(5.635,2.025)],[s,0,0],'8aa3d0')}
+ h.ellipsoid(0,2.67,6.00,.055,.045,.08,'ff4a3d',7,10,6);
+ // Tail bumper and fan supports behind the blades.
+ h.tube([0,.20,4.40],[0,-.06,4.66],.022,.022,metal,10,7,true);h.tube([0,-.06,4.66],[0,-.05,4.90],.022,.022,metal,10,7,true);
+ // Eleven-blade tail fan, clear of the shroud.
+ for(let j=0;j<11;j++){
+   tailRotor.frame=Xrot(j*TAU/11);
+   const p=[[-.036,.02,.09],[.035,-.05,.09],[.060,-.085,.485],[-.036,.012,.485]];
+   face(tailRotor,p,[1,0,0],'aab4bb',10);face(tailRotor,p.map(v=>[v[0]-.006,v[1],v[2]]),[-1,0,0],'76838d',10)
  }
- tailRotor.frame=null;tailRotor.tube([-.16,0,0],[.16,0,0],.105,.105,metal,10,14,true);
- // Two thin, tapered rotor blades with pale tips and a domed hub.
+ tailRotor.frame=null;tailRotor.tube([-.13,0,0],[.13,0,0],.12,.12,metal,10,16,true);for(const s of [-1,1])tailRotor.ellipsoid(s*.13,0,0,.05,.115,.115,'2d5aa8',10,14,6);
+ // ---- Main rotor: two long tapered airfoils, clamps, pitch links, blue dome.
  for(let j=0;j<2;j++){
-   r.frame=matrix(0,0,0,j*TAU/2);r.tube([0,0,-.14],[0,0,-.40],.074,.055,metal,10,10,true);
-   const P=(u,side,top)=>[.10*u*u+side*(.17-.076*u),top?.031-.012*u:-.018,-mix(.36,5.55,u)];
-   for(let i=0;i<6;i++){
-     const a=i/6,b=(i+1)/6,col=i===5?'d1d8dc':'3e4a54';
-     for(const s of [-1,1])face(r,[P(a,-1,s>0),P(b,-1,s>0),P(b,1,s>0),P(a,1,s>0)],[0,s,0],col);
-     for(const s of [-1,1])face(r,[P(a,s,false),P(b,s,false),P(b,s,true),P(a,s,true)],[s,0,0],'28343d')
-   }
-   face(r,[P(1,-1,false),P(1,1,false),P(1,1,true),P(1,-1,true)],[0,0,-1],light)
+   r.frame=matrix(0,0,0,j*PI);
+   coachBox(r,0,-.055,-.33,.20,.11,.42,.03,'7a858d',10);r.tube([-.13,0,-.30],[.13,0,-.30],.040,.040,metal,10,10,true);r.tube([-.13,0,-.46],[.13,0,-.46],.032,.032,metal,10,10,true);
+   r.tube([.16,-.02,-.30],[.14,-.24,-.12],.016,.016,metal,10,7,true);r.tube([.10,-.01,-.42],[.17,-.02,-.29],.022,.022,metal,10,7,true);
+   const sec=[[-.5,0],[-.42,.055],[-.16,.080],[.5,.004],[.5,-.004],[-.16,-.045],[-.42,-.040],[-.5,0]],chord=u=>mix(.30,.36,smooth(0,.10,u))*(1-.42*u)*(u>.97?.72:1),Q=(u,i)=>{const c=chord(u);return [sec[i][0]*c+.05*u*u,sec[i][1]*c*1.1-.10*u*u,-mix(.46,5.55,u)]},U=[0,.10,.30,.55,.80,.955,1];
+   for(let i=0;i<U.length-1;i++)for(let k=0;k<7;k++)if(k!==3)face(r,[Q(U[i],k),Q(U[i+1],k),Q(U[i+1],k+1),Q(U[i],k+1)],[k===0||k===6?-1:0,k<3?1:-1,0],i===5?yellow:k===0||k===6?'8d979e':k<3?'4a555e':'333c43',i===5?0:10);
+   face(r,[1,2,3,5].map(k=>Q(1,k)),[0,0,-1],light)
  }
- r.frame=null;r.tube([0,-.12,0],[0,.09,0],.25,.22,'73808b',10,20,true);r.ellipsoid(0,.12,0,.27,.105,.27,blue,0,20,8);
+ r.frame=null;r.tube([0,-.16,0],[0,.06,0],.15,.17,'73808b',10,20,true);r.tube([0,.02,0],[0,.075,0],.25,.25,'505a62',10,22,true);
+ r.ellipsoid(0,.09,0,.29,.095,.29,'2456ad',10,24,8);r.ellipsoid(0,.175,0,.05,.025,.05,metal,10,10,5);
  return {heli:h,rotor:r,tailRotor}
 }
 

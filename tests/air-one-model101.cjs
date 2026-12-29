@@ -21,6 +21,12 @@ assert(Math.max(...main.map(v=>Math.hypot(v[0],v[2])))>5.5);
 assert(Math.max(...tail.map(v=>Math.hypot(v[1],v[2])))<.51,'tail fan fits inside shroud');
 const [tx,ty,tz]=AIR_ONE_TAIL;
 assert(body.filter(v=>Math.abs(v[0])<.17&&Math.hypot(v[1]-ty,v[2]-tz)<.34).length===0,'central fenestron opening unobstructed');
+// v113: open cockpit with lit screens, faceted hull, blades clear of fin and fairing.
+assert(body.filter(v=>v[9]===120).length>=20,'cockpit displays');
+assert(body.every(v=>abs(hypot(v[3],v[4],v[5])-1)<.01),'unit normals');
+const left=body.filter(v=>v[0]<-.001).length,right=body.filter(v=>v[0]>.001).length;assert(abs(left-right)<body.length*.02,'symmetric airframe');
+const sweep=AIR_ONE_ROTOR[1]+Math.min(...main.filter(v=>hypot(v[0],v[2])>1).map(v=>v[1]));
+assert(body.every(v=>hypot(v[0]-AIR_ONE_ROTOR[0],v[2]-AIR_ONE_ROTOR[2])<.4||hypot(v[0]-AIR_ONE_ROTOR[0],v[2]-AIR_ONE_ROTOR[2])>5.55||v[1]<sweep-.05),'main rotor hits the airframe');
 let uploads=0,draws=[],uniforms=[];
 gpu={upload(m){uploads++;return m},draw(m,f){assert(Array.from(f).every(Number.isFinite));draws.push({m,f})},loc:{uSiren:'siren'},gl:{uniform1f(k,v){uniforms.push(v)}}};
 player={x:0,y:0,z:0};helicopter={x:1,y:20,z:-10,a:0,rotor:.4};
