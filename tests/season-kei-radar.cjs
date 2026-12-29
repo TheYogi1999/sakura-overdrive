@@ -4,7 +4,7 @@ const run=s=>vm.runInContext(s,env);
 for(const f of ['sim','race','replay','graphics','landscape','vehicles','camera','tracks','foliage','litter'])run(fs.readFileSync(path.join(__dirname,'../dist',f+'.js'),'utf8'));
 run(`
 layoutWorld();newEvent(0,3);opponents=[];stage='drive';profile.quality=2;
-assert(models.length===14);assert.equal(profile.cars.length,14);
+assert(models.length===19);assert.equal(profile.cars.length,19);
 gpu={gl:{drawingBufferWidth:1280,drawingBufferHeight:720},upload(m){assert(m.data.every(Number.isFinite));assert(m.indices.every(i=>i>=0&&i<m.data.length/12));return m},remove(){},draw(){}};
 for(let id=10;id<12;id++){
  const v=spawn({x:0,z:0,a:0},id,standard(id));v.tune=standard(id);

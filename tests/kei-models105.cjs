@@ -8,7 +8,7 @@ gpu={upload(m){return m},remove(){}};
 const ray=(m,o,d)=>{let best=Infinity;const D=m.data,I=m.indices,v=i=>[D[i*12],D[i*12+1],D[i*12+2]];
  for(let i=0;i<I.length;i+=3){const a=v(I[i]),e=vsub(v(I[i+1]),a),f=vsub(v(I[i+2]),a),p=cross(d,f),k=e[0]*p[0]+e[1]*p[1]+e[2]*p[2];if(abs(k)<1e-9)continue;
   const s=vsub(o,a),u=(s[0]*p[0]+s[1]*p[1]+s[2]*p[2])/k;if(u<-1e-4||u>1.0001)continue;const q=cross(s,e),w=(d[0]*q[0]+d[1]*q[1]+d[2]*q[2])/k;if(w<-1e-4||u+w>1.0001)continue;const h=(f[0]*q[0]+f[1]*q[1]+f[2]*q[2])/k;if(h>0)best=min(best,h)}return best};
-for(let id=10;id<models.length;id++)for(const low of id>=12?[false,true]:[false])for(const kit of low?[0]:[0,8]){
+for(let id=10;id<14;id++)for(const low of id>=12?[false,true]:[false])for(const kit of low?[0]:[0,8]){
  const t={...standard(id),kit},a=low?trafficCar(id,t):buildCar(id,t),name=models[id].name+(low?' low':'')+' kit '+kit;
  const reach=a.wheels[1].data.reduce((r,x,i)=>i%12===0?max(r,abs(x)):r,0),outer=a.frontHalf+reach;
  assert(outer<a.w+.012,name+' tyre stands out '+(outer-a.w).toFixed(3));

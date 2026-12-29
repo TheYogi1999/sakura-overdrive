@@ -320,8 +320,8 @@ const tuning={
  finish:{name:'Hauptmaterial',labels:['Glanz','Matt','Metallic','Chrom','Carbon','Farbwechsel'],cost:680,desc:'Reflexion und Oberfläche'},
  driveTrain:{name:'Antrieb',labels:['Serie','Allrad','Heck','Front'],cost:2200,desc:'Traktion und Driftverhalten'},
  gears:{name:'Getriebe',labels:['Serie','Kurz','Lang'],cost:1200,desc:'Beschleunigung oder Vmax'},
- headlight:{name:'Scheinwerfer',labels:['Serie','Segment LED','Warmgelb','Triple Beam','Dual Projektor','Pixel Array','L-DRL','Halo','Retro Rechteck','Durchgehendes Lichtband','Triple Projektor','Slash LED','Brow & Rings','Chevron','Klappscheinwerfer Rund','Klappscheinwerfer Dual'],cost:450,desc:'16 Gehäuse- und Leuchtmuster mit passgenauen Optiken'},
- taillight:{name:'Rücklichter',labels:['Serie','Segment LED','Outline','Triple Bar','Double Ring','Pixel Matrix','Blade LED','Smoked Strip','Retro 80s Segmente','Durchgehende Lightbar','Triple Round','Slash LED','Brow & Rings','Chevron','Single Round','Twin Block'],cost:450,desc:'Leuchtmuster'},
+ headlight:{name:'Scheinwerfer',labels:['Serie','Segment LED','Warmgelb','Triple Beam','Dual Projektor','Pixel Array','L-DRL','Halo','Retro Rechteck','Durchgehendes Lichtband','Triple Projektor','Slash LED','Brow & Rings','Chevron','Klappscheinwerfer Rund','Klappscheinwerfer Dual','Infinity Mirror'],cost:450,desc:'17 Gehäuse- und Leuchtmuster mit passgenauen Optiken'},
+ taillight:{name:'Rücklichter',labels:['Serie','Segment LED','Outline','Triple Bar','Double Ring','Pixel Matrix','Blade LED','Smoked Strip','Retro 80s Segmente','Durchgehende Lightbar','Triple Round','Slash LED','Brow & Rings','Chevron','Single Round','Twin Block','Retro Blockraster','Infinity Mirror','Diagonalraster'],cost:450,desc:'Leuchtmuster'},
  rallyLights:{name:'Rallye-Scheinwerfer',labels:['Ohne','2 Rundscheinwerfer','4 Rallye-Spots','6 Rallye-Spots'],cost:550,desc:'Zusatzleuchten an der Front'},
  roofLights:{name:'Offroad-Dachleuchten',labels:['Ohne','4 Rundspots','Doppel-Lightbar','6 LED-Module'],cost:650,desc:'Dachträger mit Zusatzscheinwerfern'},
  popupMode:{name:'Klappstellung',labels:['Ausgeklappt','Eingeklappt'],cost:0,desc:'Nur bei Klappscheinwerfern · eingeklappt mit schmalem Fahrlicht'},
@@ -342,7 +342,26 @@ function partPrice(k,value){
  return tuning[k].cost
 }
 function costTotal(){return (profile.owned[shopModel]?0:models[shopModel].price)+Object.keys(tuning).reduce((a,k)=>a+partPrice(k,build[k]),0)}
+// Saves from before v116: cars that are no longer available are paid back in
+// full, including every part that was bought for them.
+function exchangeOldCars(){
+ if(profile.roster>=2)return 0;
+ let back=0;
+ models.forEach((m,i)=>{
+   if(!m.retired||!profile.owned[i])return;
+   back+=m.price;const parts=profile.unlocked?.[i]||{},stock=standard(i);
+   for(const k of Object.keys(tuning)){
+     const list=new Set([...(parts[k]||[]),profile.cars[i]?.[k]]);
+     for(const v of list)if(v!=null&&v!==stock[k]&&!(k==='neon'&&v===5)&&!(['wing','rearLip','splitter','kit'].includes(k)&&!v)&&!(upgradeKeys.includes(k)&&!v))back+=tuning[k].cost
+   }
+   profile.owned[i]=false
+ });
+ if(!profile.owned[profile.active])profile.active=0;
+ profile.credits+=back;profile.roster=2;profile.exchanged=back;saveGame();return back
+}
+exchangeOldCars();
 function setModel(i){
+ if(models[i]?.retired||!models[i])i=0;
  closeLiveSelect();shopModel=i;stickerSlot=0;paintStroke=null;paintCursor=null;build={...profile.cars[i],stickers:normalizeStickers(profile.cars[i].stickers),freePaint:normalizeFreePaint(profile.cars[i].freePaint)};if(shopTab===6)paintView();drawGarage();$('workbench').scrollTop=0;
 }
 function goGarage(showcase=false){
@@ -350,7 +369,8 @@ function goGarage(showcase=false){
  if(stage==='drive'||stage==='count'){lastStage=stage;stage='paused'}
  garageReturn=stage==='paused'?'drive':'home';
  stage='garage';showroomOnly=showcase;document.body.classList.toggle('showroomOnly',showcase);$('garageTitle').textContent=showcase?'Autoschau':'Garage';shopTab=0;garAngle=.82;garTilt=.257;
- switchScreen('garage');enableEngine();audioMix();setModel(profile.active)
+ switchScreen('garage');enableEngine();audioMix();setModel(profile.active);
+ if(profile.exchanged){tip('Alte Autos eingetauscht · +'+money(profile.exchanged)+' CR');profile.exchanged=0;saveGame()}
 }
 const paintKeys=['paint','paint2','paint3'],customKeys=['customPaint','customPaint2','customPaint3'];
 function designSelect(k){
@@ -531,7 +551,7 @@ function drawGarage(){
  if(garageReturn==='drive'&&player.id===i)Object.assign(garageView,{dirt:player.dirt||0,bodyWet:player.bodyWet||0,damage:player.damage||0,frontDamage:player.frontDamage||0,rearDamage:player.rearDamage||0,leftDamage:player.leftDamage||0,rightDamage:player.rightDamage||0,steerDamage:player.steerDamage||0});
  $('modelName').textContent=car.name;
  $('modelInfo').textContent=car.tag+'  /  '+car.drive+'  /  '+money(car.mass)+' kg';
- $('modelTabs').innerHTML=models.map((v,j)=>'<button data-model="'+j+'" class="'+(i===j?'selected':'')+'" aria-pressed="'+(i===j)+'"><span>'+v.name+'</span><small>'+ (profile.owned[j]?'Besitz':money(v.price)+' CR')+'</small></button>').join('');
+ $('modelTabs').innerHTML=garageCars.map(j=>[models[j],j]).map(([v,j])=>'<button data-model="'+j+'" class="'+(i===j?'selected':'')+'" aria-pressed="'+(i===j)+'"><span>'+v.name+'</span><small>'+ (profile.owned[j]?'Besitz':money(v.price)+' CR')+'</small></button>').join('');
  $('stats').innerHTML=[['Leistung',car.hp+' PS'],['Vmax',round(car.limit*3.6)+' km/h'],['Reifen',tuning.tyre.labels[build.tyre]]].map(([label,val])=>'<div><span>'+label+'</span><b>'+val+'</b></div>').join('');
  $('showroomInfo').hidden=!showroomOnly;$('partTabs').hidden=showroomOnly;$('parts').hidden=showroomOnly;$('garagePurchase').hidden=showroomOnly;
  if(showroomOnly){
@@ -637,7 +657,7 @@ function resetGameState(){
  player=spawn(pass.at(0));home();saveGame();tip(removed&&saveOK?'Spielstand zurückgesetzt.':'Spielstand im Arbeitsspeicher zurückgesetzt. Browser-Speicher nicht verfügbar.')
 }
 function togglePopupLights(){
- const t=profile.cars[player?.id];if(!t||t.headlight<14){tip('Nur mit montierten Klappscheinwerfern.');return}
+ const t=profile.cars[player?.id];if(!isPopupLamp(t)){tip('Nur mit montierten Klappscheinwerfern.');return}
  t.popupMode=t.popupMode===1?0:1;if(player.tune)player.tune.popupMode=t.popupMode;saveGame();note(t.popupMode?'Scheinwerfer eingeklappt':'Scheinwerfer ausgeklappt','Licht',1.7)
 }
 const menuActions={
@@ -647,7 +667,7 @@ const menuActions={
  retryGraphics:()=>retryGraphics(),graphicsSafety:()=>{toggleGraphicsSafety();if(dialogs.at(-1)==='settings')settingsPanel()},
  manualShift:()=>{profile.manualShift=!profile.manualShift;if(player){player.manualGear=null;player.shiftRequest=0;player.shiftCut=0}},gearUp:()=>{if(isPlaying())queueGearShift(player,1)},gearDown:()=>{if(isPlaying())queueGearShift(player,-1)},
  signalLeft:()=>toggleSignal(-1),signalRight:()=>toggleSignal(1),signalHazard:()=>toggleSignal(2),
- showroom:()=>withRenderer(()=>goGarage(true)),showroomPrev:()=>setModel(wrap(shopModel-1,models.length)),showroomNext:()=>setModel(wrap(shopModel+1,models.length)),
+ showroom:()=>withRenderer(()=>goGarage(true)),showroomPrev:()=>setModel(garageCars[wrap(garageCars.indexOf(shopModel)-1,garageCars.length)]),showroomNext:()=>setModel(garageCars[wrap(garageCars.indexOf(shopModel)+1,garageCars.length)]),
  showroomTune:()=>{showroomOnly=false;document.body.classList.remove('showroomOnly');$('garageTitle').textContent='Garage';drawGarage();},
  reportDeleteAll:()=>{if(worldReports.length)dialog('reportDeleteAll')},reportConfirmDeleteAll:()=>{if(dialogs.at(-1)!=='reportDeleteAll')return;const ok=clearAllWorldReports();if(ok)reportDraft=null;closePanel();tip(ok?'Alle Weltmeldungen gelöscht.':'Löschen nicht möglich · Meldungen erhalten.')},
  reportHere:()=>beginReport(),reports:()=>dialog('reports'),reportSave:saveReportPanel,reportExport:()=>dialog('reportExport'),reportDownload:downloadReports,reportDelete:()=>dialog('reportDelete'),reportConfirmDelete:()=>{if(!reportDraft)return;worldReports=worldReports.filter(r=>r.id!==reportDraft.id);const ok=persistWorldReports();reportDraft=null;dialogs.pop();closePanel();tip(ok?'Meldung gelöscht.':'Meldung nur im Arbeitsspeicher gelöscht.')},

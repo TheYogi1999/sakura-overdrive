@@ -1245,6 +1245,7 @@ void main(){
    base*=1.+(luminance(albedoDetail(q*vec2(.44,.18),vec2(1.,1.),detail))-.5)*detail*.75;N=reliefWall(N,wood,.58*detail);N=photoNormal(N,q*vec2(.44,.18),vec2(1.,1.),detail,.48,1.);
  }else if(mat==5.)base=mix(base,vec3(.76,.84,.89),winter*smoothstep(.08,.9,N.y));
  else if(mat==6.)glow+=base*(.20+night*1.22+dusk*.28+uStudio*.30);
+ else if(mat==122.){shine=.30;specPower=34.;} // satin aircraft paint
  else if(mat==120.)glow+=base*1.05; // workshop tubes, lit all day
  else if(mat==121.)glow+=base*(.30+.22*night); // walls lit by them
  else if(mat==7.)glow+=base*(.13+night*.78+dusk*.20+uStudio*.22);
@@ -1312,6 +1313,21 @@ void main(){
    float led=.76+.24*noise(vPanel.xy*95.);
    base*=.86;glow+=base*led*(.28+.66*night+.36*uStudio+uBrake*1.51);
    shine=.19;specPower=62.;
+ }else if(mat==123.){
+   // Infinity mirror: lit frames between two mirrors, repeated into the depth.
+   // vPanel-like data: uv = position in metres, vCol = half width, half height, rear flag.
+   vec3 T=normalize(cross(vec3(0.,1.,0.),N)),B=cross(N,T);vec2 look=vec2(dot(V,T),dot(V,B))/max(.28,dot(N,V)),size=vCol.xy;
+   float sum=0.,soft=.0016+.00075*length(vWorld-uEye),fade=1.;
+   for(int i=1;i<9;i++){
+     float k=float(i);vec2 q=(uv-look*k*.030)/(1.-k*.088),a=abs(q)-size+.022;
+     float d=abs(length(max(a,0.))+min(max(a.x,a.y),0.)-.022);
+     fade*=.80;sum+=fade*(1.-smoothstep(.0035,.0035+soft,d))*step(-size.x-.01,uv.x-look.x*k*.030);
+   }
+   float glassTint=uLampTune.z,back=step(.5,vCol.b);
+   vec3 tint=glassTint<.5?vec3(.78,.93,1.):glassTint<1.5?vec3(.55,.62,.72):glassTint<2.5?vec3(1.,.66,.24):glassTint<3.5?vec3(.42,.74,1.):vec3(.78,.42,1.);
+   base=vec3(.012,.016,.021);
+   glow+=mix(tint*(.85+max(night,uWeather.w)*.95)*(.62+.36*uLampTune.w),vec3(1.,.10,.13)*(.58+.62*night+uBrake*1.25),back)*sum;
+   shine=.55;specPower=120.;
  }else if(mat==12.){
    float pattern=uLampTune.x;vec3 tint=pattern<.5?vec3(1.):pattern<1.5?vec3(.65,.86,1.):pattern<2.5?vec3(1.,.78,.36):vec3(.83,.93,1.);
    float led=uVehicle>.5?1.:pattern>6.5?.18+.82*(1.-smoothstep(.06,.17,abs(length(uv-.5)-.31))):pattern>5.5?.24+.76*max(step(.77,uv.y),step(.83,uv.x)):pattern>4.5?.25+.75*step(.28,fract(uv.x*7.))*step(.2,fract(uv.y*3.)):pattern>2.5?.28+.72*step(.30,fract(uv.x*4.)):1.;
@@ -1681,7 +1697,7 @@ void main(){
    if(wet>.04){shine=min(.90,shine+wet*.13);pbrRough=mix(pbrRough,max(.085,pbrRough*.72),wet*.69);}
    if(mat==9.)base=mix(base,vec3(.25,.27,.28),smoothstep(.54,.96,impactZone)*.62);
  }
- if(uDamage>.01&&(mat==11.||mat==12.||mat==22.)){
+ if(uDamage>.01&&(mat==11.||mat==12.||mat==22.||mat==123.)){
    float lampZone=max(vPanel.z<0.?uDamageZones.x:uDamageZones.y,(vPanel.x<0.?uDamageZones.z:uDamageZones.w)*.72);
    glow*=1.-.95*smoothstep(.28,1.,lampZone);
  }
@@ -2847,7 +2863,7 @@ function policeBeaconPulse(side,at=wall){
  return .14+.86*smooth(-.12,.12,sin(at*13)*side)
 }
 function policeBeaconAnchor(v,side,frame=vehicleBodyFrame(v)){
- const local=v.heavyPolice?[.39*side,2.18,.18]:[.36*side,(v.body?.roof??1.35)+.20,.2];
+ const local=v.carrier?[.72*side,2.38,-1.02]:v.armoredTruck?[.44*side,2.66,-.38]:v.heavyPolice?[.39*side,2.18,.18]:[.36*side,(v.body?.roof??1.35)+.20,.2];
  return vehicleAnchor(v,local,frame)
 }
 function policeBeaconSelection(hero,cam,budget,dark,at=wall){

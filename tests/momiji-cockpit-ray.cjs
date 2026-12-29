@@ -4,7 +4,7 @@ const run=s=>vm.runInContext(s,env);
 for(const f of ['sim','race','replay','graphics','landscape','vehicles','camera','tracks','foliage','litter'])run(fs.readFileSync(path.join(__dirname,'../dist',f+'.js'),'utf8'));
 run(`
 layoutWorld();newEvent(0);
-assert.equal(models.length,14);assert.equal(profile.cars.length,14);
+assert.equal(models.length,19);assert.equal(profile.cars.length,19);
 assert.equal(models[9].name,'Shiden GTR');assert.equal(standard(9).customPaint,'#c7d0db');assert.equal(standard(9).customPaint2,'#145cba');
 assert.equal(profile.rayTracing,false);
 profile.quality=2;stage='drive';cameraMode=3;

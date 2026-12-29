@@ -17,7 +17,8 @@ run(`
  for(let l=4;l<=6;l++)assert(total(l,false)>total(l-1,false));
  for(let l=5;l<=6;l++)assert(total(l,true)>total(l-1,true));
  assert.equal(roadblockClass(3,0,-1),2);assert.equal(roadblockClass(4,0,1),3);
- assert.equal(roadblockClass(6,0,-1),5);assert.equal(roadblockClass(6,0,1),5);
+ // v114: one armoured truck per side road, the second one does not fit next to it.
+ assert.equal(roadblockClass(6,0,-1),5);assert.equal(roadblockClass(6,0,1),7);
  assert(makeCop(player,roadblockClass(6,1,1)).offroadPolice);
  const oldHidden=policeSpawnHidden;policeSpawnHidden=()=>true;
  for(let level=3;level<=6;level++){

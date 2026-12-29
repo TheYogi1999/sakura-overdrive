@@ -81,7 +81,7 @@ function readWorldReports(){try{const list=JSON.parse(localStorage.getItem(REPOR
 let worldReports=readWorldReports(),reportSequence=0;
 function makeReportDraft(p,source='Fahrzeug'){
  const x=clamp(p.x,-WEDGE,WEDGE),z=clamp(p.z,-WEDGE,WEDGE),n=nearest(x,z);
- return {id:'r-'+Date.now().toString(36)+'-'+(++reportSequence).toString(36),x,z,y:Number.isFinite(p.y)?p.y:driveHeight(x,z),heading:p.a||0,district:zone(x,z),road:n.r?.title||'',roadDistance:round(n.d||0),source,conditions:currentWorldStatus(),car:models[player.id]?.name||'',created:new Date().toISOString(),version:112,category:REPORT_CATEGORIES[0],radius:30,comment:''}
+ return {id:'r-'+Date.now().toString(36)+'-'+(++reportSequence).toString(36),x,z,y:Number.isFinite(p.y)?p.y:driveHeight(x,z),heading:p.a||0,district:zone(x,z),road:n.r?.title||'',roadDistance:round(n.d||0),source,conditions:currentWorldStatus(),car:models[player.id]?.name||'',created:new Date().toISOString(),version:117,category:REPORT_CATEGORIES[0],radius:30,comment:''}
 }
 function persistWorldReports(){try{localStorage.setItem(REPORT_KEY,JSON.stringify(worldReports));return true}catch(e){return false}}
 function clearAllWorldReports(){
@@ -104,7 +104,7 @@ function storeWorldReport(draft,comment,category,radius){
  const i=worldReports.findIndex(o=>o.id===r.id);if(i>=0)worldReports[i]=r;else if(worldReports.length<150)worldReports.push(r);else return null;
  return {report:r,persisted:persistWorldReports()};
 }
-function exportWorldReports(){return JSON.stringify({game:'Sakura Overdrive',schema:1,version:112,coordinateSystem:'Spielwelt, X/Z in Metern; Y Höhe',reports:worldReports},null,2)}
+function exportWorldReports(){return JSON.stringify({game:'Sakura Overdrive',schema:1,version:117,coordinateSystem:'Spielwelt, X/Z in Metern; Y Höhe',reports:worldReports},null,2)}
 function worldSelection(k){
  if(k==='weather')return selectedWeather();
  if(k==='season')return profile.autoSeason?0:1+selectedSeason();
@@ -375,7 +375,7 @@ function newEvent(index,zoneIndex=0){
  if(index===0){race.nextStreet=elapsedSim+95+50*abs(sin(elapsedSim+.54));if(profile.traffic!==false)trafficSpawn();patrolSpawn()}
  if(isCircuitRace(index))for(let i=0;i<3;i++) {
    let s=8+i*8, lane=(i%2===0?1:-1)*2.45;
-   let o=spawn(p.at(s,lane),[1,2,0][i]);Object.assign(o,{s,lane,pace:1+i*.082,finished:false,paint:[2,3,1][i]});opponents.push(o)
+   let o=spawn(p.at(s,lane),[14,17,18][i]);Object.assign(o,{s,lane,pace:1+i*.082,finished:false,paint:[2,3,1][i]});opponents.push(o)
  }
  if(index===4){
    race.wanted=2;race.amnesty=0;markSeen(race,player);
@@ -435,9 +435,10 @@ function updateRivals(dt){
 // police vehicle. Debounce overlapping contact circles to avoid double hits.
 const COP_DURABILITY=118;
 const heatCopCap=level=>[0,3,4,6,8,11,14][clamp(level,0,6)]||2;
-const policeClasses=[{name:'Patrouille',id:1,hp:136,cap:1},{name:'Interceptor',id:2,hp:156,cap:1.15},{name:'Straßensperre',id:4,hp:195,cap:.95},{name:'Schwerer Einsatz-SUV',id:4,hp:460,cap:1.05},{name:'Landpatrouille Pickup',id:4,hp:300,cap:.98},{name:'Gepanzerter Einsatzwagen',id:4,hp:610,cap:.92},{name:'Gelände-Spezialeinheit',id:4,hp:390,cap:1.06},{name:'Schwerer Rammschutz-Pickup',id:4,hp:535,cap:1.02},{name:'Autobahnpolizei',id:9,hp:205,cap:1.15}];
+const policeClasses=[{name:'Patrouille',id:1,hp:136,cap:1},{name:'Interceptor',id:2,hp:156,cap:1.15},{name:'Straßensperre',id:4,hp:195,cap:.95},{name:'Schwerer Einsatz-SUV',id:4,hp:460,cap:1.05},{name:'Landpatrouille Pickup',id:4,hp:300,cap:.98},{name:'Gepanzerter SWAT-Truck',id:4,hp:720,cap:.92},{name:'Gelände-Spezialeinheit',id:4,hp:390,cap:1.06},{name:'Schwerer Rammschutz-Pickup',id:4,hp:535,cap:1.02},{name:'Autobahnpolizei',id:9,hp:205,cap:1.15},{name:'Polizei-Radpanzer',id:4,hp:980,cap:.80}];
 // First wanted level at which each class may be sent out or join a roadblock.
-const policeClassLevel=Object.freeze([1,3,3,4,1,6,3,5,3]);
+const policeClassLevel=Object.freeze([1,3,3,4,1,5,3,5,3,6]);
+const POLICE_CARRIER=9; // six wheels, unarmed
 const HIGHWAY_POLICE=8,HIGHWAY_POLICE_SPEED=300/3.6;
 function makeCop(p,kind=0){
  const c=policeClasses[kind],t={...standard(c.id),engine:kind?2:1,brakes:1,driveTrain:1,neon:5,tyre:kind===4||kind===6||kind===7?1:standard(c.id).tyre},o=spawn(p,c.id,t);
@@ -447,7 +448,10 @@ function makeCop(p,kind=0){
    // Sports car with a 300 km/h top speed. It has to build that speed up
    // through drive() like every other vehicle.
    Object.assign(spec,{limit:HIGHWAY_POLICE_SPEED+.9,acc:11.6,grip:1.34,balance:.80,mass:1620});o.highwayPolice=true
- }else if(kind>=3){Object.assign(o.spec,{mass:[0,0,0,3300,2650,4050,2820,3620][kind],base:2.96,limit:(kind===5?61:kind===6?70:68)*roadPerformance.speed,acc:(kind===5?9.5:kind===6?11.8:11.2)*roadPerformance.acceleration,grip:kind===6?1.32:1.23,hp:kind===5?560:kind===7?540:465,turn:kind===5?.86:kind===6?1.09:.96});o.heavyPolice=true;o.offroadPolice=kind===4||kind===6||kind===7;o.spec.offroadPolice=o.offroadPolice;t.wing=0;t.kit=0;t.rim=10}
+ }else if(kind===POLICE_CARRIER){
+   Object.assign(spec,{mass:8600,base:3.4,limit:46*roadPerformance.speed,acc:8.2*roadPerformance.acceleration,grip:1.25,hp:620,turn:.80,offroadPolice:true});
+   o.heavyPolice=o.offroadPolice=o.carrier=true;Object.assign(o,{bodyRadius:1.20,bodyAxle:1.72,bodyReach:1.75});t.wing=0;t.kit=0;t.rim=10
+ }else if(kind>=3){Object.assign(o.spec,{mass:[0,0,0,3300,2650,5600,2820,3620][kind],base:2.96,limit:(kind===5?61:kind===6?70:68)*roadPerformance.speed,acc:(kind===5?9.5:kind===6?11.8:11.2)*roadPerformance.acceleration,grip:kind===6?1.32:1.23,hp:kind===5?560:kind===7?540:465,turn:kind===5?.86:kind===6?1.09:.96});o.heavyPolice=true;if(kind===5){o.armoredTruck=true;Object.assign(o,{bodyRadius:1.17,bodyAxle:1.55,bodyReach:1.62})}o.offroadPolice=kind===4||kind===6||kind===7;o.spec.offroadPolice=o.offroadPolice;t.wing=0;t.kit=0;t.rim=10}
  return Object.assign(o,{police:true,copClass:kind,tune:t,integrity:c.hp,maxIntegrity:c.hp,damage:0,stuck:0,memory:0,paint:0});
 }
 // Spawn only beyond the immediate camera frustum or behind actual occluders.
@@ -491,7 +495,7 @@ function roadblockCrossings(r,v){
 // Escalating fictional vehicle mix. Keep the two-unit spawn budget and
 // hidden placement rules unchanged so barriers remain avoidable.
 const roadblockClasses=Object.freeze({
- paved:Object.freeze([null,null,null,[2,2],[2,3],[3,7],[5,5]]),
+ paved:Object.freeze([null,null,null,[2,2],[2,3],[3,7],[5,7]]),
  gravel:Object.freeze([null,null,null,null,[4,6],[6,7],[7,7]])
 });
 function roadblockClass(level,ground,side){
@@ -534,10 +538,12 @@ function motorwayBlockPlan(level,width,dir=1,rng=Math.random){
  const lead=floor(rng()*count);
  // One of four cars stands almost lengthwise and leaves room for a barrier.
  const slim=count===4?(lead+1+floor(rng()*3))%4:-1;
+ // At most one armoured truck per block: two of them do not fit side by side.
+ let truck=false;const single=k=>k!==5?k:truck?3:(truck=true,5);
  return {formation,cars:lats.map((lat,i)=>({lat,
    along:formation==='versetzt'?(i%2?4.6:-4.6):formation==='keil'?dir*(1-abs(lat)/edge)*-6.5:formation==='frei'?mix(-3.2,3.2,rng()):mix(-.8,.8,rng()),
    turn:(i===slim?(rng()<.5?.3:-.3):PI/2)+(rng()<.5?PI:0)+mix(-.42,.42,rng())*(formation==='linie'||i===slim?.3:1),
-   kind:i===lead?pick(best):pick(allowed)}))}
+   kind:single(i===lead?pick(best):pick(allowed))}))}
 }
 function barricadeTick(){
  if(!policeBarricades.length)return;
@@ -604,7 +610,7 @@ function roadblockTick(dt){
 
 // Pursuit record: real-time clock, disabled police cars and a bounty that
 // grows with every offence. Points only; the escape payout is unchanged.
-const wreckBounty=Object.freeze([1500,2500,3000,6000,4000,12000,5000,9000,8000]);
+const wreckBounty=Object.freeze([1500,2500,3000,6000,4000,12000,5000,9000,8000,18000]);
 function pursuitStats(){
  const r=race;if(!r||r.index!==0||!r.wanted)return null;
  return r.pursuit??={time:0,wrecks:0,bounty:500,crimes:{},flash:'',flashAt:-99}
@@ -646,7 +652,7 @@ function policeReady(o){return !!o.police&&!o.wreck&&!o.finished}
 // Strong off-centre impacts inject angular momentum into the entire wreck.
 function policeFlipImpact(o,h){
  const lateral=h.nx*cos(o.a)+h.nz*sin(o.a);
- if(o.heavyPolice)return abs(lateral)>.72&&h.impact>=(o.copClass===5?39:32);
+ if(o.heavyPolice)return abs(lateral)>.72&&h.impact>=(o.carrier?50:o.copClass===5?39:32);
  const extra=o.copClass==null?0:4;
  return h.impact>=31+extra||h.impact>=16.5+extra&&abs(lateral)>.55
 }
@@ -767,7 +773,7 @@ function moveWrecks(dt){
 // capsule samples are gathered before applying an impulse, preventing
 // four separate pushes or double damage from the same physical collision.
 function truckContactSamples(v){
- if(!v.truck){const w=clamp(vehicleShape(v.id,v.tune||standard(v.id)).width-.05,.78,1.19),l=models[v.id].base*.43;return [-l,0,l].map(d=>({x:v.x+sin(v.a)*d,z:v.z-cos(v.a)*d,y:v.y+.65,r:w}))}
+ if(!v.truck){const w=v.bodyRadius?v.bodyRadius:clamp(vehicleShape(v.id,v.tune||standard(v.id)).width-.05,.78,1.19),l=v.bodyReach?v.bodyReach:models[v.id].base*.43;return [-l,0,l].map(d=>({x:v.x+sin(v.a)*d,z:v.z-cos(v.a)*d,y:v.y+.65,r:w}))}
  const parts=[{pose:v.truckPose||tractorPose(v),zs:[-1.6,0,1.6],r:1.16},...(v.trailer?[{pose:v.trailer,zs:[-4.3,-2.1,0,2.1,4.3],r:1.28}]:[])];
  return parts.flatMap(q=>q.zs.map(z=>({...truckPoint(q.pose,0,q.pose===v.trailer?1.7:1.15,z),r:q.r})))
 }
@@ -788,8 +794,8 @@ function truckVehicleContact(a,b){
 }
 function vehicleContact(a,b){
  if(a.truck||b.truck)return truckVehicleContact(a,b);
- if(abs(a.y-b.y)>1.55||dist2(a,b)>5.7)return null;
- const shape=v=>v.heavyPolice?{r:1.10,l:1.38}:{r:clamp(vehicleShape(v.id,v.tune||standard(v.id)).width-.05,.78,1.19),l:models[v.id].base*.43};
+ if(abs(a.y-b.y)>1.55||dist2(a,b)>5.8)return null;
+ const shape=v=>v.bodyRadius?{r:v.bodyRadius,l:v.bodyReach}:v.heavyPolice?{r:1.10,l:1.38}:{r:clamp(vehicleShape(v.id,v.tune||standard(v.id)).width-.05,.78,1.19),l:models[v.id].base*.43};
  const A=shape(a),B=shape(b),m=a.spec?.mass||1400,n=b.spec?.mass||1400;let hit=null;
  for(const i of [-A.l,0,A.l])for(const j of [-B.l,0,B.l]){
    const x=a.x+sin(a.a)*i-b.x-sin(b.a)*j,z=a.z-cos(a.a)*i-b.z+cos(b.a)*j,d=hypot(x,z),depth=A.r+B.r-d;
@@ -1646,7 +1652,7 @@ function spawnStreetRace(force=false){
  const seed=(floor(elapsedSim*37)+trafficSerial*13+7)>>>0,rand=rng(seed),racers=[];
  for(let j=0;j<2;j++){
    const car=makeTraffic(r,r.closed?wrap(s-j*9*dir,r.length):clamp(s-j*9*dir,2,r.length-2),dir,trafficSerial++);
-   const id=[0,2,6,9,7][floor(rand()*5)],tune={...standard(id),paint:[1,3,2,5,4][floor(rand()*5)],kit:3+floor(rand()*10),wing:1+floor(rand()*9),rim:2+floor(rand()*17),engine:2,turbo:2,neon:floor(rand()*5),finish:2,livery:2+floor(rand()*9)};
+   const id=[0,14,16,17,18][floor(rand()*5)],tune={...standard(id),paint:[1,3,2,5,4][floor(rand()*5)],kit:3+floor(rand()*10),wing:1+floor(rand()*9),rim:2+floor(rand()*17),engine:2,turbo:2,neon:floor(rand()*5),finish:2,livery:2+floor(rand()*9)};
    car.id=id;car.tune=tune;car.spec=spec(id,tune);car.paint=tune.paint;car.streetRacer=true;car.goal=car.pace;car.streetDistance=0;car.pace=(48+j*5+rand()*8)*roadPerformance.speed;car.speed=28+j*2;car.raceOffset=0;car.raceLane=j===1?-min(3.3,max(0,r.width-laneBase(r)-1.25)):0;car.truck=false;car.trailer=null;
    car.vx=sin(car.a)*car.speed;car.vz=-cos(car.a)*car.speed;racers.push(car);opponents.push(car)
  }
@@ -2179,10 +2185,11 @@ function reinforcements(){
  if(!known)return;
  const pursuing=active.filter(o=>!o.roadblock);
  const needHeavy=r.wanted>=5&&pursuing.filter(o=>o.heavyPolice&&!o.offroadPolice).length<(r.wanted>=6?4:2);
- const needArmor=r.wanted>=6&&!pursuing.some(o=>o.copClass===5);
+ const needArmor=r.wanted>=5&&pursuing.filter(o=>o.copClass===5).length<(r.wanted>=6?2:1);
+ const needCarrier=r.wanted>=6&&!pursuing.some(o=>o.carrier);
  const needOffroad=r.wanted>=3&&(known.ground!==0||districtAt(known.x,known.z).speed>=30)&&pursuing.filter(o=>o.offroadPolice).length<(r.wanted>=5?3:2);
- const kindFor=p=>needOffroad?6:needArmor?5:needHeavy?3:r.wanted>=6?(pursuing.length%3===0?7:1):r.wanted>=5?(pursuing.length%3===0?3:1):r.wanted>=3?1:districtAt(p.x,p.z).speed>=30&&r.wanted<=2?4:0;
- const add=(p)=>{const o=makeCop(p,kindFor(p));opponents.push(o);if(o.offroadPolice&&r.wanted>=3&&typeof policeRadioEvent==='function')policeRadioEvent('offroadUnit',{unit:o});return o};
+ const kindFor=p=>needOffroad?6:needCarrier?POLICE_CARRIER:needArmor?5:needHeavy?3:r.wanted>=6?(pursuing.length%3===0?7:1):r.wanted>=5?(pursuing.length%3===0?3:1):r.wanted>=3?1:districtAt(p.x,p.z).speed>=30&&r.wanted<=2?4:0;
+ const add=(p)=>{const o=makeCop(p,kindFor(p));opponents.push(o);if(o.carrier)note('Radpanzer im Einsatz','langsam, aber sehr schwer',2);if(o.offroadPolice&&r.wanted>=3&&typeof policeRadioEvent==='function')policeRadioEvent('offroadUnit',{unit:o});return o};
  if(pursuing.length>=heatCopCap(r.wanted))return;
  const ram=incomingRules(r.wanted);
  if(ram&&active.filter(o=>o.incomingAttack).length<ram.limit&&elapsedSim-(r.incomingAt??-99)>ram.every&&spawnIncomingSUV(r,v,active))return;

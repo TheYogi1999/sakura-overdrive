@@ -225,15 +225,15 @@ for(const fallback of [false,true]){
 
  click('pause');click('garage');step();test('stage','garage');
  click({tab:'1'});assert(els.parts.content.includes('Felgendesign'));assert(els.parts.content.includes('Felgenmaterial'));selectPart('rim',19);test('build.rim',19);selectPart('rimFinish',7);test('build.rimFinish',7);
- click({model:'5'});step();test('garageView.id',5);test('garageView.tune.finish',2);click({model:'6'});step();test('garageView.id',6);click({model:'4'});step();click({tab:'3'});click({part:'hood',value:'2'});step();click({part:'splitter',value:'2'});selectPart('exhaust',4);step();test('build.exhaust',4);selectPart('exhaust',2);step();
- test('garageView.id',4);test('build.hood',2);test('build.splitter',2);test('costTotal()>profile.credits',true);
- click({model:'3'});step();click({tab:'2'});click({part:'finish',value:'3'});step();test('garageView.tune.finish',3);
- click({model:'1'});step();click({tab:'2'});click({part:'paint',value:'3'});step();test('costTotal()',6750);const beforePurchase=run('profile.credits');click('buy');
- test('profile.active',1);test('profile.credits',beforePurchase-6750);test('profile.cars[1].paint',3);
+ click({model:'15'});step();test('garageView.id',15);test('garageView.tune.finish',2);click({model:'16'});step();test('garageView.id',16);click({model:'17'});step();click({tab:'3'});click({part:'hood',value:'2'});step();click({part:'splitter',value:'2'});selectPart('exhaust',4);step();test('build.exhaust',4);selectPart('exhaust',2);step();
+ test('garageView.id',17);test('build.hood',2);test('build.splitter',2);test('costTotal()>profile.credits',true);
+ click({model:'16'});step();click({tab:'2'});click({part:'finish',value:'3'});step();test('garageView.tune.finish',3);
+ click({model:'15'});step();click({tab:'2'});click({part:'paint',value:'3'});step();test('costTotal()',6550);const beforePurchase=run('profile.credits');click('buy');
+ test('profile.active',15);test('profile.credits',beforePurchase-6550);test('profile.cars[15].paint',3);
  click({part:'paint',value:'2'});click('buy');click({part:'paint',value:'3'});test('costTotal()',0);click('buy');
- click({tab:'0'});click({part:'engine',value:'1'});click('buy');test('profile.credits',beforePurchase-8000);test('profile.cars[1].engine',1);
- click({part:'engine',value:'3'});click('buy');test('profile.credits',beforePurchase-8000);test('profile.cars[1].engine',1);
- click({model:'1'});click({tab:'2'});assert(els.parts.content.includes('Sekundärfarbe 1'));assert(els.parts.content.includes('Sekundärfarbe 2'));assert(els.parts.content.includes('data-custom-color="customPaint3"'));
+ click({tab:'0'});click({part:'engine',value:'1'});click('buy');test('profile.credits',beforePurchase-8150);test('profile.cars[15].engine',1);
+ click({part:'engine',value:'3'});click('buy');test('profile.credits',beforePurchase-8150);test('profile.cars[15].engine',1);
+ click({model:'15'});click({tab:'2'});assert(els.parts.content.includes('Sekundärfarbe 1'));assert(els.parts.content.includes('Sekundärfarbe 2'));assert(els.parts.content.includes('data-custom-color="customPaint3"'));
  assert(els.parts.content.indexOf('data-part-select="livery"')<els.parts.content.indexOf('data-part-select="paint"'));
  assert.equal((els.parts.content.match(/<select/g)||[]).length,8);
  selectPart('livery',1);test('build.livery',1);assert(els.parts.content.includes('Automatisch · Folierung'));test("paintHex(build,1)!==paintHex(build)",true);selectPart('livery',0);
@@ -246,7 +246,7 @@ for(const fallback of [false,true]){
  pads.push(rawPad);rawPad.buttons[15]={pressed:true,value:1};step();test('gamepadPresent',true);test('build.paint2',1);
  rawPad.buttons[15]={pressed:false,value:0};step();pads.length=0;els.garage.menuItems=[];els.parts.menuItems=[];step();selectPart('paint2',0);
 
- selectPart('paint2',3);selectPart('finish3',2);test('costTotal()',400);
+ selectPart('paint2',3);selectPart('finish3',2);test('build.neon',1);test('costTotal()',800);
  run("adjustGarageValue('customPaint','#355fae');adjustGarageValue('customPaint2','#ffaf2a');adjustGarageValue('customPaint3','#0aeba1')");
  click({tab:'5'});assert(els.parts.content.includes('data-sticker-edit="kind"'));run("editSticker('kind',1);editSticker('x',40);editSticker('rotation',70);editSticker('color','#ff00de')");test('build.stickers[0].x',40);click({tab:'4'});assert(els.parts.content.includes('data-tune-range="bodyWidth"'));assert(els.parts.content.includes('data-tune-range="exhaustLength"'));
  run("adjustGarageValue('bodyWidth',108);adjustGarageValue('wheelSize',104);adjustGarageValue('rideHeight',5)");
@@ -262,9 +262,9 @@ for(const fallback of [false,true]){
  test('build.freePaint[1].layer',2);test('build.freePaint[1].stamp',3);click('paintClear');test('build.freePaint.length',1);
  layerSelect.value='0';events.change({target:layerSelect});stampSelect.value='0';events.change({target:stampSelect});
  step();test('garageView.tune.bodyWidth',108);test("paintHex(garageView.tune,2)",'#0aeba1');click('buy');
- test('profile.cars[1].freePaint.length',1);test('profile.cars[1].bodyWidth',108);test('profile.cars[1].stickers[0].kind',1);test('profile.cars[1].stickers[0].rotation',70);test('profile.cars[1].finish3',2);test("paintHex(profile.cars[1],1)",'#ffaf2a');
+ test('profile.cars[15].freePaint.length',1);test('profile.cars[15].bodyWidth',108);test('profile.cars[15].stickers[0].kind',1);test('profile.cars[15].stickers[0].rotation',70);test('profile.cars[15].finish3',2);test("paintHex(profile.cars[15],1)",'#ffaf2a');
 
- click('back');step();test('stage','drive');test('player.id',1);test('player.spec.hp',332);
+ click('back');step();test('stage','drive');test('player.id',15);test('player.spec.hp>models[15].hp',true);test('player.spec.hp===spec(15).hp',true);
  key('Escape');test('stage','paused');click('resume');key('KeyG');test('stage','garage');click('back');key('KeyR');step();
  for(let k=1;k<=4;k++){
    click('pause');click('home');click('events');click({event:k});step(2);test('stage','count');test('race.index',k);
@@ -273,7 +273,7 @@ for(const fallback of [false,true]){
  run('race.t=109.99');step();test('stage','result');click('restart');step();test('stage','count');key('Escape');click('home');test('stage','home');
  const activeBefore=run('profile.active'),creditBefore=run('profile.credits');
  click('showroom');step(4);test('showroomOnly',true);test('stage','garage');assert.equal(els.partTabs.hidden,true);assert.equal(els.garagePurchase.hidden,true);test('garageView.showroom',true);
- click('showroomNext');step();test('garageView.id',(activeBefore+1)%run('models.length'));test('profile.active',activeBefore);test('profile.credits',creditBefore);click('buy');test('profile.credits',creditBefore);click('back');test('stage','home');
+ click('showroomNext');step();test('garageView.id',run('garageCars[wrap(garageCars.indexOf('+activeBefore+')+1,garageCars.length)]'));test('profile.active',activeBefore);test('profile.credits',creditBefore);click('buy');test('profile.credits',creditBefore);click('back');test('stage','home');
  assert(store['sakura-garage-v3']);assert(!errors.length);
  store.unrelated='keep';store.sakuraBest='300';store['sakura-rally-ghost-v1']='old';
  click('settings');click('resetAllPrompt');assert(els.popBody.content.includes('endgültig löschen'));assert(store.sakuraBest);click('back');assert(store.sakuraBest);

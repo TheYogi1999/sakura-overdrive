@@ -3,7 +3,7 @@ const stored={};const env=vm.createContext({console,assert,resetFx(){},releaseKe
 const run=s=>vm.runInContext(s,env);for(const f of ['sim','race','replay','graphics','landscape','vehicles','camera'])run(fs.readFileSync(path.join(__dirname,'../dist',f+'.js'),'utf8'));
 run(`
 layoutWorld();
-assert(models.length===14);assert(profile.cars.length===14);
+assert(models.length===19);assert(profile.cars.length===19);
 let n=0;
 for (const ramp of ramps) {
  let p={x:ramp.x-sin(ramp.a)*31,z:ramp.z+cos(ramp.a)*31,a:ramp.a};

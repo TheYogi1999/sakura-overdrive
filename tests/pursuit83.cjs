@@ -9,7 +9,7 @@ for(const f of ['sim','race','replay','graphics','landscape','vehicles','camera'
 run(`
 layoutWorld();newEvent(0);stage='drive';profile.sound=true;race.wanted=6;race.amnesty=0;opponents=[];
 player=spawn(boulevard.at(145));markSeen(race,player);
-assert.equal(heatCopCap(6),14);assert.equal(policeClasses.length,9);
+assert.equal(heatCopCap(6),14);assert.equal(policeClasses.length,10);
 for(const kind of [3,5,6,7]){
  const o=makeCop({...player,a:0},kind);
  const frontal={impact:85,nx:0,nz:1};assert(!policeFlipImpact(o,frontal));

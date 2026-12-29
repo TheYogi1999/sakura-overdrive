@@ -36,7 +36,7 @@ const h=potholes[0];assert(potholeDepth(h.x,h.z)>.025);assert(potholeDepth(h.x+2
 assert(!tunnelAt(h.x,h.z)&&!stuntStrip(h.x,h.z));
 const pm=new Mesh();buildPotholes(pm,tileFor(h.x,h.z));assert(pm.data.some((v,i)=>i%12===9&&v===76));
 console.log('PASS accessible fuel stations and actual recharge; rural road potholes have physical depth and visible surfaces');
-assert.equal(models.length,14);
+assert.equal(models.length,19);
 assert.equal(tuneValue({frontWheelCamber:-6.5},'frontWheelCamber'),-6.5);
 assert.equal(tuneValue({rearWheelCamber:50},'rearWheelCamber'),6);
 let calls=[];
