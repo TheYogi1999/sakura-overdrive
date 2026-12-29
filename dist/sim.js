@@ -476,7 +476,7 @@ function guardViaduct(v,oldX,oldZ,oldY,dt=1/120){
  const before=(oldX-old.x)*cos(old.a)+(oldZ-old.z)*sin(old.a);
  const side=sign(before)||sign(lat)||1,nx=side*cos(a),nz=side*sin(a),fade=viaductWallFade(b,s,side);
  if(fade<.40)return null;
- const half=v.heavyPolice?1.08:v.id>=10?.69:.91,axle=v.heavyPolice?1.23:v.id>=10?.75:.97;
+ const half=v.armoredTruck?1.17:v.heavyPolice?1.08:v.id>=10?.69:.91,axle=v.armoredTruck?1.55:v.heavyPolice?1.23:v.id>=10?.75:.97;
  const radius=half+abs(sin(v.a-a))*axle;
  const inner=b.width-.48,outer=b.width;
  const wallY=bridgeDeckHeight(b,s,p.x+nx*outer,p.z+nz*outer)+(r.ground?.086:.122)+roadLift(r);
@@ -1950,11 +1950,11 @@ function drive(v,input,dt,snow=0){
    }
  }else {v.vy=(nextH-oldHeight)/dt;v.y=nextH}
 
- for(let j of v.heavyPolice?[-1.23,1.23]:v.id>=10?[-.75,.75]:[-.97,.97]){
+ for(let j of v.armoredTruck?[-1.55,0,1.55]:v.heavyPolice?[-1.23,1.23]:v.id>=10?[-.75,.75]:[-.97,.97]){
    let x=v.x+j*sin(v.a),z=v.z-j*cos(v.a);
    for(const obj of solidGrid.get(gridKey(x,z))||[]){
      if(guardedBridge&&obj.viaductWall===guardedBridge)continue;
-     const ox=v.x,oz=v.z;collide(v,x,z,v.heavyPolice?1.08:v.id>=10?.69:.91,obj);
+     const ox=v.x,oz=v.z;collide(v,x,z,v.armoredTruck?1.17:v.heavyPolice?1.08:v.id>=10?.69:.91,obj);
      x+=v.x-ox;z+=v.z-oz
    }
  }
