@@ -83,6 +83,6 @@ for(const f of ['sim','race','radio-catalog','radio-natural','radio-pursuit','ra
  assert(scheduled.every(x=>x[3]===run('identity.rate')));
  assert.equal(run('retry.regional'),false);assert.equal(run('retry.voiceIdentity===identity'),true);
  const html=fs.readFileSync(path.join(__dirname,'../dist/index.html'),'utf8');
- assert(html.indexOf('radio-motorway.js?v=100')>0&&html.indexOf('radio-motorway.js?v=100')<html.indexOf('police-radio.js?v=100'));
+ assert(html.indexOf('radio-motorway.js?v=')>0&&html.indexOf('radio-motorway.js?v=')<html.indexOf('police-radio.js?v='));
  console.log('PASS least-recently-used variants, exact road metadata, stable actors and rate, lost-visual filtering, lazy real asset paths and same-actor fallback');
 })().catch(e=>{console.error(e);process.exitCode=1});

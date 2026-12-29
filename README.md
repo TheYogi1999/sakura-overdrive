@@ -1,6 +1,6 @@
 # Sakura Overdrive
 
-**Japan-inspired open-world browser racing game · Version 100**
+**Japan-inspired open-world browser racing game · Version 101**
 
 [Play Sakura Overdrive](https://theyogi1999.github.io/sakura-overdrive/)
 
@@ -18,6 +18,15 @@ Open http://localhost:8080. Use a current browser with WebGL support. WebGPU is 
 
 ## Engine audio (v97)
 The player's engine uses five original generated motor characters (I4, boxer, I6, rotary, V8). Each mono PCM bank contains three seamless RPM loops. The V8 audition chosen by the user is used for the Shiden GTR and V8 swaps; other characters follow stock cars or motor swaps. The existing engine/load samples are retained quietly and serve as a fallback. Three active player voices are reused, banks are loaded only when needed, and the existing spatial NPC audio is unchanged. The offline loop preparation recipe is `tools/build-engine-banks97.py` (requires the original audition WAVs, NumPy and SciPy; no runtime dependency).
+
+## AIR ONE helicopter (v101)
+
+The redesigned patrol helicopter has an original faceted silver/navy airframe, geometric cockpit glazing, twin recessed-engine intakes, swept stabilizers, POLICE and AIR 01 markings, metal skids, a mechanical two-blade main rotor, and a hollow fenestron with a seven-blade tail fan. Existing pursuit logic, searchlight, sirens, radio actors and audio behavior are retained. The Canvas fallback has a matching simplified silhouette. Both rotors share explicit model-space anchors with their animation transforms; the body, main rotor and tail rotor remain cached GPU meshes (three draws per visible helicopter per pass).
+
+- Geometry and renderer entry point: `dist/vehicles.js` (`buildAirOneMeshes`, `renderHelicopter`).
+- Fallback: `dist/fallback.js`.
+- Regression: `node tests/air-one-model101.cjs`.
+- [Model preview](docs/air-one-preview.png) (offline render of the actual generated geometry, not an in-game screenshot).
 
 ## Development
 

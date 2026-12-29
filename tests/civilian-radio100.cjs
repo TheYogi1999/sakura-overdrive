@@ -109,6 +109,6 @@ for(const f of ['sim','race','radio-catalog','radio-natural','radio-pursuit','ra
    RADIO_CIVILIAN.speakers['Traffic Control']=saved;
  `);
  const html=fs.readFileSync(path.join(__dirname,'../dist/index.html'),'utf8');
- assert(html.indexOf('radio-civilian.js?v=100')>0&&html.indexOf('radio-civilian.js?v=100')<html.indexOf('police-radio.js?v=100'));
+ assert(html.indexOf('radio-civilian.js?v=')>0&&html.indexOf('radio-civilian.js?v=')<html.indexOf('police-radio.js?v='));
  console.log('PASS direct civilian contacts, threshold/debounce, patrol/air/hidden witnesses, two exclusive new actors, no legacy line borrowing, classic/natural setting lock, independent variants, missing-bank silence and existing queue');
 })().catch(e=>{console.error(e);process.exitCode=1});
