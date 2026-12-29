@@ -839,8 +839,8 @@ body.photoMode #benchmarkHud{display:none!important}
 #graphicsRecovery:not([hidden]){position:fixed;z-index:50;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;max-width:94vw;padding:8px 12px;color:#fff;background:#1a1824ed;border:1px solid #f1bc79;border-radius:10px;font-size:12px;box-shadow:0 4px 20px #0008}#graphicsRecovery button{font:inherit;color:#191722;background:#f1bc79;border:0;border-radius:6px;padding:7px 10px;white-space:nowrap;cursor:pointer}
 
 /* v62: editable Japanese-style number plate in the garage */
-.designPanel input[data-plate-text]{width:100%;min-width:0;box-sizing:border-box;min-height:40px;border:1px solid #ffffff30;border-radius:6px;background:#080d1be8;color:#f2f3ff;font:700 .9rem Inter,sans-serif;letter-spacing:.12em;padding:8px 10px;text-transform:uppercase}
-.designPanel input[data-plate-text]:focus{outline:2px solid #67d9ef;outline-offset:2px}
+.designPanel input[data-plate-text],.designPanel input[data-tyre-custom]{width:100%;min-width:0;box-sizing:border-box;min-height:40px;border:1px solid #ffffff30;border-radius:6px;background:#080d1be8;color:#f2f3ff;font:700 .9rem Inter,sans-serif;letter-spacing:.12em;padding:8px 10px;text-transform:uppercase}
+.designPanel input[data-plate-text]:focus,.designPanel input[data-tyre-custom]:focus{outline:2px solid #67d9ef;outline-offset:2px}
 
 /* Live graphics workspace: original render canvas, untouched by modal
    opacity/backdrop blur, and a separately scrolling settings column. */

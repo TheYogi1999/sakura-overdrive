@@ -16,7 +16,7 @@ function menuPadScope(){
 }
 function menuPadButtons(){
  const scope=menuPadScope();if(!scope)return [];
- return Array.from(scope.querySelectorAll('button:not([disabled]),select:not([disabled]),input[type="range"]:not([disabled]),input[type="color"]:not([disabled]),input[data-plate-text]:not([disabled])')).filter(b=>!b.hidden&&(b.getClientRects?b.getClientRects().length>0:b.offsetParent!==null))
+ return Array.from(scope.querySelectorAll('button:not([disabled]),select:not([disabled]),input[type="range"]:not([disabled]),input[type="color"]:not([disabled]),input[data-plate-text]:not([disabled]),input[data-tyre-custom]:not([disabled])')).filter(b=>!b.hidden&&(b.getClientRects?b.getClientRects().length>0:b.offsetParent!==null))
 }
 function padFocus(el){
  if(!el)return;el.focus({preventScroll:true});el.scrollIntoView?.({block:'nearest',inline:'nearest'});
@@ -46,7 +46,8 @@ function padAdjust(el,dir){
    }else el.dispatchEvent(new Event('change',{bubbles:true}));
    return true
  }
- if(el?.dataset?.plateText!=null){const presets=['','SAKURA 7','TOKYO 01','DRIFT 86','YUKI 62','RALLY 11','KAIHAMA'];const i=presets.indexOf(el.value);el.value=presets[wrap(i+dir,presets.length)];el.dispatchEvent(new Event('input',{bubbles:true}));return true}
+ if(el?.dataset?.tyreCustom!=null){const presets=['MEIN STYLE','SAKURA 7','NIGHT CREW','LOW LIFE','TURBO CLUB'];el.value=presets[wrap(presets.indexOf(el.value)+dir,presets.length)];el.dispatchEvent(new Event('input',{bubbles:true}));return true}
+    if(el?.dataset?.plateText!=null){const presets=['','SAKURA 7','TOKYO 01','DRIFT 86','YUKI 62','RALLY 11','KAIHAMA'];const i=presets.indexOf(el.value);el.value=presets[wrap(i+dir,presets.length)];el.dispatchEvent(new Event('input',{bubbles:true}));return true}
  if(el?.tagName==='INPUT'&&el.type==='range'){
    el.value=String(clamp(Number(el.value)+dir*Number(el.step||1),Number(el.min),Number(el.max)));
    el.dispatchEvent(new Event('input',{bubbles:true}));if(el.dataset?.calibration)el.dispatchEvent(new Event('change',{bubbles:true}));return true
