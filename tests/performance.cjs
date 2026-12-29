@@ -18,7 +18,7 @@ resizeGame=()=>{};mobilePerf=true;resetPerformance();
 for(let i=0;i<100;i++)tuneFrameRate(1/60,false);assert.equal(refreshHint,60);
 const budget=renderBudget;
 for(let i=0;i<360;i++)tuneFrameRate(1/60,true);assert.equal(renderBudget,budget,'stable mobile 60 FPS does not reduce secondary passes');
-mobilePerf=false;resetPerformance();idleCadence=[];
+mobilePerf=false;profile.autoQuality=2;resetPerformance();idleCadence=[];
 for(let i=0;i<140;i++)tuneFrameRate(1/120,false);assert.equal(refreshHint,120);
 for(let i=0;i<600;i++)tuneFrameRate(1/55,true);
 assert(renderBudget>=1&&renderScale<.9,'sustained slow rendering on high-refresh browser reduces render budget');

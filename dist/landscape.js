@@ -2773,7 +2773,7 @@ function stopLandscapeWorker(){
 function startLandscapeWorker(){
  if(landscapeWorker||landscapeWorkerDisabled||typeof Worker==='undefined')return;
  try{
-   const worker=new Worker('terrain-worker.js?v=121');
+   const worker=new Worker('terrain-worker.js?v=122');
    landscapeWorker=worker;landscapeWorkerStart=typeof performance!=='undefined'?performance.now():0;
    const failed=()=>{
      if(landscapeWorker!==worker)return;
@@ -2868,6 +2868,7 @@ function chooseTiles(cam,hero,force=false){
  landscapeBytes=measureLandscapeBytes();
  const memoryLimit=landscapeMemoryLimit();
  if(landscapeBytes>memoryLimit){
+   if(landscapeDetailCap>4)gfxNote('Speicher','Gelände über der Grenze von '+round(memoryLimit/1048576)+' MiB, Pflanzen reduziert');
    landscapeDetailCap=max(2,min(landscapeDetailCap,normalNearCap)-2);
    if(landscapeDetailCap<=4)landscapeTileCap=max(18,min(landscapeTileCap,worldTiles.size)-4)
  }else if(landscapeBytes<memoryLimit*.65){landscapeDetailCap=min(22,landscapeDetailCap+1);landscapeTileCap=min(78,landscapeTileCap+2)}
