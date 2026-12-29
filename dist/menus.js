@@ -556,7 +556,7 @@ function servicePanel(){
  '<div class="partRow"><label>Schäden<small>'+round((v.damage||0)*100)+' %</small></label>'+btn('Reparieren','serviceRepair','wrench')+'</div>'
 }
 function menuService(kind){
- if(race?.wanted){tip('Während der Fahndung gesperrt.');return}
+ if(race?.wanted&&kind!=='clean'){tip('Während der Fahndung gesperrt.');return}
  if(stage==='garage'&&garageReturn==='drive'&&player.id!==shopModel){tip('Wähle das aktuell gefahrene Auto.');return}
  if(stage==='garage'&&garageReturn!=='drive'){serviceVehicle(garageView,kind);tip('Fahrzeug ist bereit.');return}
  if(!race||race.index!==0){tip('In der freien Fahrt verfügbar.');return}
@@ -663,7 +663,7 @@ const menuActions={
  quality:()=>{profile.quality=(profile.quality+1)%4;resetPerformance();resizeGame()},fast120:()=>{profile.fast120=profile.fast120===false;resetPerformance();resizeGame()},turbo120:()=>{profile.turbo120=profile.turbo120!==true;if(profile.turbo120)profile.fast120=true;resetPerformance();resizeGame()},clockAuto:()=>{if(profile.autoClock){profile.fixedHour=wrap(weatherState.hour,24);profile.autoClock=false;weatherState.hTo=null}else setWorld('time',0);syncWorldSelects()},
  seasonAuto:()=>setWorld('season',profile.autoSeason?1+wrap(round(weatherState.season),4):0),toggleTouch:()=>{document.body.classList.toggle('touch');profile.touch=document.body.classList.contains('touch')},
  paintPen:()=>paintTool(false),paintEraser:()=>paintTool(true),paintUndo:undoPaint,paintClear:clearPaintZone,
- serviceClean:()=>menuService('clean'),serviceRepair:()=>menuService('repair'),pause:()=>dialog('pause'),restart:()=>startGame(race.index),resume:()=>{closeDialog();enableEngine()},
+ repairKit:()=>useRepairKit(),serviceClean:()=>menuService('clean'),serviceRepair:()=>menuService('repair'),pause:()=>dialog('pause'),restart:()=>startGame(race.index),resume:()=>{closeDialog();enableEngine()},
  recover:()=>{if(race?.wanted&&race.index===0){tip('Während der Fahndung gesperrt.');return}resetCar();closeDialog()},camera:nextCamera,season:changeSeason,time:changeTime,buy:buySetup
 };
 document.addEventListener('click',e=>{

@@ -174,7 +174,7 @@ function cameraFor(v,dt,input={}){
    let heightOver=(cameraMode===1?4.34:2.82)+extra*.94;
    const covered=parkingCover(x,z,y),boost=v.boostVisual||0;
    let d=((cameraMode===1?10.25:6.74)+extra*2.79)*zoom*(1+.046*boost);
-   if(covered){d=min(4.8,d);heightOver=min(heightOver,1.9)}
+   if(covered||v.garageHidden){d=min(4.8,d);heightOver=min(heightOver,1.9)}
    let tilt=clamp(Math.asin(clamp((heightOver-.9)/d,.05,.9))+cameraTilt,.053,1.28);
    const cy=cos(a),sy=sin(a);
    let sx=x-sy*d*cos(tilt),sz=z+cy*d*cos(tilt);

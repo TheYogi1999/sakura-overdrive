@@ -24,17 +24,15 @@ assert(snowTopAt(off.x,off.z,0)===-Infinity);
 assert(repairShops.length>=4);
 for(const s of repairShops){
  assert.equal(accessPaths.filter(r=>r.title.startsWith(s.name)).length,2);
- for(let f=-11;f<=11;f+=1){const p=rampPoint(s,f);assert(!solids.some(b=>abs(b.x-p.x)<b.w+1.1&&abs(b.z-p.z)<(b.l||b.w)+1.1))}
- const p=rampPoint(s,-8);player=spawn(p);player.damage=.6;player.frontDamage=.5;player.speed=15;race={index:0,wanted:0};
- for(let i=0;i<60;i++){const p=rampPoint(s,-8+i*.25);player.x=p.x;player.z=p.z;player.y=driveHeight(p.x,p.z);repairTick(1/60)}
- assert.equal(player.damage,0);assert.equal(player.frontDamage,0);
- player.damage=.4;race.wanted=2;for(let i=0;i<60;i++)repairTick(1/60);assert.equal(player.damage,.4);
+ for(let f=-11;f<=11;f+=1){const p=rampPoint(s,f);assert(!solids.some(b=>!b.garage&&abs(b.x-p.x)<b.w+1.1&&abs(b.z-p.z)<(b.l||b.w)+1.1))}
+ // Doors, repair and chase rules are driven through in garages111.
+ assert.equal(s.doors.length,2);
 }
 const meets=landmarks.filter(p=>p.type==='meet');assert.equal(meets.length,3);
 for(const p of meets){
  const cars=[...worldTiles.values()].flatMap(t=>t.props).filter(o=>o.t==='parkcar'&&o.info.meet&&dist2(o,p)<20);
  assert.equal(cars.length,5);assert(landmarkPad(p.x,p.z));
- assert(!solids.some(b=>abs(b.x-p.x)<b.w+1&&abs(b.z-p.z)<(b.l||b.w)+1))
+ assert(!solids.some(b=>!b.garage&&abs(b.x-p.x)<b.w+1&&abs(b.z-p.z)<(b.l||b.w)+1))
 }
 gpu={upload(m){return m.indices.length?{data:new Float32Array(m.data),indices:new Uint16Array(m.indices)}:null},remove(){}};
 const tile=tileFor(mid.x,mid.z);buildTile(tile);

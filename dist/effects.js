@@ -298,7 +298,7 @@ function emitRotorWash(h,dt,snow=0){
    const a=ash()*TAU,rad=randRange(2.7,9.2),ux=cos(a),uz=sin(a),x=cx+ux*rad,z=cz+uz*rad;
    const ground=trackHeight(x,z);
    // No dust from water, interiors, roofs, or drops below elevated decks.
-   if(waterDepth(x,z)>.14||overheadCover(x,z,ground)||abs(ground-h.flightGround)>3.8||heliColumn(x,z,.25)>ground+2.1)continue;
+   if(waterDepth(x,z)>.14||heliCovered(x,z,ground)||abs(ground-h.flightGround)>3.8||heliColumn(x,z,.25)>ground+2.1)continue;
    const type=surface(x,z),power=h.downwash*(powder?.84:mix(.72,.38,wet))*(type===0?.78:1);
    const color=powder?'e6edf4':wet>.55?'bac4c9':type===0?'b8b2a6':type===1?'c9af8c':'c1af8d';
    const speed=randRange(4.5,9.0)*h.downwash,carry=.10;
@@ -435,7 +435,28 @@ function drawRoadsidePieces(cam){
  }
  for(const u of policeBarricades)if(!u.broken&&hypot(u.x-cam.eye[0],u.z-cam.eye[2])<230)gpu.draw(roadsideMeshes.barricade,mul(matrix(u.x,u.y+.13,u.z,u.a),[u.half/BARRICADE.half,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]));
 }
+// Roller doors: slats slide up behind the lintel; the lamp shows red while closed.
+let garageMeshes=null,garageGpu=null;
+function drawGarageDoors(cam){
+ if(garageGpu!==gpu){garageGpu=gpu;garageMeshes={};
+   for(const type of ['repair','paint']){const w=garageSpec[type].door*2,col=type==='paint'?'56658c':'8d989e',m=new Mesh();
+     m.box(0,0,0,w,.255,.07,col,33);m.box(0,.255,0,w,.035,.045,'39434b',33);garageMeshes[type]=m.build();
+     const edge=new Mesh();edge.box(0,0,0,w,.12,.12,'2b3238',33);for(let k=0;k<14;k++)edge.box(-w/2+(k+.5)*w/14,.02,0,w/28,.08,.125,'f0bd3e',59);garageMeshes[type+'edge']=edge.build()}
+   for(const [k,c] of [['red','ff4a55'],['green','5dff9d']]){const m=new Mesh();m.box(0,0,0,.42,.16,.10,c,7);garageMeshes[k]=m.build()}
+ }
+ for(const s of garages()){
+   if(!s.doors||hypot(s.x-cam.eye[0],s.z-cam.eye[2])>210)continue;
+   const type=garageType(s),lintel=s.baseY+3.86;
+   for(const d of s.doors){
+     const total=lintel-d.ground,bottom=d.ground+total*.94*d.open,ca=cos(s.a),sa=sin(s.a);
+     for(let y=lintel-.29;y>bottom-.20;y-=.29)gpu.draw(garageMeshes[type],matrix(d.x,max(y,bottom),d.z,s.a));
+     gpu.draw(garageMeshes[type+'edge'],matrix(d.x,bottom,d.z,s.a));
+     for(const side of [-1,1]){const o=d.end*.32,l=garageSpec[type].door+.40;gpu.draw(garageMeshes[d.open>.55?'green':'red'],matrix(d.x+ca*side*l+sa*o,s.baseY+3.35,d.z+sa*side*l-ca*o,s.a))}
+   }
+ }
+}
 function drawCrashFragments(cam){
+ drawGarageDoors(cam);
  drawRoadsidePieces(cam);
  if(!crashFragments.length)return;
  if(fragmentGpu!==gpu){
@@ -1550,7 +1571,7 @@ function requestEngineBank(family){
  const ctx=soundCtx,record={buffer:null,failed:false};engineBankCache.set(family,record);
  // Single asset request per selected family; failures keep the proven old
  // sound for this session and do not trigger a request on every audio frame.
- record.promise=Promise.resolve().then(()=>fetch('assets/engine-banks/'+family+'.wav?v=111')).then(res=>{
+ record.promise=Promise.resolve().then(()=>fetch('assets/engine-banks/'+family+'.wav?v=112')).then(res=>{
    if(!res.ok)throw Error('Engine bank unavailable');return res.arrayBuffer()
  }).then(bytes=>ctx.decodeAudioData(bytes)).then(buffer=>{
    if(!buffer||!Number.isFinite(buffer.duration)||buffer.duration+.001<playerEngineBanks[family][3]/engineBankRate)throw Error('Engine bank incomplete');

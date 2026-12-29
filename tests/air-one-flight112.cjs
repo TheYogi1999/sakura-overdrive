@@ -105,3 +105,21 @@ run(`
  const p=result.road.at(result.s);console.log('PASS actual non-airport straight',result.road.title,Math.round(p.x),Math.round(p.z));
 }
 `);
+run(`
+{
+ // v111 drive-in garages are roofed along the full bay, including the
+ // portions outside the old circular paint shop detection radius.
+ const s=paintShops[0],g=garageSpec.paint,point=rampPoint(s,g.len-1,0);
+ const y=driveHeight(point.x,point.z);assert(heliCovered(point.x,point.z,y),'whole paint garage roof blocks aerial sight');
+ assert(!heliCovered(point.x,point.z,(s.baseY??y)+8),'above garage roof not sheltered');
+ Object.assign(player,point,{y,garageHidden:true,speed:0,vx:0,vz:0});
+ race.wanted=5;race.t+=2;markSeen(race,player);helicopter=null;
+ assert(!updateHelicopter(STEP)&&helicopter.covered&&!helicopter.seen,'Air One cannot see a car hidden in the garage');
+ assert(!heliStraightPass({...point,y,speed:36},point.a),'covered garage not low-pass eligible');
+ const wash={...point,downwash:.9,flightGround:y,vx:0,vz:0};
+ // The rotor wash emitter must at least reject the covered samples;
+ // direct roof-check is deterministic regardless of particle randomness.
+ assert(heliCovered(wash.x,wash.z,wash.flightGround));
+ console.log('PASS v111 drive-in garage coverage and hidden-car integration');
+}
+`);

@@ -1,6 +1,6 @@
 # Sakura Overdrive
 
-**Japan-inspired open-world browser racing game · Version 111**
+**Japan-inspired open-world browser racing game · Version 112**
 
 [Play Sakura Overdrive](https://theyogi1999.github.io/sakura-overdrive/)
 
@@ -28,14 +28,14 @@ The redesigned patrol helicopter has an original faceted silver/navy airframe, g
 - Regression: `node tests/air-one-model101.cjs`.
 - [Model preview](docs/air-one-preview.png) (offline render of the actual generated geometry, not an in-game screenshot).
 
-## AIR ONE flight & rotor wash (v111)
+## AIR ONE flight & rotor wash (v112)
 
 Air One plans against terrain, bridge decks and the indexed world solids (including building roofs and tree crowns). A swept rotor envelope and local clearance interlock supplement the periodic path planner. The pilot prefers an open lateral detour over climbing, gains altitude when necessary, and banks/pitches smoothly with its acceleration. On a freshly observed, aligned car travelling at least 24 m/s, about 160–177 m of clear straight road and a safe approach enable a low pass: approximately 11.5 m above the deck, with an intended lead of 55–72 m. Curves, tunnels, obstacles, wrong road layers and stale dispatch records cancel the low pass. The aircraft never receives hidden player coordinates; sight and gimbal behavior are unchanged.
 
-Radial rotor wash comes from the surface under the actual helicopter, with dust on dry surfaces, powder in winter and lighter mist on wet ground. It fades with altitude and uses the existing budgeted smoke batch and Canvas overlay, with no new draw pass or vehicle force. Water, covered surfaces and mismatched deck heights suppress emission.
+Radial rotor wash comes from the surface under the actual helicopter, with dust on dry surfaces, powder in winter and lighter mist on wet ground. It fades with altitude and uses the existing budgeted smoke batch and Canvas overlay, with no new draw pass or vehicle force. Water, covered surfaces and mismatched deck heights suppress emission. The full new v111 drive-in garage roof footprint blocks aerial sight, the searchlight and dust, even with its doors open.
 
 - Flight planner and safety interlock: `dist/race.js`; bank/pitch render transform: `dist/vehicles.js`; wash emitter: `dist/effects.js`.
-- Regression: `node tests/air-one-flight111.cjs` (open runway, real motorway segment, blocked straight, lateral detour, overflight, stale intel, ground particles/weather).
+- Regression: `node tests/air-one-flight112.cjs` (open runway, real motorway segment, blocked straight, lateral detour, overflight, stale intel, ground particles/weather).
 
 ## Development
 
