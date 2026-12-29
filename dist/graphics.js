@@ -2848,7 +2848,7 @@ function policeBeaconPulse(side,at=wall){
  return .14+.86*smooth(-.12,.12,sin(at*13)*side)
 }
 function policeBeaconAnchor(v,side,frame=vehicleBodyFrame(v)){
- const local=v.armoredTruck?[.44*side,2.66,-.38]:v.heavyPolice?[.39*side,2.18,.18]:[.36*side,(v.body?.roof??1.35)+.20,.2];
+ const local=v.carrier?[.72*side,2.38,-1.02]:v.armoredTruck?[.44*side,2.66,-.38]:v.heavyPolice?[.39*side,2.18,.18]:[.36*side,(v.body?.roof??1.35)+.20,.2];
  return vehicleAnchor(v,local,frame)
 }
 function policeBeaconSelection(hero,cam,budget,dark,at=wall){

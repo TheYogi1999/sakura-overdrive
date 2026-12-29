@@ -1508,8 +1508,8 @@ function trafficCar(id,parts){
    return {body:m.build(),rollHull:policeSupportHull(m,shape,wb),lampAnchors:lampCentres(m,12,true),tailAnchors:lampCentres(m,11,false),wheels,rearWheels,tail,nose,wb,w:shape.width,roof,frontHalf:shape.frontHalf,rearHalf:shape.rearHalf,frontWheelRadius:shape.frontRadius,rearWheelRadius:shape.rearRadius,wheelRadius:shape.radius}
 }
 // Truck wheel: ribbed all-terrain tyre, ten-stud steel rim and hub.
-function swatWheel(side,R=.50){
- const m=new Mesh(),n=40,W=.165,P=(x,q,a)=>[side*x,q*cos(a),q*sin(a)],rubber='23262a',steel='a9b1b5';
+function swatWheel(side,R=.50,W=.165,steel='a9b1b5',rim=10){
+ const m=new Mesh(),n=40,P=(x,q,a)=>[side*x,q*cos(a),q*sin(a)],rubber='23262a';
  const ring=(x0,q0,x1,q1,col,mat,nx,nr,k=n)=>{const l=hypot(nx,nr)||1;for(let i=0;i<k;i++){const a=i*TAU/k,b=(i+1)*TAU/k,N=t=>[side*nx/l,cos(t)*nr/l,sin(t)*nr/l];m.quad(P(x0,q0,a),P(x0,q0,b),P(x1,q1,b),P(x1,q1,a),col,mat,null,[N(a),N(b),N(b),N(a)])}};
  ring(-W,R*.965,W,R*.965,'1b1d20',0,0,1);
  ring(W,R*.965,W+.012,R*.90,rubber,0,.7,.7);ring(W+.012,R*.90,W+.004,R*.66,rubber,0,1,.1);ring(W+.004,R*.66,W-.020,R*.62,'34383c',0,.7,-.7);
@@ -1521,8 +1521,8 @@ function swatWheel(side,R=.50){
    for(const [i0,i1,t] of [[0,1,-1],[2,3,1]]){const lo=p=>[p[0],p[1]*.955,p[2]*.955];m.quad(c[i0],c[i1],lo(c[i1]),lo(c[i0]),'17191c',0,null,Array(4).fill([0,-sin(mid)*t,cos(mid)*t]))}
  }
  // Deep rim with vent holes, stud circle and raised hub.
- ring(W-.020,R*.62,W-.034,R*.585,steel,10,.7,-.7);ring(W-.034,R*.585,W-.085,R*.50,'747d82',10,.4,-1);ring(W-.085,R*.50,W-.060,R*.33,steel,10,1,.1);ring(W-.060,R*.33,W-.030,R*.29,'8b9499',10,.5,1);ring(W-.030,R*.29,W-.030,0,'c0c7ca',10,1,0);
- ring(W-.030,R*.17,W+.020,R*.15,steel,10,.2,1,20);ring(W+.020,R*.15,W+.026,0,'6c7479',10,1,0,20);
+ ring(W-.020,R*.62,W-.034,R*.585,steel,rim,.7,-.7);ring(W-.034,R*.585,W-.085,R*.50,rim===10?'747d82':'98a2a6',rim,.4,-1);ring(W-.085,R*.50,W-.060,R*.33,steel,rim,1,.1);ring(W-.060,R*.33,W-.030,R*.29,rim===10?'8b9499':steel,rim,.5,1);ring(W-.030,R*.29,W-.030,0,rim===10?'c0c7ca':steel,rim,1,0);
+ ring(W-.030,R*.17,W+.020,R*.15,steel,rim,.2,1,20);ring(W+.020,R*.15,W+.026,0,rim===10?'6c7479':'98a2a6',rim,1,0,20);
  for(let i=0;i<8;i++){const a=i*TAU/8,c=P(W-.068,R*.415,a);m.ellipsoid(c[0],c[1],c[2],.010,.024,.024,'121416',0,8,4)}
  for(let i=0;i<10;i++){const a=(i+.5)*TAU/10,c=P(W-.030,R*.235,a);m.tube(c,[c[0]+side*.022,c[1],c[2]],.0125,.0105,'dfe4e6',10,6,true)}
  return m.build()
@@ -1646,8 +1646,95 @@ function buildSwatTruck(t){
  const lampAnchors=lampGroups(m.frontEmitters,lampCentres(m,12,true)),tailAnchors=lampGroups(m.rearEmitters,lampCentres(m,11,false));
  return {body:m.build(),rollHull:policeSupportHull(m,shape,wb),wheels:[-1,1].map(s=>swatWheel(s)),lampAnchors,tailAnchors,frontEmitters:m.frontEmitters,rearEmitters:m.rearEmitters,tail,nose,wb,w:1.12,roof,frontHalf:1.00,rearHalf:1.00,wheelRadius:SWAT_WHEEL}
 }
+// Unarmed six-wheel police carrier (class 9). Local forward is -Z.
+const APC_AXLES=[-1.84,.46,1.66],APC_WHEEL=.54;
+function buildWheeledCarrier(t){
+ const m=new Mesh(),nose=-3.10,tail=2.90,roof=2.14,light='cdd4d6',grey='a3adb2',low='89949a',black='1c1f22',steel='8c979d',glass='1d2a32',belt=1.40;
+ const face=(pts,n,col,mat=8)=>{if(vdot(cross(vsub(pts[1],pts[0]),vsub(pts[2],pts[0])),n)<0)pts=[...pts].reverse();if(pts.length===3)m.tri(...pts,col,mat);else if(pts.length===4)m.quad(...pts,col,mat);else for(let i=1;i<pts.length-1;i++)m.tri(pts[0],pts[i],pts[i+1],col,mat)};
+ const box=(x,y,z,w,h,l,c=.02,col=grey,mat=8)=>coachBox(m,x,y,z,w,h,l,c,col,mat);
+ // Half width: widest at the belt, sloping inwards to roof and nose.
+ const taper=z=>mix(1,.52,clamp((-1.62-z)/1.48)**1.25),X=(z,y)=>(1.20-.20*clamp((y-belt)/(roof-belt)))*taper(z);
+ const upper=z=>z>-1.62?roof:z>-2.62?mix(roof,1.62,(-1.62-z)/1.0):mix(1.62,1.36,(-2.62-z)/.48);
+ for(const s of [-1,1]){
+   const S=(z,y,l=0)=>[s*(X(z,y)+l),y,z],plane=(pts,l,col,mat=8,n=[s,.2,0])=>face(pts.map(([z,y])=>S(z,y,l)),n,col,mat);
+   // Upper hull in stations, roof and sloping bow plates.
+   const Z=[tail,1.6,.2,-1.0,-1.62,-2.12,-2.62,nose];
+   for(let i=0;i<Z.length-1;i++){
+     const a=Z[i],b=Z[i+1],ya=upper(a),yb=upper(b),la=mix(belt,1.33,clamp((-2.62-a)/.48)),lb=mix(belt,1.33,clamp((-2.62-b)/.48));
+     face([S(a,la),S(b,lb),S(b,yb),S(a,ya)],[s,.25,0],light);face([S(a,ya),S(b,yb),[0,yb,b],[0,ya,a]],[0,1,a<-1.5?-.5:0],a<-1.5?'c4cccf':light);
+     // Underside of the sponson above the wheels.
+     if(b>=-2.62)face([S(a,la),S(b,lb),[s*.70,lb,b],[s*.70,la,a]],[0,-1,0],'5b6469',0)
+   }
+   m.box(s*1.205,belt-.035,.64,.03,.05,4.50,'717c82');
+   // Keel tub between the wheels.
+   face([[s*.72,.60,tail-.1],[s*.72,belt,tail-.1],[s*.72,belt,-2.30],[s*.72,.72,-2.30]],[s,0,0],low);
+   // Lower side armour between the front and middle axle: folded plates.
+   const L=(z,y,x)=>[s*x,y,z],T1=[-1.12,belt],T2=[-.18,belt],B1=[-.98,.66],B2=[-.24,.66];
+   face([L(-1.14,belt,1.19),L(-.16,belt,1.19),L(-.26,.66,1.02),L(-.92,.66,1.02)],[s,-.2,0],grey);
+   face([L(-.16,belt,1.19),L(-.26,.66,1.02),L(-.16,.66,.72),L(-.10,belt,.72)],[0,0,1],low);face([L(-1.14,belt,1.19),L(-.92,.66,1.02),L(-.92,.66,.72),L(-1.14,belt,.72)],[0,0,-1],low);face([L(-.26,.66,1.02),L(-.92,.66,1.02),L(-.92,.66,.72),L(-.16,.66,.72)],[0,-1,0],low,0);
+   // Bow: lower plate running up to the pointed tip.
+   face([S(-2.50,belt),S(-2.62,belt),S(nose,1.33),[s*.50,.70,-2.42],[s*.86,.94,-2.44]],[s,-.4,-.4],grey);face([S(-2.50,belt),[s*.86,.94,-2.44],[s*.50,.70,-2.42],[s*.72,.72,-2.30],[s*.72,belt,-2.30]],[0,0,1],low);
+   face([S(nose,1.33),[0,1.33,nose],[0,.70,-2.42],[s*.50,.70,-2.42]],[0,-.6,-1],grey);face([S(nose,1.33),S(nose,upper(nose)),[0,upper(nose),nose],[0,1.33,nose]],[0,0,-1],light);
+   // Rear corner locker.
+   face([L(2.24,belt,1.19),L(tail,belt,1.19),L(tail,.68,1.14),L(2.38,.68,1.14)],[s,0,0],grey);face([L(2.24,belt,1.19),L(2.38,.68,1.14),L(2.38,.68,.72),L(2.24,belt,.72)],[0,0,-1],low);face([L(2.38,.68,1.14),L(tail,.68,1.14),L(tail,.68,.72),L(2.38,.68,.72)],[0,-1,0],low,0);
+   plane([[2.46,1.32],[2.82,1.32],[2.82,.80],[2.52,.80]].map(([z,y])=>[z,y]),.0,grey);
+   // Springs and dampers.
+   for(let i=0;i<6;i++)m.tube([s*.84,1.11+i*.044,-1.84],[s*.84,1.135+i*.044,-1.84],.095,.095,i%2?'6c777d':'b3bcc0',10,14,true);
+   for(const [z,e] of [[.46,-.26],[1.66,-.26]]){m.tube([s*.765,.66,z],[s*.765,1.12,z+e*.6],.045,.045,'717c82',10,9,true);m.tube([s*.80,1.12,z+e*.5],[s*.84,1.40,z+e],.062,.062,'c0c8cb',10,10,true)}
+   // Long casing with exhaust, soot and lifting lug.
+   const C=(z,y,x)=>[s*x,y,z],cas=[[.20,2.13],[-1.56,2.09]];
+   face([C(.20,2.12,1.10),C(-1.56,2.08,1.10),C(-1.56,1.90,1.20),C(.20,1.92,1.20)],[s,.5,0],light);face([C(.20,1.92,1.20),C(-1.56,1.90,1.20),C(-1.56,1.68,1.205),C(.20,1.70,1.205)],[s,0,0],'c3cacd');
+   face([C(.20,1.70,1.205),C(-1.56,1.68,1.205),C(-1.56,1.68,1.08),C(.20,1.70,1.08)],[0,-1,0],low);face([C(.20,2.12,1.10),C(.20,1.92,1.20),C(.20,1.70,1.205),C(.20,1.70,1.06),C(.20,2.12,.98)],[0,0,1],grey);face([C(-1.56,2.08,1.10),C(-1.56,1.90,1.20),C(-1.56,1.68,1.205),C(-1.56,1.68,1.02),C(-1.56,2.08,.96)],[0,0,-1],light);
+   face([C(.10,1.735,1.212),C(-.18,1.735,1.212),C(-.18,1.70,1.212),C(.10,1.70,1.212)],[s,0,0],'0b0c0d',0);
+   for(let i=0;i<4;i++){const f=i/4,g=(i+1)/4,c=['232527','55595c','8f9598','bfc5c7'][i],w=.13;plane([[mix(-.10,.10,f)-w,1.69-f*.27],[mix(-.10,.10,f)+w,1.69-f*.27],[mix(-.10,.10,g)+w*.96,1.69-g*.27],[mix(-.10,.10,g)-w*.96,1.69-g*.27]],.006,c,0)}
+   m.tube([s*1.21,1.70,-.66],[s*1.21,1.60,-.66],.016,.016,steel,10,7,true);
+   // Vision blocks, port covers, rungs, handles and body lettering.
+   for(const z of [1.72,1.10]){plane([[z-.11,1.98],[z+.11,1.98],[z+.11,1.86],[z-.11,1.86]],.010,'b7bfc3');plane([[z-.08,1.955],[z+.08,1.955],[z+.08,1.885],[z-.08,1.885]],.016,glass,9)}
+   for(const z of [1.98,1.38]){const c=S(z,1.745,.004);m.tube(c,[c[0]+s*.014,c[1],c[2]],.115,.110,'d3d9db',8,20,true)}
+   for(const y of [1.62,1.78,1.94]){m.tube(S(2.24,y,.05),S(2.40,y,.05),.011,.011,steel,10,6,true);for(const z of [2.24,2.40])m.tube(S(z,y,0),S(z,y,.05),.010,.010,steel,10,5,true)}
+   for(const [z,y] of [[-2.0,1.54],[-.62,1.52]]){m.tube(S(z-.09,y,.04),S(z+.09,y,.04),.011,.011,steel,10,6,true);for(const e of [-.09,.09])m.tube(S(z+e,y,0),S(z+e,y,.04),.010,.010,steel,10,5,true)}
+   {const word='POLIZEI',z0=1.12,z1=2.12,step=(z1-z0)/7,w=step*.68,h=.150,b=.026;for(let c=0;c<7;c++)for(const line of plateFont[word[c]])for(let j=1;j<line.length;j++){
+     const G=q=>{const u=c*step+q[0]/4*w;return [s<0?z0+u:z1-u,1.515+(q[1]/6-.5)*h]},a=G(line[j-1]),e=G(line[j]),l=hypot(e[0]-a[0],e[1]-a[1])||1,dx=(e[0]-a[0])/l*b/2,dy=(e[1]-a[1])/l*b/2;
+     plane([[a[0]-dx*.7-dy,a[1]-dy*.7+dx],[e[0]+dx*.7-dy,e[1]+dy*.7+dx],[e[0]+dx*.7+dy,e[1]+dy*.7-dx],[a[0]-dx*.7+dy,a[1]-dy*.7-dx]],.009,'22272b',0)}}
+   // Side markers, bow lamps in guards, tow eyes.
+   for(const z of [2.72,-.62])m.box(s*(z>0?1.185:1.17),1.24,z,.03,.05,.10,z>0?'ff4038':'e08a30',7);
+   {const x=.60,y=1.70,z=-2.70;m.tube([s*x,1.52,z],[s*x,y-.05,z],.022,.022,steel,10,7,true);m.tube([s*x,y,z+.09],[s*x,y,z-.05],.085,.108,'59646a',10,18,true);m.tube([s*x,y,z-.052],[s*x,y,z-.060],.094,.094,'eaf4ff',12,20,true);m.ellipsoid(s*x,y,z-.060,.050,.050,.02,'ffffff',12,12,5);attachEmitters(m,true,s,[{p:[s*x,y,z-.09],size:.14,weight:1}]);
+     m.tube([s*(x+.17),y-.06,z+.02],[s*(x+.17),y-.06,z-.03],.045,.045,'e08a30',56,12,true);m.tube([s*(x+.17),y-.19,z],[s*(x+.17),y-.09,z],.014,.014,steel,10,6,true)}
+   m.tube([s*.34,.98,-2.76],[s*.34,1.00,-2.88],.030,.030,steel,10,8,true);m.tube([s*.34,.92,-2.89],[s*.34,1.08,-2.89],.032,.032,steel,10,8,true);
+   // Rear doors, lamps, step and hinges.
+   face([S(tail,belt),S(tail,roof),[0,roof,tail],[0,belt,tail]],[0,0,1],light);face([[s*1.19,belt,tail],[s*1.14,.68,tail],[0,.68,tail],[0,belt,tail]],[0,0,1],grey);
+   const R=(x0,x1,y0,y1,l,col,mat=8)=>face([[s*x0,y0,tail+l],[s*x1,y0,tail+l],[s*x1,y1,tail+l],[s*x0,y1,tail+l]],[0,0,1],col,mat);
+   R(.012,.72,.92,2.04,.008,'565f64',0);R(.024,.705,.935,2.025,.022,light);R(.26,.48,1.72,1.88,.030,'b7bfc3');R(.29,.45,1.75,1.85,.036,glass,9);
+   for(const y of [1.12,1.52,1.90])m.tube([s*.72,y-.06,tail+.03],[s*.72,y+.06,tail+.03],.026,.026,steel,10,8,true);m.tube([s*.08,1.28,tail+.07],[s*.08,1.56,tail+.07],.017,.017,steel,10,8,true);for(const y of [1.28,1.56])m.tube([s*.08,y,tail+.01],[s*.08,y,tail+.08],.017,.017,steel,10,6,true);
+   m.box(s*.95,.98,tail+.018,.24,.30,.05,black);m.box(s*.95,1.12,tail+.046,.18,.13,.02,'ff3a42',11);m.box(s*.95,1.05,tail+.046,.18,.055,.02,'e08a30',56);m.box(s*.95,1.00,tail+.046,.18,.04,.02,'d9dcd8',56);attachEmitters(m,false,s,[{p:[s*.95,1.185,tail+.075],size:.14,weight:1}]);
+   box(s*.42,.56,tail+.05,.60,.05,.26,.015,steel,10);
+   // Beacons on short posts: one blue, one red like every police unit.
+   m.tube([s*.72,roof-.02,-1.02],[s*.72,roof+.12,-1.02],.030,.026,black,0,9,true);m.tube([s*.72,roof+.11,-1.02],[s*.72,roof+.15,-1.02],.105,.105,'3a4248',10,18,true);m.tube([s*.72,roof+.15,-1.02],[s*.72,roof+.27,-1.02],.090,.082,s<0?'396bff':'ff1744',22,18,true);m.ellipsoid(s*.72,roof+.27,-1.02,.082,.035,.082,s<0?'396bff':'ff1744',22,14,5);
+   box(s*.60,roof+.02,2.72,.20,.12,.10,.025,s<0?'396bff':'ff1744',22);
+   // Roof grab rails and mirrors.
+   m.tube([s*.86,roof+.10,1.10],[s*.86,roof+.10,1.42],.015,.015,steel,10,7,true);for(const z of [1.10,1.42])m.tube([s*.86,roof-.01,z],[s*.86,roof+.10,z],.015,.015,steel,10,6,true);
+   m.tube([s*.86,1.98,-1.84],[s*1.20,2.12,-2.00],.014,.014,black,0,6,true);box(s*1.24,1.98,-2.01,.16,.28,.05,.02,black,0);face([[s*1.17,2.01,-1.982],[s*1.31,2.01,-1.982],[s*1.31,2.23,-1.982],[s*1.17,2.23,-1.982]],[0,0,1],'8fa3ad',10);
+   // Bow windows of the driver's stand.
+   {const W=(u,v,l=.012)=>{const z=mix(-1.72,-2.02,v);return [s*u,upper(z)+l,z-l*.6]};face([W(.10,0),W(.62,0),W(.58,1),W(.10,1)],[0,1,-.5],'565f64',0);face([W(.14,.12,.02),W(.58,.12,.02),W(.54,.88,.02),W(.14,.88,.02)],[0,1,-.5],glass,9)}
+   for(let i=0;i<9;i++)m.ellipsoid(s*(X(2.6-i*.5,1.44)+.002),1.445,2.6-i*.5,.010,.013,.013,'9aa4a9',10,5,2);
+ }
+ // Roof hatches with pale domes and hinges; no turret and no weapon.
+ for(const [z,q] of [[.40,.36],[-.62,.27]]){box(0,roof-.01,z,q*2.55,.07,q*2.35,.02,'d3d9db');m.tube([0,roof+.055,z],[0,roof+.10,z],q,q*.96,grey,8,28,true);m.ellipsoid(0,roof+.10,z,q*.70,.085,q*.70,'f2f4f4',8,22,7);for(const s of [-1,1])m.box(s*q*.55,roof+.055,z+q*1.02,.09,.05,.09,steel,10)}
+ // Folding windscreen in front of the driver, periscopes, aerial and wave board.
+ for(const s of [-1,1])m.tube([s*.36,roof-.02,-1.50],[s*.32,roof+.30,-1.36],.016,.016,steel,10,6,true);face([[-.35,roof+.02,-1.49],[.35,roof+.02,-1.49],[.31,roof+.30,-1.37],[-.31,roof+.30,-1.37]],[0,.4,-1],'7f98a4',9);
+ for(const x of [-.40,0,.40])box(x,roof-.01,-1.18,.14,.10,.11,.02,'68737a',10);
+ m.tube([-.80,roof,2.30],[-.74,roof+.95,2.45],.010,.005,black,0,5,true);
+ face([[-.44,1.41,-3.05],[.44,1.41,-3.05],[.62,1.585,-2.72],[-.62,1.585,-2.72]],[0,1,-.7],'c3cacd');
+ for(const x of [-.36,.36])m.tube([x,1.10,-2.98],[x*1.25,1.34,-3.16],.018,.018,'dfe3e4',10,7,true);m.tube([-.46,1.34,-3.16],[.46,1.34,-3.16],.020,.020,'dfe3e4',10,8,true);
+ // Belly, axles and differentials.
+ m.box(0,.61,.32,1.42,.08,4.90,'4d565b');m.box(0,.62,2.86,1.44,.78,.02,low);for(const z of APC_AXLES){m.tube([-.95,APC_WHEEL,z],[.95,APC_WHEEL,z],.070,.070,black,0,10,true);m.ellipsoid(0,APC_WHEEL,z,.20,.17,.20,black,0,10,6)}
+ const shape={width:1.22,radius:APC_WHEEL,frontRadius:APC_WHEEL,rearRadius:APC_WHEEL,frontHalf:1.0,rearHalf:1.0,frontTyreScale:1.3,rearTyreScale:1.3};
+ const lampAnchors=lampGroups(m.frontEmitters,lampCentres(m,12,true)),tailAnchors=lampGroups(m.rearEmitters,lampCentres(m,11,false));
+ return {body:m.build(),rollHull:policeSupportHull(m,shape,1.75),wheels:[-1,1].map(s=>swatWheel(s,APC_WHEEL,.185,'b9c2c5',8)),axles:APC_AXLES,lampAnchors,tailAnchors,frontEmitters:m.frontEmitters,rearEmitters:m.rearEmitters,tail,nose,wb:1.75,w:1.20,roof,frontHalf:1.0,rearHalf:1.0,wheelRadius:APC_WHEEL}
+}
 function buildPoliceSUV(t,kind=3){
  if(kind===5)return buildSwatTruck(t);
+ if(kind===POLICE_CARRIER)return buildWheeledCarrier(t);
  const pickup=kind===4||kind===7,armored=false,offroad=kind===6,reinforced=kind===7;
  const m=new Mesh(),wb=1.48,w=1.10,nose=-2.49,tail=2.40,roof=1.96,shape={...vehicleShape(4,t),width:w,bodyScale:1,wheelScale:1.17,radius:.423,frontRadius:.423,rearRadius:.423,half:1.04,frontHalf:1.04,rearHalf:1.04,tyreScale:1.19};
  // Fully original, upright pursuit utility vehicle with real raised arches.
@@ -2174,11 +2261,12 @@ function renderVehicle(v,shadow,hideBody=false){
  if(!hideBody||shadow)gpu.draw(assets.body,body);
  gpu.gl.uniform1f(gpu.loc.uDamage,0);
  if(gpu.gl.uniform4fv&&gpu.loc.uDamageZones!=null)gpu.gl.uniform4fv(gpu.loc.uDamageZones,[0,0,0,0]);
- if(!hideBody||shadow)for(let side of [-1,1])for(let dz of [-1,1]){
+ if(!hideBody||shadow)for(let side of [-1,1])for(const axle of assets.axles||[-assets.wb,assets.wb]){
+   const dz=axle<0?-1:1;
    const wheelIndex=(dz<0?0:2)+(side>0?1:0),travel=v.flip||v.showroom?0:(v.wheelTravel?.[wheelIndex]||0);
    const radius=(dz<0?assets.frontWheelRadius:assets.rearWheelRadius)??assets.wheelRadius??.362,camber=-side*tuneValue(t,dz<0?'frontWheelCamber':'rearWheelCamber')*PI/180;
    const contactLift=radius*(cos(camber)-1)+.115*abs(sin(camber));
-   let local=mul(matrix(side*((dz<0?assets.frontHalf:assets.rearHalf)??assets.wheelHalf??assets.w-.091),radius+travel+contactLift,dz*assets.wb,dz===-1?v.steer*.54:0),Zrot(camber));
+   let local=mul(matrix(side*((dz<0?assets.frontHalf:assets.rearHalf)??assets.wheelHalf??assets.w-.091),radius+travel+contactLift,axle,dz===-1?v.steer*.54:0),Zrot(camber));
    if(!shadow&&assets.frontCalipers&&(v===player||v.showroom))gpu.draw((dz>0?assets.rearCalipers:assets.frontCalipers)[side<0?0:1],mul(frame,local));
    gpu.draw((dz>0&&assets.rearWheels?assets.rearWheels:assets.wheels)[side<0?0:1],mul(frame,mul(local,Xrot(-((v===player||v.showroom)?(dz===1?v.rearSpin??v.spin:v.frontSpin??v.spin):v.spin)))))
  }
