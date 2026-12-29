@@ -101,30 +101,40 @@ async function setWebGPU(on){
    if(ticket!==gpuPostTicket){device.destroy();return false}
    if(!hdr)context.configure({device,format:result.format,alphaMode:'opaque',colorSpace:'srgb'});
    if(wantHDR&&!hdr){profile.hdr=false;saveGame()}
-   gpuPostState={device,context,canvas,hdr,pipeline:result.pipeline,sampler:device.createSampler({magFilter:'linear',minFilter:'linear',addressModeU:'clamp-to-edge',addressModeV:'clamp-to-edge'}),texture:null,params:device.createBuffer({size:32,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST}),values:new Float32Array(8),paramsReady:false,pending:0,frameActive:true,suppressed:false,overloads:0,skipFrame:false,busyScore:0};
-   device.lost?.then(()=>{if(ticket===gpuPostTicket){stopWebGPU();profile.webgpu=false;profile.hdr=false;saveGame();tip('WebGPU-Gerät verloren. WebGL bleibt aktiv.')}});
-   device.addEventListener?.('uncapturederror',()=>{if(ticket===gpuPostTicket){++gpuPostTicket;stopWebGPU();profile.webgpu=false;profile.hdr=false;saveGame();tip('WebGPU-Validierungsfehler. WebGL bleibt aktiv.')}});
+   gpuPostState={device,context,canvas,hdr,pipeline:result.pipeline,sampler:device.createSampler({magFilter:'linear',minFilter:'linear',addressModeU:'clamp-to-edge',addressModeV:'clamp-to-edge'}),texture:null,params:device.createBuffer({size:32,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST}),values:new Float32Array(8),paramsReady:false,pending:0,frameActive:true,suppressed:false,overloads:0,skipFrame:false,stallMs:0,skipShare:0,restMs:0,lastAt:null};
+   device.lost?.then(()=>{if(ticket===gpuPostTicket){stopWebGPU();profile.webgpu=false;profile.hdr=false;saveGame();gpuPostNote('Gerät verloren, WebGPU und HDR abgeschaltet');tip('WebGPU-Gerät verloren. WebGL bleibt aktiv.')}});
+   device.addEventListener?.('uncapturederror',()=>{if(ticket===gpuPostTicket){++gpuPostTicket;stopWebGPU();profile.webgpu=false;profile.hdr=false;saveGame();gpuPostNote('Validierungsfehler, WebGPU und HDR abgeschaltet');tip('WebGPU-Validierungsfehler. WebGL bleibt aktiv.')}});
+   gpuPostNote(hdr?'gestartet · HDR an':wantHDR?'gestartet · HDR nicht verfügbar':'gestartet · SDR');
    tip(hdr?'HDR-Ausgabe aktiv · stabile Grundhelligkeit.':(wantHDR?'HDR-Ausgabe oder Display nicht verfügbar. WebGPU läuft in SDR.':'WebGPU-Effektpass aktiv (WebGL-3D-Geometrie).'));return true
- }catch(e){if(device)device.destroy?.();if(ticket===gpuPostTicket){stopWebGPU();profile.webgpu=false;profile.hdr=false;saveGame();tip('WebGPU konnte nicht gestartet werden. WebGL bleibt aktiv.')}return false}
+ }catch(e){if(device)device.destroy?.();if(ticket===gpuPostTicket){stopWebGPU();profile.webgpu=false;profile.hdr=false;saveGame();gpuPostNote('Start fehlgeschlagen, WebGPU und HDR abgeschaltet');tip('WebGPU konnte nicht gestartet werden. WebGL bleibt aktiv.')}return false}
  finally{if(ticket===gpuPostTicket&&typeof dialogs!=='undefined'&&dialogs.at(-1)==='settings')settingsPanel()}
 }
 // The hybrid path has a cross-API image copy and can be slower than native
-// WebGL. Bound outstanding work and latch the fallback on overload
-// instead of cycling visibly between the two renderers every 750 ms.
+// WebGL. Bound outstanding work; overload falls back to WebGL with at most
+// two automatic returns instead of cycling visibly between the two renderers every 750 ms.
+const gpuPostNote=text=>{if(typeof gfxNote==='function')gfxNote('WebGPU',text,true)};
 function webgpuFrameActive(){const s=gpuPostState;return !!(s&&profile.webgpu&&s.frameActive!==false&&!gpu?.fallback)}
 function prepareWebGPUFrame(time){
  const s=gpuPostState;if(!s)return;
+ const step=Math.min(100,Math.max(0,time-(s.lastAt??time)));s.lastAt=time;
  if(!s.suppressed&&s.hdr&&!hdrOutputAllowed()){
-   s.suppressed=true;s.suppressReason='display';tip('HDR-Display nicht mehr aktiv · Stabiles SDR.')
+   s.suppressed=true;s.suppressReason='display';s.restMs=0;gpuPostNote('HDR-Display meldet sich ab');tip('HDR-Display nicht mehr aktiv · Stabiles SDR.')
  }
- // One slow fence is not a reason to toggle the entire output. Hold the
- // already presented image for the skipped frame. Only sustained backpressure
- // latches WebGL; there is still no periodic automatic reactivation.
+ // A single hitch holds the presented image for a moment. The output changes
+ // only after .45 s without progress or when most frames of about 2 s wait.
  s.skipFrame=s.pending>=2;
- s.busyScore=s.skipFrame?s.busyScore+2:Math.max(0,s.busyScore-1);
- if(!s.suppressed&&s.busyScore>=6){
-   s.overloads++;s.suppressed=true;s.suppressReason='load';
-   tip('WebGPU-Lastpause · Stabiles WebGL bis zum erneuten Aktivieren.')
+ s.stallMs=s.skipFrame?s.stallMs+step:0;
+ s.skipShare+=((s.skipFrame?1:0)-s.skipShare)*(1-Math.exp(-step/2000));
+ if(!s.suppressed&&(s.stallMs>=450||s.skipShare>.6)){
+   s.overloads++;s.suppressed=true;s.suppressReason='load';s.restMs=0;
+   gpuPostNote('Lastpause '+s.overloads+(s.hdr?' · HDR aus':'')+' · '+(s.stallMs>=450?'Stillstand '+Math.round(s.stallMs)+' ms':'zu viele wartende Bilder'));
+   tip(s.overloads>2?'WebGPU-Lastpause · WebGL bis zum erneuten Aktivieren.':'WebGPU-Lastpause · kommt von selbst zurück.')
+ }
+ // Bounded return: twice after overload, and whenever the HDR display is back.
+ if(s.suppressed){
+   const ready=!s.skipFrame&&(s.suppressReason==='display'?hdrOutputAllowed():s.overloads<=2);
+   s.restMs=ready?s.restMs+step:0;
+   if(ready&&s.restMs>=(s.suppressReason==='display'?1500:s.overloads===1?15000:60000)){s.suppressed=false;s.suppressReason='';s.stallMs=s.skipShare=0;gpuPostNote('wieder aktiv'+(s.hdr?' · HDR an':''))}
  }
  s.frameActive=!s.suppressed;
  if(!s.frameActive)s.canvas.hidden=true
@@ -152,5 +162,5 @@ function presentWebGPU(){
      // the fence and the existing device-loss handler takes care of cleanup.
      Promise.resolve(s.device.queue.onSubmittedWorkDone()).then(()=>{s.pending=Math.max(0,s.pending-1)},()=>{s.pending=Math.max(0,s.pending-1)})
    }
- }catch(e){++gpuPostTicket;stopWebGPU();profile.webgpu=false;profile.hdr=false;saveGame();tip('WebGPU-Effektpass deaktiviert. WebGL bleibt aktiv.')}
+ }catch(e){++gpuPostTicket;stopWebGPU();profile.webgpu=false;profile.hdr=false;saveGame();gpuPostNote('Fehler im Bildpass, WebGPU und HDR abgeschaltet');tip('WebGPU-Effektpass deaktiviert. WebGL bleibt aktiv.')}
 }

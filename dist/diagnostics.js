@@ -22,7 +22,7 @@ function gfxLog(type,text='',urgent=false){
 }
 function gfxState(){
  const c=$('world');
- return 'Skala '+round(renderScale*100)+' % · Stufe '+effectiveBudget()+(graphicsSafety?' · SCHUTZMODUS':'')+(gpu?.fallback?' · 2D-ERSATZ':'')+' · '+(c?.width||0)+'×'+(c?.height||0)
+ return 'Skala '+round(renderScale*100)+' % · Stufe '+effectiveBudget()+(graphicsSafety?' · SCHUTZMODUS':'')+(gpu?.fallback?' · 2D-ERSATZ':'')+(profile.webgpu?' · WebGPU '+(typeof gpuPostState==='undefined'||!gpuPostState?'inaktiv':gpuPostState.suppressed?'PAUSIERT':gpuPostState.hdr?'HDR':'SDR'):'')+' · '+(c?.width||0)+'×'+(c?.height||0)
 }
 function gfxFrame(dt,cpu,active){
  if(!active||!(dt>0)||dt>5)return;
@@ -59,6 +59,7 @@ function gfxFindings(){
  if(graphicsSafety)out.push('Der Schutzmodus ist gerade aktiv');
  if(down)out.push(down+'× automatisch heruntergestuft, '+up+'× wieder hoch');
  if(useless)out.push(useless+'× half das Herunterstufen nicht, die Grenze liegt nicht bei der Grafikkarte');
+ const paused=count('WebGPU',/Lastpause|meldet sich ab|abgeschaltet/);if(paused)out.push(paused+'× wurde der HDR- und WebGPU-Bildpass pausiert');
  if(memory)out.push(memory+'× Gelände wegen Speichergrenze reduziert');
  if(long)out.push(long+'× ein langer Ruckler');
  return out
