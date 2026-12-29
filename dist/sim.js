@@ -476,7 +476,7 @@ function guardViaduct(v,oldX,oldZ,oldY,dt=1/120){
  const before=(oldX-old.x)*cos(old.a)+(oldZ-old.z)*sin(old.a);
  const side=sign(before)||sign(lat)||1,nx=side*cos(a),nz=side*sin(a),fade=viaductWallFade(b,s,side);
  if(fade<.40)return null;
- const half=v.bodyRadius?v.bodyRadius:v.heavyPolice?1.08:v.id>=10?.69:.91,axle=v.bodyAxle?v.bodyAxle:v.heavyPolice?1.23:v.id>=10?.75:.97;
+ const half=v.bodyRadius?v.bodyRadius:v.heavyPolice?1.08:isKei(v.id)?.69:.91,axle=v.bodyAxle?v.bodyAxle:v.heavyPolice?1.23:isKei(v.id)?.75:.97;
  const radius=half+abs(sin(v.a-a))*axle;
  const inner=b.width-.48,outer=b.width;
  const wallY=bridgeDeckHeight(b,s,p.x+nx*outer,p.z+nz*outer)+(r.ground?.086:.122)+roadLift(r);
@@ -1352,6 +1352,28 @@ function sightBlocked(a,b,apad=1.7,bpad=1.3){
  }
  return false
 }
+// Kei cars have their own scale, tyres and collision size.
+const isKei=id=>id>=10&&id<=13,isPickup=id=>id===12||id===13;
+// Own designs added in v116. All sizes in metres, z runs from nose to tail.
+// w half width, fh/rh bonnet and boot height, nh/th nose and tail height,
+// a/b end of the roof and upper rim of the rear window, sharp = folded panels.
+const newCars={
+ 14:{w:.975,nose:-2.13,tail:2.13,roof:1.405,front:-1.03,back:1.46,fh:.90,rh:1.00,nh:.735,th:.965,hp:.80,a:.66,b:.98,crown:.045,turn:.15,sculpt:.030,
+  design:[.075,.070,.030,.036,.058,.080],flare:.075,flareStyle:0,two:1,grille:[1.02,.20,.42,.085,1],lamp:[.63,.66,.46,.17],slant:.030,sweep:.030,rear:[.66,.80,.50,.19],fl:3,rl:11,
+  kit:[.94,1.0,1.05,.92,.50],cockpitNose:-2.13,stock:{customPaint:'#e4651b',customPaint3:'#23272e',paint2:0,rim:5,tyre:1,wing:8,splitter:1,finish:0}},
+ 15:{w:.985,nose:-2.28,tail:2.12,roof:1.165,front:-1.16,back:1.98,fh:.80,rh:.93,nh:.565,th:.900,hp:1,a:.34,b:.72,crown:.018,turn:.060,sculpt:.010,sharp:true,
+  design:[.050,.035,.014,.010,.018,.060],flare:.030,flareStyle:1,two:1,grille:[1.10,.13,.30,.05,1],lamp:[.60,.50,.58,.10],slant:0,sweep:.004,rear:[.52,.74,.80,.13],fl:9,rl:9,plateY:.46,
+  kit:[.90,.80,.80,.72,.25],cockpitNose:-2.28,stock:{customPaint:'#c8b48c',customPaint2:'#22242a',customPaint3:'#2c2622',rim:9,finish:2,finish2:1,exhaust:7}},
+ 16:{w:.90,nose:-1.99,tail:1.97,roof:1.275,front:-.93,back:1.78,fh:.795,rh:.90,nh:.655,th:.865,hp:.9,a:.50,b:.80,crown:.030,turn:.085,sculpt:.014,sharp:true,
+  design:[.055,.045,.018,.014,.022,.055],flare:.045,flareStyle:1,two:0,grille:[.96,.14,.66,.07,1],lamp:[.55,.58,.44,.12],slant:0,sweep:.010,rear:[.60,.70,.46,.16],fl:8,rl:3,
+  kit:[.90,.80,.85,.74,.55],cockpitNose:-1.99,stock:{customPaint:'#2d7f7c',customPaint2:'#2d7f7c',customPaint3:'#efe6cf',rim:4,tyre:2,wing:3,headlight:15,splitter:1}},
+ 17:{w:1.00,nose:-2.33,tail:2.25,roof:1.345,front:-1.05,back:1.60,fh:.87,rh:.99,nh:.70,th:.955,hp:.75,a:.74,b:1.00,crown:.060,turn:.21,sculpt:.045,
+  design:[.090,.060,.050,.038,.075,.100],flare:.125,flareStyle:0,two:0,grille:[1.12,.19,.50,.10,1],lamp:[.64,.655,.50,.16],slant:.020,sweep:.034,rear:[.64,.80,.54,.17],fl:12,rl:12,
+  kit:[1.05,1.12,.96,1.10,.62],cockpitNose:-2.33,stock:{customPaint:'#12473b',customPaint2:'#12473b',customPaint3:'#c9a24a',rim:7,rimFinish:0,tyre:0,wing:13,splitter:2,finish:2,exhaust:6}},
+ 18:{w:1.00,nose:-2.45,tail:2.23,roof:1.245,front:-.90,back:1.84,fh:.86,rh:.96,nh:.700,th:.930,hp:.7,a:.60,b:.90,crown:.030,turn:.115,sculpt:.018,sharp:true,
+  design:[.065,.040,.026,.026,.040,.070],flare:.065,flareStyle:1,two:0,grille:[1.18,.17,.62,.07,1],lamp:[.67,.61,.44,.13],slant:-.012,sweep:.014,rear:[.58,.76,.66,.17],fl:8,rl:8,
+  kit:[1.06,1.05,.90,1.02,.70],cockpitNose:-2.45,stock:{customPaint:'#a8541f',customPaint2:'#a8541f',customPaint3:'#1d1f24',rim:12,wing:6,splitter:1,exhaust:4,finish:2}}
+};
 const models=[
  {name:'Kaze S',tag:'GT-Coupé',drive:'RWD',mass:1380,hp:318,limit:68,acc:8.6,grip:1.08,balance:1.0,base:2.66,price:0},
  {name:'Raiden R',tag:'Rallye',drive:'AWD',mass:1240,hp:296,limit:61,acc:9.4,grip:1.14,balance:.89,base:2.48,price:6400},
@@ -1366,8 +1388,16 @@ const models=[
  {name:'Komorebi K',tag:'660 cc · Kei-Turbo-Hatch',drive:'FWD',mass:790,hp:64,limit:39,acc:4.85,grip:1.04,balance:.86,base:2.31,price:2200},
  {name:'Suzume 660',tag:'660 cc · Kei-Sportcoupé',drive:'RWD',mass:720,hp:64,limit:43,acc:5.65,grip:1.07,balance:1.18,base:2.16,price:2850},
  {name:'Tanuki K',tag:'660 cc · Kei 4×4 Pickup',drive:'AWD',mass:825,hp:64,limit:35,acc:4.55,grip:1.08,balance:.88,base:2.18,price:2550},
- {name:'Hotaru K-Sport',tag:'660 cc · Kei Street Pickup',drive:'RWD',mass:810,hp:64,limit:41,acc:5.75,grip:1.06,balance:1.16,base:2.18,price:3250}
+ {name:'Hotaru K-Sport',tag:'660 cc · Kei Street Pickup',drive:'RWD',mass:810,hp:64,limit:41,acc:5.75,grip:1.06,balance:1.16,base:2.18,price:3250},
+ {name:'Kitsune RS',tag:'Rallye-Coupé · Turbo',drive:'AWD',mass:1290,hp:312,limit:64,acc:9.9,grip:1.18,balance:.92,base:2.52,price:7200},
+ {name:'Ginga V6',tag:'Retro-Futur-Keil',drive:'RWD',mass:1270,hp:254,limit:66,acc:8.7,grip:1.07,balance:1.08,base:2.50,price:6200},
+ {name:'Tsubame 16V',tag:'Leichtes Drift-Coupé',drive:'RWD',mass:970,hp:178,limit:57,acc:8.1,grip:1.01,balance:1.23,base:2.40,price:4400},
+ {name:'Ryujin GTR',tag:'V8-Tourenwagen',drive:'RWD',mass:1310,hp:468,limit:80,acc:10.4,grip:1.17,balance:1.07,base:2.74,price:13500},
+ {name:'Raijin V8',tag:'80er-Muscle-Coupé',drive:'RWD',mass:1540,hp:402,limit:73,acc:9.8,grip:1.02,balance:1.17,base:2.66,price:9200}
 ];
+// Replaced in v116: no longer sold or driven, still used by police and traffic.
+for(let i=1;i<=11;i++)models[i].retired=true;
+const garageCars=models.map((_,i)=>i).filter(i=>!models[i].retired);
 const paints=['#eee9e6','#d32f4c','#2859cb','#f0a42e','#23b29a','#9255c7','#212637','#ed6fa7'];
 const neons=['#fc3586','#35eafd','#b353ff','#f98c37','#7ff563',null];
 // Preserve the three original saved rim IDs. All other profiles generate distinct wheel geometry.
@@ -1397,7 +1427,7 @@ const rimFinishes=[{name:'Design-Original',color:null,metal:null},{name:'Satin S
 
 const kitExtra=[0,.067,.112,.034,.152,.052,.095,.138,.115,.025,.175,.085,.046,.128,.19];
 // Model-specific mounting profiles: arch span, flare, skirt drop, bumper return and skirt curvature.
-const kitFit=[[1.05,1.00,.91,1.03,.72],[.88,.91,1.18,.84,.42],[1.09,1.20,.83,1.12,.86],[.90,.79,.82,.72,.64],[.96,1.12,1.30,.92,.37],[.88,.73,.80,.66,.22],[1.04,1.06,.89,1.09,.90],[1.0,1.10,1.09,.96,.48],[.92,.87,1.18,.71,.36],[1.08,1.24,.96,1.20,.59],[.78,.69,1.09,.59,.42],[.84,.72,.75,.70,.88],[.80,.74,1.18,.77,.40],[.83,.89,1.12,.84,.55]];
+const kitFit=[[1.05,1.00,.91,1.03,.72],[.88,.91,1.18,.84,.42],[1.09,1.20,.83,1.12,.86],[.90,.79,.82,.72,.64],[.96,1.12,1.30,.92,.37],[.88,.73,.80,.66,.22],[1.04,1.06,.89,1.09,.90],[1.0,1.10,1.09,.96,.48],[.92,.87,1.18,.71,.36],[1.08,1.24,.96,1.20,.59],[.78,.69,1.09,.59,.42],[.84,.72,.75,.70,.88],[.80,.74,1.18,.77,.40],[.83,.89,1.12,.84,.55],...Object.values(newCars).map(d=>d.kit)];
 const brakePalette=['#858c93','#cf483f','#edab30','#4588d9','#2fae86','#b77bd7','#222830','#e5e6e7'];
 function kitExtension(id,t){return (kitExtra[t?.kit]||0)*tuneValue(t,'kitWidth')/100*(kitFit[id]?.[1]||1)}
 const neonHex=t=>t?.neon===5?null:validHex(t?.customNeon)?t.customNeon:neons[t?.neon]||null;
@@ -1538,13 +1568,14 @@ function paintHex(t,zone=0){
 }
 function finishZone(t,zone=0){return zone===0?(t?.finish||0):((zone===1?t?.finish2:t?.finish3)||0)>0?(zone===1?t.finish2:t.finish3)-1:(t?.finish||0)}
 function vehicleShape(id,t={}){
- const extension=kitExtension(id,t),width=([1.006,.965,1.045,.89,.985,.963,.925,.925,.865,1.025,.88,.86,.87,.90][id]||.96)+extension;
- const bodyScale=tuneValue(t,'bodyWidth')/100*(id>=10?.84:1),baseScale=(id>=10?.84:id===4?.965:1),frontWheelScale=tuneValue(t,'frontWheelSize')/100*baseScale,rearWheelScale=tuneValue(t,'rearWheelSize')/100*baseScale,wheelScale=(frontWheelScale+rearWheelScale)*.5,slim=id>=10?.80:1,frontTyreScale=tuneValue(t,'frontWheelWidth')/100*slim,rearTyreScale=tuneValue(t,'rearWheelWidth')/100*slim,inset=id>=10?.062:0,frontHalf=(width-.091-extension*.31)*bodyScale-inset+tuneValue(t,'frontWheelOffset')/100,rearHalf=(width-.091-extension*.31)*bodyScale-inset+tuneValue(t,'rearWheelOffset')/100;
+ const extension=kitExtension(id,t),width=([1.006,.965,1.045,.89,.985,.963,.925,.925,.865,1.025,.88,.86,.87,.90,...Object.values(newCars).map(d=>d.w)][id]||.96)+extension,flare=(newCars[id]?.flare||0)*.72;
+ const bodyScale=tuneValue(t,'bodyWidth')/100*(isKei(id)?.84:1),baseScale=(isKei(id)?.84:id===4?.965:1),frontWheelScale=tuneValue(t,'frontWheelSize')/100*baseScale,rearWheelScale=tuneValue(t,'rearWheelSize')/100*baseScale,wheelScale=(frontWheelScale+rearWheelScale)*.5,slim=isKei(id)?.80:1,frontTyreScale=tuneValue(t,'frontWheelWidth')/100*slim,rearTyreScale=tuneValue(t,'rearWheelWidth')/100*slim,inset=isKei(id)?.062:0,frontHalf=(width-.091-extension*.31)*bodyScale-inset+flare+tuneValue(t,'frontWheelOffset')/100,rearHalf=(width-.091-extension*.31)*bodyScale-inset+flare+tuneValue(t,'rearWheelOffset')/100;
  return {width:width*bodyScale,bodyScale,wheelScale,frontWheelScale,rearWheelScale,frontRadius:.362*frontWheelScale,rearRadius:.362*rearWheelScale,frontTyreScale,rearTyreScale,frontHalf,rearHalf,tyreScale:(frontTyreScale+rearTyreScale)*.5,half:(frontHalf+rearHalf)*.5,radius:.362*wheelScale,ride:tuneValue(t,'rideHeight')/100}
 }
 const normalizePlateText=value=>String(value??"").toUpperCase().replace(/[^A-Z0-9 -]/g,"").slice(0,8);
-const standard=(i)=>({paint:[0,2,3,7,4,0,2,2,0,0,4,3,0,4][i],neon:[0,1,5,5,1,5,5,5,5,5,5,5,5,5][i],rim:i===9?13:i===5?1:i%3,rimFinish:i===9?2:0,wing:0,kit:0,rearLip:0,frontBrakeColor:0,rearBrakeColor:0,livery:i===9?12:0,tyre:[0,1,2,2,1,0,2,1,0,2,0,2,1,0][i],engine:0,brakes:0,boost:0,susp:0,finish:i===5||i===9?2:0,hood:i===7||i===9?2:0,splitter:0,exhaust:0,driveTrain:0,engineSwap:0,turbo:0,headlight:0,taillight:0,rallyLights:0,roofLights:0,popupMode:0,plateText:"",lampHousing:0,lampTint:0,lampPower:1,wingMaterial:0,stickers:normalizeStickers(),freePaint:[],paintUVVersion:2,windowColor:"#293b4b",windowTint:35,gears:0,paint2:0,paint3:0,finish2:0,finish3:0,customPaint:i===9?'#c7d0db':'',customPaint2:i===9?'#145cba':'',customPaint3:i===9?'#163563':'',customNeon:'',...Object.fromEntries(Object.entries(tuneRanges).map(([k,r])=>[k,r.def]))});
-const blankProfile=()=>({mapTheme:"auto",manualShift:false,credits:8500,active:0,owned:models.map((_,i)=>i===0),cars:models.map((_,i)=>standard(i)),best:{},jumpRecords:{},speedRecords:{},pursuitRecords:{bounty:0,time:0,wrecks:0},repairKits:1,sound:true,npcVolume:2,sirenVolume:2,policeRadioVolume:2,policeRadioCaptions:false,policeRadioAudioVersion:80,policeRadioVoice:'natural',quality:1,autoClock:true,autoSeason:true,km:0,discovered:{},cinematic:true,weather:0,resolution:0,webgpu:false,hdr:false,rayTracing:false,antialias:1,autoExposure:true,headlightShadows:true,headlightTerrainShadows:false,farShadows:true,gpuTiming:false,sharpen:1,fov:55,hdrPeak:2,hdrPeakScale:null,hdrPaperWhite:100,hdrBlackPoint:0,ambientBrightness:100,nightBrightness:100,motionBlur:1,depthOfField:0,colorGrade:1,normalDetail:1,textureFilter:0,visualFilter:0,postBloom:1,postFlare:1,postVignette:1,heatHaze:1,lightShafts:1,groundMist:1,roadSpray:1,postGrain:0,postChromatic:0,postExposure:0,fixedHour:16.8,fixedSeason:0});
+const standard=(i)=>({...oldStandard(i),...newCars[i]?.stock});
+const oldStandard=(i)=>({paint:[0,2,3,7,4,0,2,2,0,0,4,3,0,4][i]||0,neon:[0,1,5,5,1][i]??5,rim:i===9?13:i===5?1:i%3,rimFinish:i===9?2:0,wing:0,kit:0,rearLip:0,frontBrakeColor:0,rearBrakeColor:0,livery:i===9?12:0,tyre:[0,1,2,2,1,0,2,1,0,2,0,2,1,0][i]||0,engine:0,brakes:0,boost:0,susp:0,finish:i===5||i===9?2:0,hood:i===7||i===9?2:0,splitter:0,exhaust:0,driveTrain:0,engineSwap:0,turbo:0,headlight:0,taillight:0,rallyLights:0,roofLights:0,popupMode:0,plateText:"",lampHousing:0,lampTint:0,lampPower:1,wingMaterial:0,stickers:normalizeStickers(),freePaint:[],paintUVVersion:2,windowColor:"#293b4b",windowTint:35,gears:0,paint2:0,paint3:0,finish2:0,finish3:0,customPaint:i===9?'#c7d0db':'',customPaint2:i===9?'#145cba':'',customPaint3:i===9?'#163563':'',customNeon:'',...Object.fromEntries(Object.entries(tuneRanges).map(([k,r])=>[k,r.def]))});
+const blankProfile=()=>({mapTheme:"auto",manualShift:false,credits:8500,active:0,owned:models.map((_,i)=>i===0),cars:models.map((_,i)=>standard(i)),best:{},jumpRecords:{},speedRecords:{},pursuitRecords:{bounty:0,time:0,wrecks:0},repairKits:1,roster:2,sound:true,npcVolume:2,sirenVolume:2,policeRadioVolume:2,policeRadioCaptions:false,policeRadioAudioVersion:80,policeRadioVoice:'natural',quality:1,autoClock:true,autoSeason:true,km:0,discovered:{},cinematic:true,weather:0,resolution:0,webgpu:false,hdr:false,rayTracing:false,antialias:1,autoExposure:true,headlightShadows:true,headlightTerrainShadows:false,farShadows:true,gpuTiming:false,sharpen:1,fov:55,hdrPeak:2,hdrPeakScale:null,hdrPaperWhite:100,hdrBlackPoint:0,ambientBrightness:100,nightBrightness:100,motionBlur:1,depthOfField:0,colorGrade:1,normalDetail:1,textureFilter:0,visualFilter:0,postBloom:1,postFlare:1,postVignette:1,heatHaze:1,lightShafts:1,groundMist:1,roadSpray:1,postGrain:0,postChromatic:0,postExposure:0,fixedHour:16.8,fixedSeason:0});
 const calibrationRanges={
  ambientBrightness:{min:40,max:200,step:5,def:100,unit:'%'},
  nightBrightness:{min:25,max:200,step:5,def:100,unit:'%'},
@@ -1575,7 +1606,7 @@ try{
 const effectiveBudget=()=>graphicsSafety?3:profile.fast120===false?0:profile.turbo120===true?3:renderBudget;
 try {
   const saved=JSON.parse(localStorage.getItem('sakura-garage-v3'));
-  if(saved&&saved.cars?.length>=3&&saved.owned?.[saved.active]&&Number.isFinite(saved.credits))profile={...profile,...saved};
+  if(saved&&saved.cars?.length>=3&&saved.owned?.[saved.active]&&Number.isFinite(saved.credits))profile={...profile,...saved,roster:saved.roster||1};
   profile.cars=models.map((_,i)=>{
     const old=profile.cars[i]||{},t={...standard(i),...old};
     for(const axle of ['front','rear'])for(const prop of ['Width','Offset','Size'])if(old[axle+'Wheel'+prop]==null&&old['wheel'+prop]!=null)t[axle+'Wheel'+prop]=old['wheel'+prop];
@@ -1950,11 +1981,11 @@ function drive(v,input,dt,snow=0){
    }
  }else {v.vy=(nextH-oldHeight)/dt;v.y=nextH}
 
- for(let j of v.bodyAxle?[-v.bodyAxle,0,v.bodyAxle]:v.heavyPolice?[-1.23,1.23]:v.id>=10?[-.75,.75]:[-.97,.97]){
+ for(let j of v.bodyAxle?[-v.bodyAxle,0,v.bodyAxle]:v.heavyPolice?[-1.23,1.23]:isKei(v.id)?[-.75,.75]:[-.97,.97]){
    let x=v.x+j*sin(v.a),z=v.z-j*cos(v.a);
    for(const obj of solidGrid.get(gridKey(x,z))||[]){
      if(guardedBridge&&obj.viaductWall===guardedBridge)continue;
-     const ox=v.x,oz=v.z;collide(v,x,z,v.bodyRadius?v.bodyRadius:v.heavyPolice?1.08:v.id>=10?.69:.91,obj);
+     const ox=v.x,oz=v.z;collide(v,x,z,v.bodyRadius?v.bodyRadius:v.heavyPolice?1.08:isKei(v.id)?.69:.91,obj);
      x+=v.x-ox;z+=v.z-oz
    }
  }

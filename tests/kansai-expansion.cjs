@@ -5,7 +5,7 @@ for(const f of ['sim','race','replay','graphics','landscape','vehicles','camera'
 run(`
 const validate=m=>{assert(m.data.every(Number.isFinite));assert(m.indices.every(i=>i>=0&&i<m.data.length/12));return m};
 gpu={upload:validate,remove(){},gl:{drawingBufferWidth:1280,drawingBufferHeight:720}};
-assert.equal(models.length,14);assert.equal(models[7].drive,'AWD');assert.equal(models[8].drive,'FWD');
+assert.equal(models.length,19);assert.equal(models[7].drive,'AWD');assert.equal(models[8].drive,'FWD');
 for(let id of [7,8]){
  const signatures=new Set();
  for(let wing=7;wing<=10;wing++){

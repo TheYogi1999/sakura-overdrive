@@ -4,7 +4,7 @@ const run=s=>vm.runInContext(s,env);
 for(const f of ['sim','race','replay','graphics','landscape','vehicles','camera','tracks','foliage','litter','effects'])run(fs.readFileSync(path.join(__dirname,'../dist',f+'.js'),'utf8'));
 run(`
 layoutWorld();
-assert.equal(models.length,14);assert.equal(profile.cars.length,14);
+assert.equal(models.length,19);assert.equal(profile.cars.length,19);
 assert(roads.includes(northRoad)&&roads.includes(harborRoad)&&roads.includes(coastRoad));
 assert(roads.reduce((n,r)=>n+r.length,0)>15000);
 const props=[...worldTiles.values()].flatMap(t=>t.props);

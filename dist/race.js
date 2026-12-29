@@ -81,7 +81,7 @@ function readWorldReports(){try{const list=JSON.parse(localStorage.getItem(REPOR
 let worldReports=readWorldReports(),reportSequence=0;
 function makeReportDraft(p,source='Fahrzeug'){
  const x=clamp(p.x,-WEDGE,WEDGE),z=clamp(p.z,-WEDGE,WEDGE),n=nearest(x,z);
- return {id:'r-'+Date.now().toString(36)+'-'+(++reportSequence).toString(36),x,z,y:Number.isFinite(p.y)?p.y:driveHeight(x,z),heading:p.a||0,district:zone(x,z),road:n.r?.title||'',roadDistance:round(n.d||0),source,conditions:currentWorldStatus(),car:models[player.id]?.name||'',created:new Date().toISOString(),version:115,category:REPORT_CATEGORIES[0],radius:30,comment:''}
+ return {id:'r-'+Date.now().toString(36)+'-'+(++reportSequence).toString(36),x,z,y:Number.isFinite(p.y)?p.y:driveHeight(x,z),heading:p.a||0,district:zone(x,z),road:n.r?.title||'',roadDistance:round(n.d||0),source,conditions:currentWorldStatus(),car:models[player.id]?.name||'',created:new Date().toISOString(),version:116,category:REPORT_CATEGORIES[0],radius:30,comment:''}
 }
 function persistWorldReports(){try{localStorage.setItem(REPORT_KEY,JSON.stringify(worldReports));return true}catch(e){return false}}
 function clearAllWorldReports(){
@@ -104,7 +104,7 @@ function storeWorldReport(draft,comment,category,radius){
  const i=worldReports.findIndex(o=>o.id===r.id);if(i>=0)worldReports[i]=r;else if(worldReports.length<150)worldReports.push(r);else return null;
  return {report:r,persisted:persistWorldReports()};
 }
-function exportWorldReports(){return JSON.stringify({game:'Sakura Overdrive',schema:1,version:115,coordinateSystem:'Spielwelt, X/Z in Metern; Y Höhe',reports:worldReports},null,2)}
+function exportWorldReports(){return JSON.stringify({game:'Sakura Overdrive',schema:1,version:116,coordinateSystem:'Spielwelt, X/Z in Metern; Y Höhe',reports:worldReports},null,2)}
 function worldSelection(k){
  if(k==='weather')return selectedWeather();
  if(k==='season')return profile.autoSeason?0:1+selectedSeason();
@@ -375,7 +375,7 @@ function newEvent(index,zoneIndex=0){
  if(index===0){race.nextStreet=elapsedSim+95+50*abs(sin(elapsedSim+.54));if(profile.traffic!==false)trafficSpawn();patrolSpawn()}
  if(isCircuitRace(index))for(let i=0;i<3;i++) {
    let s=8+i*8, lane=(i%2===0?1:-1)*2.45;
-   let o=spawn(p.at(s,lane),[1,2,0][i]);Object.assign(o,{s,lane,pace:1+i*.082,finished:false,paint:[2,3,1][i]});opponents.push(o)
+   let o=spawn(p.at(s,lane),[14,17,18][i]);Object.assign(o,{s,lane,pace:1+i*.082,finished:false,paint:[2,3,1][i]});opponents.push(o)
  }
  if(index===4){
    race.wanted=2;race.amnesty=0;markSeen(race,player);
@@ -1652,7 +1652,7 @@ function spawnStreetRace(force=false){
  const seed=(floor(elapsedSim*37)+trafficSerial*13+7)>>>0,rand=rng(seed),racers=[];
  for(let j=0;j<2;j++){
    const car=makeTraffic(r,r.closed?wrap(s-j*9*dir,r.length):clamp(s-j*9*dir,2,r.length-2),dir,trafficSerial++);
-   const id=[0,2,6,9,7][floor(rand()*5)],tune={...standard(id),paint:[1,3,2,5,4][floor(rand()*5)],kit:3+floor(rand()*10),wing:1+floor(rand()*9),rim:2+floor(rand()*17),engine:2,turbo:2,neon:floor(rand()*5),finish:2,livery:2+floor(rand()*9)};
+   const id=[0,14,16,17,18][floor(rand()*5)],tune={...standard(id),paint:[1,3,2,5,4][floor(rand()*5)],kit:3+floor(rand()*10),wing:1+floor(rand()*9),rim:2+floor(rand()*17),engine:2,turbo:2,neon:floor(rand()*5),finish:2,livery:2+floor(rand()*9)};
    car.id=id;car.tune=tune;car.spec=spec(id,tune);car.paint=tune.paint;car.streetRacer=true;car.goal=car.pace;car.streetDistance=0;car.pace=(48+j*5+rand()*8)*roadPerformance.speed;car.speed=28+j*2;car.raceOffset=0;car.raceLane=j===1?-min(3.3,max(0,r.width-laneBase(r)-1.25)):0;car.truck=false;car.trailer=null;
    car.vx=sin(car.a)*car.speed;car.vz=-cos(car.a)*car.speed;racers.push(car);opponents.push(car)
  }

@@ -6,7 +6,9 @@ run(`
 assert.equal(profile.cars[0].frontWheelSize,108);assert.equal(profile.cars[0].rearWheelSize,108);assert.equal(profile.cars[0].wing,1);
 gpu={upload(m){assert(m.data.every(Number.isFinite));assert(m.indices.every(i=>i>=0&&i<m.data.length/12));return m},remove(){}};
 for(let id=0;id<models.length;id++){
- const t=standard(id),a=buildCar(id,t),range=a.modules;
+ // The v116 designs leave the factory with aero parts; they are modules, too.
+ const t={...standard(id),wing:0,splitter:0,exhaust:0},a=buildCar(id,t),range=a.modules;
+ if(newCars[id]){const f=buildCar(id,standard(id)).modules;assert(!!f.wing===!!standard(id).wing&&!!f.frontLip===!!standard(id).splitter)}
  assert.equal(t.wing,0);assert.equal(t.splitter,0);assert.equal(t.rearLip,0);
  for(const k of ['base','headlights','taillights','exhaust'])assert(range[k]&&range[k].end>range[k].start,models[id].name+' missing '+k);
  assert(!range.wing&&!range.frontLip&&!range.rearLip);

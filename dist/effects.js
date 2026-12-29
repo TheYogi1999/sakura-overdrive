@@ -1571,7 +1571,7 @@ function requestEngineBank(family){
  const ctx=soundCtx,record={buffer:null,failed:false};engineBankCache.set(family,record);
  // Single asset request per selected family; failures keep the proven old
  // sound for this session and do not trigger a request on every audio frame.
- record.promise=Promise.resolve().then(()=>fetch('assets/engine-banks/'+family+'.wav?v=115')).then(res=>{
+ record.promise=Promise.resolve().then(()=>fetch('assets/engine-banks/'+family+'.wav?v=116')).then(res=>{
    if(!res.ok)throw Error('Engine bank unavailable');return res.arrayBuffer()
  }).then(bytes=>ctx.decodeAudioData(bytes)).then(buffer=>{
    if(!buffer||!Number.isFinite(buffer.duration)||buffer.duration+.001<playerEngineBanks[family][3]/engineBankRate)throw Error('Engine bank incomplete');
@@ -1861,7 +1861,7 @@ function audioMix(input={}){
  const now=soundCtx.currentTime,v=player;
  const on=profile.sound&&stage==='drive'&&!document.hidden,garage=profile.sound&&stage==='garage'&&!document.hidden;
  const inTunnel=max(tunnelAt(v.x,v.z),underShelter(v.x,v.z)?.55:0);if(echoSend)echoSend.gain.setTargetAtTime(on?inTunnel*.67:0,now,.18);
- const gas=clamp(v.throttle??input.gas??0),tune=v.tune||profile.cars[v.id],character=v.id>=10?1.21:v.id===9?.80:v.id===7?.91:v.id===5?.86:[1,.99,.87,.73,1.16][tune?.engineSwap||0];
+ const gas=clamp(v.throttle??input.gas??0),tune=v.tune||profile.cars[v.id],character=isKei(v.id)?1.21:v.id===9?.80:v.id===7?.91:v.id===5?.86:[1,.99,.87,.73,1.16][tune?.engineSwap||0];
  if(!on||audioShiftCar!==v){audioShiftCar=v;audioShiftGear=v.gear;audioShiftUntil=0}
  else if(v.gear!==audioShiftGear){
    const up=v.gear>audioShiftGear;
@@ -1878,7 +1878,7 @@ function audioMix(input={}){
    const loop=loops[i];if(!loop)continue;
    const slip=max((v.burnout||0)*.79,clamp(v.drift*.84+(v.braking?.33:0)+(v.handbrake?.24:0))*clamp(v.speed/9));
    const heavy=clamp((weatherState.rain-.52)*2.1),rotor=helicopter?clamp(1-dist2(helicopter,v)/235)*(overheadCover(v.x,v.z,v.y)?.22:1):0;
-   const volume=i===9?(.14+.46*clamp(v.speed/35))*clamp(v.boostVisual||0):i===8?(loops[8]?(v.id>=10?.68:1)*(.052+.42*gas)*(.46+.54*v.rpm)*torqueCut:0):i===5?.40:i===6?heavy*.69*(1-inTunnel*.85):i===7?rotor*.58:i===0?(.13+.245*gas+(v.boosting?.06:0))*(loops[8]?.73:1.12)*torqueCut:i===1?slip*(v.ground?.43:.06):i===2?slip*(v.ground?.10:.68):i===3?max(weatherState.rain||0,v.washing?.82:0)*.52*(1-heavy*.52)*(1-inTunnel*.85):(.07+v.speed/180+(weatherState.storm||0)*.18+(weatherState.wind||0)*.25)*(1-inTunnel*.91);
+   const volume=i===9?(.14+.46*clamp(v.speed/35))*clamp(v.boostVisual||0):i===8?(loops[8]?(isKei(v.id)?.68:1)*(.052+.42*gas)*(.46+.54*v.rpm)*torqueCut:0):i===5?.40:i===6?heavy*.69*(1-inTunnel*.85):i===7?rotor*.58:i===0?(.13+.245*gas+(v.boosting?.06:0))*(loops[8]?.73:1.12)*torqueCut:i===1?slip*(v.ground?.43:.06):i===2?slip*(v.ground?.10:.68):i===3?max(weatherState.rain||0,v.washing?.82:0)*.52*(1-heavy*.52)*(1-inTunnel*.85):(.07+v.speed/180+(weatherState.storm||0)*.18+(weatherState.wind||0)*.25)*(1-inTunnel*.91);
    const support=i===0?1-engineBlend:i===8?1-engineBlend*.83:1;
    loop.gain.gain.setTargetAtTime((i===5?garage:on)?volume*support*(i===5?1:duck):0,now,i===8?.075:i>=5?.22:.053);
    if(loop.pan&&helicopter){const dx=helicopter.x-v.x,dz=helicopter.z-v.z;loop.pan.pan.setTargetAtTime(clamp((dx*cos(followYaw)+dz*sin(followYaw))/max(1,hypot(dx,dz)),-.95,.95),now,.19)}
