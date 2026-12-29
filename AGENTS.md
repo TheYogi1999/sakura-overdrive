@@ -12,7 +12,7 @@ This repository is the shared source of truth for human, ChatGPT/Codex and Claud
 - `dist/` is the editable source, not generated output. No external runtime dependencies or build step. Preserve relative paths so project GitHub Pages works at a subpath.
 - Preserve player saves, customization, accessibility and control mappings; migrate data formats explicitly. Test keyboard, gamepad and touch when modifying UI or input.
 - `sim.js` contains core simulation/world logic; `graphics.js`, `webgpu.js`, `landscape.js`, `vehicles.js`, `effects.js` and related modules render the world; `game.js` coordinates gameplay; `menus.js` handles menus. Inspect actual definitions before changing behavior.
-- Police radio uses the existing audio assets and catalogs; preserve playback integrity and avoid repetitive or interrupted dialogue.
+- Police radio uses the existing audio assets and catalogs; preserve playback integrity and avoid repetitive or interrupted dialogue. Read [RADIO-VOICES.md](RADIO-VOICES.md) before changing speech or adding phrases. Every call sign has exactly one fixed actor; append new recordings with the documented voice ID, never swap actors, and leave unrecorded events silent.
 - Keep expensive GPU features optional. Avoid allocations in frame loops, cap effects, profile before claiming FPS improvements, preserve context-loss recovery and fallback rendering.
 - Keep map reports reproducible: game version, X/Z meters, Y elevation, heading, district, road, weather, time, season, radius and description.
 - Preserve asset licenses and original assets. Do not add an open-source license without the owner's decision.
