@@ -1523,7 +1523,7 @@ function requestEngineBank(family){
  const ctx=soundCtx,record={buffer:null,failed:false};engineBankCache.set(family,record);
  // Single asset request per selected family; failures keep the proven old
  // sound for this session and do not trigger a request on every audio frame.
- record.promise=Promise.resolve().then(()=>fetch('assets/engine-banks/'+family+'.wav?v=108')).then(res=>{
+ record.promise=Promise.resolve().then(()=>fetch('assets/engine-banks/'+family+'.wav?v=109')).then(res=>{
    if(!res.ok)throw Error('Engine bank unavailable');return res.arrayBuffer()
  }).then(bytes=>ctx.decodeAudioData(bytes)).then(buffer=>{
    if(!buffer||!Number.isFinite(buffer.duration)||buffer.duration+.001<playerEngineBanks[family][3]/engineBankRate)throw Error('Engine bank incomplete');

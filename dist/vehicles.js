@@ -401,16 +401,53 @@ function sculptMirror(m,side,x,y,z,retro=false,paint=8,size=1){
  }
 }
 // Aerodynamic wing: convex airfoil, tapered ends and purposeful camber.
-function aeroBlade(m,w,y,z,depth,thickness,col,mat,sweep=.055){
- const span=[-1,-.86,-.52,0,.52,.86,1],chord=[0,.07,.22,.42,.63,.82,1];
- const P=(i,j,side)=>{const x=span[i],u=chord[j],f=1-.12*abs(x);
-   return [x*w,y+.016*x*x+(.030*u-.019*sin(PI*u))*f+side*thickness*.5*sin(PI*u)**.65,z+(u-.5)*depth*f+sweep*x*x]
- };
- for(let i=1;i<span.length;i++)for(let j=1;j<chord.length;j++)for(const side of [-1,1]){
-   const a=P(i-1,j-1,side),b=P(i,j-1,side),c=P(i,j,side),d=P(i-1,j,side);
-   m.quad(...(side<0?[a,b,c,d]:[d,c,b,a]),col,mat)
+// ---------- Front lips. body(u) runs around the bumper from wheel arch to wheel
+// arch: u in -1..1, corners at |u|=c.turn. Everything is offset from that line, so
+// lip, splitter plate and fins stay in contact with the bodywork.
+function buildFrontLip(m,style,c){
+ if(!style)return;
+ const L=c.length,mat=c.mat,Y=c.low||0,out=u=>{const a=c.body(max(-1,u-.05)),b=c.body(min(1,u+.05)),dx=b[0]-a[0],dz=b[2]-a[2],l=hypot(dx,dz)||1;return [dz/l,0,-dx/l]};
+ const at=(u,o,y)=>{const p=c.body(u),n=out(u);return [p[0]+n[0]*o,y,p[2]+n[2]*o]};
+ const N=44;
+ const end=u=>1-smooth(.80,1,abs(u)),chin=u=>smooth(.30,.68,abs(u))*end(u);
+ const strip=(P,n,col,k,dir)=>skinGrid(m,(a,v)=>P(a*2-1,v),N,n,col,k,dir);
+ const race=style===2;
+ // Section of the painted lip: rises from the bumper skin, rolls outwards and
+ // drops to a thin edge.
+ const S=race?[[-.012,.232],[.012,.222],[.026,.196],[.032,.160],[.034,.112]]:[[-.012,.236],[.014,.226],[.034,.198],[.050,.162],[.072,.132],[.084,.118]];
+ const section=(u,v)=>{const f=v*(S.length-1),i=min(S.length-2,floor(f)),q=f-i,G=k=>S[clamp(k,0,S.length-1)],e=.30+.70*end(u);
+   const [o,y]=[0,1].map(k=>.5*(2*G(i)[k]+(G(i+1)[k]-G(i-1)[k])*q+(2*G(i-1)[k]-5*G(i)[k]+4*G(i+1)[k]-G(i+2)[k])*q*q+(3*G(i)[k]-G(i-1)[k]-3*G(i+1)[k]+G(i+2)[k])*q**3));
+   return at(u,o>0?o*e*(race?1:mix(1,L,v)):o,y+Y-chin(u)*.010*v)};
+ const low=u=>section(u,1),dirs=p=>[p[0]*.6,.3,-1];
+ strip(section,10,'ffffff',mat,dirs);
+ if(!race){
+   // Dark edge strip and closed underside.
+   strip((u,v)=>{const p=low(u);return [p[0],p[1]-.016*v,p[2]]},1,'252b32',0,dirs);
+   strip((u,v)=>{const p=low(u),q=at(u,-.09,p[1]-.016);return [mix(p[0],q[0],v),p[1]-.016,mix(p[2],q[2],v)]},1,'1c2127',0,()=>[0,-1,0]);
+ }else{
+   // Carbon plate with rounded nose, wider at the corners.
+   const y=.098+Y,reach=u=>(.105+.030*smooth(.35,.72,abs(u)))*mix(L,1+(L-1)*.35,smooth(.45,.75,abs(u)))*(.22+.78*(1-smooth(.80,1,abs(u))**2)),edge=[[-.16,.007],[-.02,.007],[.6,.007],[.94,.007],[1,.0045],[1,-.0045],[.94,-.007],[-.16,-.007]];
+   strip((u,v)=>{const f=v*(edge.length-1),i=min(edge.length-2,floor(f)),q=f-i,a=edge[i],b=edge[i+1],o=mix(a[0],b[0],q);return at(u,o<0?o:o*reach(u),y+mix(a[1],b[1],q))},14,'d2d6da',25,p=>[0,p[1]-y,-.02]);
+   for(const s of [-1,1]){
+     // Support rods between plate and bumper.
+     const u=s*c.rod,a=at(u,reach(u)*.80,y+.006),b=at(u,c.rodOut,.300+Y);
+     m.tube(a,b,.0075,.0075,'c4ccd2',10,8,true);
+     m.ellipsoid(a[0],a[1]+.005,a[2],.014,.008,.014,'3a4149',10,8,4);
+     const h=at(u,-.01,.300+Y);m.tube(h,b,.013,.011,'2a3037',0,8,true);
+     // Upright fence on the outer end of the plate.
+     const F=.90,q=k=>at(s*mix(c.turn*.98,F,k),reach(s*mix(c.turn*.98,F,k))*.90,y),top=k=>.075*sin(PI*min(1,.12+k*.75))**.7;
+     for(const side of [0,.008])skinGrid(m,(k,v)=>{const p=q(k);return [p[0]-s*side,p[1]+top(k)*v,p[2]]},8,2,'d2d6da',25,()=>[side?-s:s,0,0]);
+     skinGrid(m,(k,v)=>{const p=q(k);return [p[0]-s*.008*v,p[1]+top(k),p[2]]},8,1,'d2d6da',25,()=>[0,1,0]);
+     // Two dive planes on the side of the bumper.
+     for(let i=0;i<2;i++){
+       const ya=.315+i*.085+Y,rise=.055,g=(k,v,d)=>{const w=s*mix(c.turn*.97,.95,k),o=v*.062*L*sin(PI*(.10+.62*k))**.6,yy=ya+rise*k*k,p=c.body(w),n=out(w);return [p[0]+n[0]*(o-.004),yy+v*.012-d,p[2]+n[2]*(o-.004)]};
+       for(const d of [0,.007])skinGrid(m,(k,v)=>g(k,v,d),8,2,'ffffff',d?25:mat,()=>[0,d?-1:1,0]);
+       skinGrid(m,(k,v)=>g(k,1,.007*v),8,1,'ffffff',mat,()=>[s,0,-.4]);
+     }
+   }
  }
- for(const i of [0,span.length-1])for(let j=1;j<chord.length;j++)m.quad(P(i,j-1,-1),P(i,j,-1),P(i,j,1),P(i,j-1,1),col,mat)
+ // Closed ends in front of the wheels.
+ for(const s of [-1,1])skinGrid(m,(a,v)=>{const p=section(s,v),q=at(s,-.03,p[1]);return [mix(p[0],q[0],a),p[1],mix(p[2],q[2],a)]},1,10,'ffffff',mat,()=>[0,0,1])
 }
 // ---------- Spoilers. Every part takes its position from the body it is mounted
 // on: deck(x,z) is the boot height, edge(x) the tail line, roof the upper rim of
@@ -760,7 +797,13 @@ function buildKeiPickup(id,t,low=false){
    }
    markVehiclePart(m,'wing',wingStart);
    addRearLip(m,t,tail,w,(x,z)=>z,kitFit[id][3]);
-   if(t.splitter)vehiclePart(m,'frontLip',()=>aeroBlade(m,w*.92,.18,nose+.02,.24*tuneValue(t,'splitterLength')/100,.052,'ffffff',trim));
+   if(t.splitter)vehiclePart(m,'frontLip',()=>{
+     const turnAt=.74,last=min(-wb-archR(-wb)-.012,nose+.33),W=w+.016,front=u=>nose-.058+corner*.85*u**4;
+     buildFrontLip(m,t.splitter,{length:tuneValue(t,'splitterLength')/100,mat:trim,turn:turnAt,rod:.36,rodOut:.006,low:.045,body(u){
+       const s=sign(u),v=abs(u);
+       return v<=turnAt?[s*v/turnAt*W,0,front(v/turnAt)]:[s*(W-.004),0,mix(front(1),last,(v-turnAt)/(1-turnAt))]
+     }})
+   });
    // Pipe runs back below the bumper from the frame.
    const exhaustStart=m.data.length,e=exhaustDimensions(id,t),ex=exhaustStyles[t.exhaust]||exhaustStyles[0],size=t.exhaust?1:.72;
    for(const side of t.exhaust||!work?[-1,1]:[1]){const x=side*e.x/shape.bodyScale*(t.exhaust?1:.80),y=t.exhaust?e.y:.205;m.tube([x*.9,y,tail-.62],[x,y,tail-.10],.030,.030,'5b646b',10,8);customTip(m,x,y,tail-.16,e.z-(t.exhaust?0:.045),ex.w*e.size*size,ex.h*e.size*size,ex.shape,'a5b2ba')}
@@ -968,7 +1011,8 @@ function buildCar(id,parts,police=false){
      m.quad(upper(a),upper(b),upper(c),upper(d),'eeeeee',paint)
    }
  }
- m.box(0,.13,0,1.46,.153,tail-nose-.046,trim);
+ // Ends behind the curved nose; its square corners used to show below the lamps.
+ m.box(0,.13,.10,1.46,.153,tail-nose-.246,trim);
  for(let i=0;i<16;i++){
    const P=(k,y,z)=>{const x=(k/8-1)*widthAt(nose)*.94;return [x,y,endShape(x,nose)+z]};
    m.quad(P(i,.115,-.025),P(i+1,.115,-.025),P(i+1,.177,-.018),P(i,.177,-.018),trim,0);
@@ -1010,7 +1054,7 @@ function buildCar(id,parts,police=false){
    const x=side*(faceW*.71);
    if(id!==5&&id!==3)intake(x,.303,min(.33,faceW*.55),id===4?.19:.135,nose-.045,id===4?1:0);
    else m.box(x,.296,endShape(x,nose)-.034,.21,.028,.022,'bd9862',10);
-   m.box(side*faceW*.71,.192,endShape(side*faceW*.71,nose)-.034,.18,.021,.033,'b4b7bb',trimPaint);
+   if(!parts.splitter)m.box(side*faceW*.71,.192,endShape(side*faceW*.71,nose)-.034,.18,.021,.033,'b4b7bb',trimPaint);
  }
  // A single fitted lamp assembly per side, with actual replacement optics.
  const headStart=m.data.length,lampAnchors=[],lampSize=tuneValue(parts,'lampSize')/100;
@@ -1278,19 +1322,14 @@ function buildCar(id,parts,police=false){
  }
  const splitterStart=m.data.length;
  if(parts.splitter){
-   const w=widthAt(nose)*1.02,sections=20;
-   const P=(i,k)=>{const u=2*i/sections-1,x=u*w;return [x*(k===2?1.015:1),k===0?.086:k===1?.137:.135,endShape(x,nose)+(k===2?.33:-.112+.052*abs(u))]};
-   for(let i=0;i<sections;i++){
-     m.quad(P(i,0),P(i+1,0),P(i+1,1),P(i,1),'303842',trimPaint);
-     m.quad(P(i,1),P(i+1,1),P(i+1,2),P(i,2),'e6e8eb',trimPaint);
-   }
-   if(parts.splitter===2)for(const side of [-1,1]){
-     const x=side*w,z=endShape(x,nose);
-     m.quad([x,.137,z-.062],[x,.137,z+.33],[x,.29,z+.24],[x,.237,z+.015],'ffffff',trimPaint);
-     m.tube([side*.61,.138,endShape(.61,nose)-.09],[side*.51,.31,endShape(.51,nose)+.085],.010,.010,polished,10,6)
-   }
+   // Lowest visible outline of the bumper: wrapped nose, then the corner returns.
+   const turnAt=.70,half=faceW*.925,corner=endShape(half,nose)-.046,last=clamp(-wb-(id===5?.457:.500)*shape.frontWheelScale-.012,nose+.20,nose+.325);
+   buildFrontLip(m,parts.splitter,{length:tuneValue(parts,'splitterLength')/100,mat:trimPaint,turn:turnAt,rod:.36,rodOut:.012,body(u){
+     const s=sign(u),v=abs(u);
+     if(v<=turnAt){const x=v/turnAt*half;return [s*x,0,endShape(x,nose)-.046]}
+     const f=(v-turnAt)/(1-turnAt),Z=mix(corner,last,f);return [s*mix(half,widthAt(Z)-.045+.030*clamp((Z-nose-.123)/.195),smooth(0,.55,f)),0,Z]
+   }});
  }
- if(parts.splitter)scalePart(m,splitterStart,1,1,tuneValue(parts,"splitterLength")/100,nose+.22);
  markVehiclePart(m,'frontLip',splitterStart);
  addRearLip(m,parts,tail,widthAt(tail),endShape,kitFit[id][3]);
  const customExhaustStart=m.data.length;
