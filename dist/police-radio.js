@@ -6,7 +6,7 @@ const policeRadio={session:null,queue:[],active:null,heat:0,seen:false,seenSince
  lastPlace:'',lastHeading:'',lastActivity:'',actionAt:{},keyAt:{},unitIds:new WeakMap(),unitCounter:0,speakerProfiles:new Map(),
  nextAt:0,serial:0,playback:null,captionKey:'',hidden:false,history:null,historySeq:0,test:null};
 const radioNames={
- 'Sakura-Ringautobahn':'Shiosai Outer Ring','Fujimi Nordzubringer':'Fujimi North exit',
+ 'Sakura-Ringautobahn':'the Sakura Ring motorway','Fujimi Nordzubringer':'Fujimi North Feeder',
  'Fujimi-Höhen':'Fujimi Heights','Kitsune-Wald':'Kitsune Forest','Sakura-Pass':'Sakura Pass',
  'Ostgrat':'East Ridge','Fujimi-Ost':'East Fujimi','Südliches Tal':'South Valley',
  'Shiosai Außenring':'Shiosai Outer Ring','Fujimi Nordring':'Fujimi North Ring',
@@ -18,29 +18,50 @@ const radioNames={
  'Fujimi Ost-Abfahrt':'Fujimi East exit','Shiosai Südverbindung':'Shiosai South Link',
  'Südpass':'South Pass','Laternenweg':'Lantern Road','Tempelweg':'Temple Road',
  'Kōyō-Straße':'Koyo Road','Fujimi-Kammweg':'Fujimi Ridge Trail',
- 'Fujimi Westsiedlung':'Fujimi North Ring','Fujimi Ostsiedlung':'Fujimi North Ring','Shiosai Industriepark':'South Valley','Shiosai Werkstraße':'South Valley','Fujimi Dorfstraße':'Fujimi Heights',
+ 'Fujimi Westsiedlung':'Fujimi West Village Road','Fujimi Ostsiedlung':'Fujimi East Village Road','Shiosai Industriepark':'Shiosai Industrial Park Road','Shiosai Werkstraße':'Shiosai Factory Road','Fujimi Dorfstraße':'Fujimi Village Road',
+ 'Nishiyama Bergautobahn':'Nishiyama Mountain Motorway','Minato Driftzufahrt':'Minato Drift Access Road',
  'Fujimi-Talbrücke':'Fujimi Valley Bridge','Shiosai-Verbindung':'Shiosai Link',
  'Osaka Zufahrt':'Osaka Access Road','Hoshimi-Waldschleife':'Hoshimi Forest Loop',
  'Shiosai Airport-Zufahrt':'Shiosai Airport Access Road','Yamabiko-Tōge':'Yamabiko Pass'
 };
 const radioClock=()=>typeof performance!=='undefined'?performance.now()/1000:Date.now()/1000;
-function radioEnglish(name){if(/ · (Aus|Auf)fahrt$/.test(name))return 'Shiosai Outer Ring';return radioNames[name]||String(name||'the district').replace(/ß/g,'ss').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/-/g,' ')}
+const radioInterchanges={'Shiosai Süd':'Shiosai South',Kaihama:'Kaihama',Ostgrat:'East Ridge','Fujimi Nordring':'Fujimi North Ring',Fujimi:'Fujimi',Yamabiko:'Yamabiko',Nishiyama:'Nishiyama','Shiosai West':'Shiosai West'};
+function radioEnglish(name){
+ const ramp=String(name||'').match(/^(.+) · (Aus|Auf)fahrt$/);
+ if(ramp&&radioInterchanges[ramp[1]])return 'the '+radioInterchanges[ramp[1]]+(ramp[2]==='Aus'?' exit ramp':' entry ramp');
+ return radioNames[name]||String(name||'the district').replace(/ß/g,'ss').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/-/g,' ')
+}
+// The new elevated carriageways and ramps share horizontal coordinates
+// with surface streets. Compare the actual local road segments by height
+// and distance, rather than merely selecting the widest bridge footprint.
+function radioRoadAt(p){
+ const candidates=new Map(),x=p.x,z=p.z;
+ for(const seg of roadGrid.get(gridKey(x,z))||[]){
+   const {r,p:a,q:b,dx,dz,inv}=seg,rx=x-a.x,rz=z-a.z,t=clamp((rx*dx+rz*dz)*inv),d=hypot(rx-dx*t,rz-dz*t);
+   if(d>r.width*(r.ground?1.13:1.09)+1.5||d>=(candidates.get(r)?.d??Infinity))continue;
+   candidates.set(r,{r,d,s:mix(a.s,b.s,t)})
+ }
+ let result=null,best=Infinity;
+ for(const c of candidates.values()){
+   const y=roadLevel(c.r,c.s,x,z),dy=Number.isFinite(p.y)?abs(p.y-y):0;
+   if(dy>3.3)continue;
+   const score=c.d+dy*1.7;
+   if(score<best){best=score;result=c}
+ }
+ return result
+}
 function radioPosition(p){
- if(!p||!Number.isFinite(p.x+p.z))return {place:'the last reported area',spoken:'in the last reported area',heading:'',speed:0};
- const n=nearest(p.x,p.z);
- // Overpasses share X/Z coordinates with the roads below. Prefer the
- // deck's actual road name only when the confirmed vehicle altitude fits.
- const deck=Number.isFinite(p.y)?bridgeAt(p.x,p.z):null;
- const onDeck=deck&&abs(bridgeDeckHeight(deck.b,deck.s,p.x,p.z)-p.y)<3.3;
- const onRoad=onDeck||n.r&&n.d<n.r.width*1.13+2&&(!deck||!n.r.viaduct);
- const road=onDeck?deck.b.route:onRoad?n.r:null;
- // District expansions use already recorded area names until their own
- // individual street-name recordings are available.
- const area=!!road&&typeof districtRoads!=='undefined'&&districtRoads.includes(road);
- const place=radioEnglish(road?.title||p.district||zone(p.x,p.z));
+ if(!p||!Number.isFinite(p.x+p.z))return {place:'the last reported area',spoken:'in the last reported area',heading:'',speed:0,kind:''};
+ const road=radioRoadAt(p)?.r||null;
+ let place=radioEnglish(road?.title||p.district||zone(p.x,p.z));
+ if(road?.motorway){
+   const sector=abs(p.x)>abs(p.z)?(p.x>0?'East':'West'):(p.z>0?'South':'North');
+   place='Sakura Ring '+sector
+ }
+ const kind=road?.slip?'ramp':road?.motorway?'motorway':'';
  const vx=p.vx||0,vz=p.vz||0,speed=hypot(vx,vz);
  const heading=speed>2?['northbound','northeastbound','eastbound','southeastbound','southbound','southwestbound','westbound','northwestbound'][wrap(round(atan2(vx,-vz)/(PI/4)),8)]:'';
- return {place,spoken:(onRoad&&!area?'on ':'in ')+place,heading,speed}
+ return {place,spoken:(road?'on ':'in ')+place,heading,speed,kind}
 }
 function radioColor(hex){
  if(!/^#[0-9a-f]{6}$/i.test(hex||''))return '';
@@ -68,7 +89,7 @@ function radioHistory(){
  m.history=new Map();
  try{
    const saved=JSON.parse(localStorage.getItem('sakura-radio-history-v80')||'[]');
-   for(const row of Array.isArray(saved)?saved.slice(-380):[]){
+   for(const row of Array.isArray(saved)?saved.slice(-512):[]){
      if(!Array.isArray(row)||typeof row[0]!=='string'||!Number.isFinite(row[1]))continue;
      m.history.set(row[0],row[1]);m.historySeq=max(m.historySeq,row[1])
    }
@@ -78,7 +99,7 @@ function radioHistory(){
 function radioRemember(line){
  if(!line?.variant||line.remembered||line.test)return;
  line.remembered=true;const h=radioHistory();h.delete(line.variant);h.set(line.variant,++policeRadio.historySeq);
- while(h.size>380)h.delete(h.keys().next().value);
+ while(h.size>512)h.delete(h.keys().next().value);
  try{localStorage.setItem('sakura-radio-history-v80',JSON.stringify([...h]))}catch{}
 }
 function radioVoice(speaker){return speaker==='Dispatch'?'dispatch':speaker==='Air One'?'air':'ground'}
@@ -97,42 +118,48 @@ function radioSpeakerProfile(speaker,preview=false){
  if(!preview)m.speakerProfiles.set(speaker,identity);
  return identity
 }
-function radioLine(group,speaker,extras=[],identity=radioSpeakerProfile(speaker)){
+function radioRegionalTable(identity){
+ const data=typeof RADIO_MOTORWAY!=='undefined'?RADIO_MOTORWAY:null;
+ return data&&(identity.natural?data.cues[identity.role]:data.classicCues?.[identity.role])
+}
+function radioLine(group,speaker,extras=[],identity=radioSpeakerProfile(speaker),regional=true){
  const voice=identity.role,expansion=typeof RADIO_PURSUIT!=='undefined'?RADIO_PURSUIT:null;
  const extraGroup=expansion?.groups[group],choices=extraGroup||RADIO_GROUPS[group]||[],h=radioHistory();
  const reserved=new Set(policeRadio.queue.map(q=>q.variant));
  if(policeRadio.active?.variant)reserved.add(policeRadio.active.variant);
  const table=identity.natural?RADIO_NATURAL[voice]:RADIO_CUES[voice];
  const expanded=extraGroup?(identity.natural?expansion.cues[voice]:expansion.classicCues?.[voice]):null;
- const pool=choices.filter(t=>(extraGroup?expanded:table)?.[t]);
- if(!pool.length){
+ const regionalTable=regional?radioRegionalTable(identity):null;
+ const extraChoices=regionalTable?RADIO_MOTORWAY.groups[group]||[]:[];
+ const entries=[];
+ const add=(list,cues,prefix)=>list.forEach((t,i)=>{
+   if(cues?.[t]&&!entries.some(e=>e.t===t)){const id=group+'|'+prefix+i;entries.push({t,id,age:h.get(id)??-1})}
+ });
+ add(choices,extraGroup?expanded:table,'');add(extraChoices,regionalTable,'world|');
+ if(!entries.length){
    const fallback=radioExpansionFallback(group);
-   if(fallback!==group)return radioLine(fallback,speaker,extras,identity);
-   // A missing observation in this actor's catalog may not be spoken by
-   // a different actor. A confirmation with known metadata is safe;
-   // otherwise omit the unsupported transmission.
+   if(fallback!==group)return radioLine(fallback,speaker,extras,identity,regional);
    if(identity.natural&&extras.length&&table?.['Copy. Confirmed report.']){
-     const parts=['Copy. Confirmed report.',...radioVoiceDetails(extras,table)];
-     return {text:parts.join(' '),parts,voice,variant:group+'|confirm',natural:true,voiceIdentity:identity,speaker}
+     const parts=['Copy. Confirmed report.',...radioVoiceDetails(extras,table,regionalTable)];
+     return {text:parts.join(' '),parts,voice,variant:group+'|confirm',natural:true,voiceIdentity:identity,speaker,group,regional}
    }
    return null
  }
- const entries=pool.map(t=>({t,id:group+'|'+choices.indexOf(t),age:h.get(group+'|'+choices.indexOf(t))??-1}));
  const free=entries.filter(e=>!reserved.has(e.id)),options=free.length?free:entries;
  const oldest=min(...options.map(e=>e.age)),tied=options.filter(e=>e.age===oldest),pick=tied[floor(Math.random()*tied.length)];
- const parts=[pick.t,...radioVoiceDetails(extras,table)];
- return {text:parts.join(' '),parts,voice,variant:pick.id,natural:identity.natural,voiceIdentity:identity,speaker,...(extraGroup?{expansion:group}:{})}
+ const parts=[pick.t,...radioVoiceDetails(extras,table,regionalTable)];
+ return {text:parts.join(' '),parts,voice,variant:pick.id,natural:identity.natural,voiceIdentity:identity,speaker,group,regional,...(extraGroup?{expansion:group}:{})}
 }
-function radioVoiceDetails(extras,table){
+function radioVoiceDetails(extras,table,regionalTable=null){
  const parts=[];
  for(const t of extras){
    if(!t)continue;
-   const recorded=table?.[t]?t:/^On /.test(t)&&table?.['On the reported road.']?'On the reported road.':/^In /.test(t)&&table?.['In the last reported area.']?'In the last reported area.':null;
+   const recorded=table?.[t]||regionalTable?.[t]?t:/^On /.test(t)&&table?.['On the reported road.']?'On the reported road.':/^In /.test(t)&&table?.['In the last reported area.']?'In the last reported area.':null;
    if(recorded&&!parts.includes(recorded))parts.push(recorded)
  }
  return parts
 }
-function radioExpansionFallback(group){return ({breach:'impact',reckless:'fast',offroadUnit:'heavy',blockMore:'block',airFollow:'airVisual',airLost:'lost',airRegain:'reacquire',airReckless:'fast'})[group]||group}
+function radioExpansionFallback(group){return ({breach:'impact',reckless:'fast',offroadUnit:'heavy',blockMore:'block',airFollow:'airVisual',airLost:'lost',airRegain:'reacquire',airReckless:'fast',roadPosition:'position',rampPosition:'position'})[group]||group}
 function radioPositionParts(info){
  if(!info)return ['In the last reported area.'];
  const head=info.heading?info.heading[0].toUpperCase()+info.heading.slice(1)+'.':null;
@@ -167,7 +194,7 @@ function radioLoadBank(name,ctx){
  if(radioBankCache.has(name)){const e=radioBankCache.get(name);radioBankCache.delete(name);radioBankCache.set(name,e);return Promise.resolve(e.buffer)}
  if(radioBankPending.has(name))return radioBankPending.get(name);
  const task=Promise.resolve().then(async()=>{
-   const response=await fetch('assets/radio/'+name+'.mp3?v=98');
+   const response=await fetch('assets/radio/'+name+'.mp3?v=99');
    if(!response.ok)throw Error('Radio audio '+response.status);
    const buffer=await ctx.decodeAudioData(await response.arrayBuffer());
    if(radioBankContext===ctx){
@@ -279,14 +306,21 @@ async function radioPlay(line,playback,isCurrent,done){
  const identity=line.voiceIdentity||radioSpeakerProfile(line.speaker||({air:'Air One',ground:'Unit 11',dispatch:'Dispatch'})[line.voice]);
  const table=identity.natural?RADIO_NATURAL[identity.role]:RADIO_CUES[identity.role];
  const expanded=line.expansion&&typeof RADIO_PURSUIT!=='undefined'?(identity.natural?RADIO_PURSUIT.cues[identity.role]:RADIO_PURSUIT.classicCues?.[identity.role]):null;
- const entries=line.parts.map(text=>expanded?.[text]||table?.[text]);
+ const regionalTable=line.regional!==false?radioRegionalTable(identity):null;
+ const entries=line.parts.map(text=>expanded?.[text]||table?.[text]||regionalTable?.[text]);
  if(!entries.length||entries.some(e=>!e))throw Error('Missing phrase for fixed radio voice');
  let banks;
  try{banks=new Map(await Promise.all([...new Set(entries.map(e=>e[0]))].map(async file=>[file,await radioLoadBank(file,ctx)])))}
  catch(e){
+   // A new bank may fail to load (offline or cache eviction). Drop only
+   // the regional extension and retry a recorded base line of this actor.
+   if(regionalTable&&line.parts.some(t=>regionalTable[t]&&!table?.[t]&&!expanded?.[t])&&isCurrent()&&!playback.cancelled){
+     const replacement=radioLine(line.group||'position',line.speaker,line.parts.slice(1),identity,false);
+     if(replacement){Object.assign(line,replacement,{expansion:replacement.expansion||null});radioCaption(line);return radioPlay(line,playback,isCurrent,done)}
+   }
    if(line.expansion&&isCurrent()&&!playback.cancelled){
      const fallback=radioExpansionFallback(line.expansion);
-     const replacement=fallback!==line.expansion?radioLine(fallback,line.speaker,line.parts.slice(1),identity):null;
+     const replacement=fallback!==line.expansion?radioLine(fallback,line.speaker,line.parts.slice(1),identity,line.regional!==false):null;
      if(replacement){Object.assign(line,replacement,{expansion:null});radioCaption(line);return radioPlay(line,playback,isCurrent,done)}
    }
    // No mid-chase switch to a different recording actor. Report failure
@@ -427,7 +461,11 @@ function radioObserve(){
      const d=dist2(witness,known),rel=localAt({...known,a:atan2(known.vx,-known.vz)},witness.x,witness.z);
      if(d<65&&Math.random()<.38)extras.push(rel.f<-8?'I am behind the suspect.':rel.f>8?'I am ahead of the suspect.':'I am alongside the suspect.')
    }
-   if(radioSay('position',speaker,speaker==='Air One'?'airVisual':'position',extras,3,'seen',5.5)){m.lastPlace=info.place;m.lastHeading=info.heading;m.lastReport=t}
+   // Mix the location-specific reports with normal pursuit dialogue so a
+   // long motorway chase does not alternate between the same two lines.
+   const special=info.place!==m.lastPlace||Math.random()<.35;
+   const contextGroup=special&&info.kind==='ramp'?'rampPosition':special&&info.kind==='motorway'?'roadPosition':speaker==='Air One'?'airVisual':'position';
+   if(radioSay('position',speaker,contextGroup,extras,3,'seen',5.5)){m.lastPlace=info.place;m.lastHeading=info.heading;m.lastReport=t}
  }
 }
 function policeRadioFrame(){
