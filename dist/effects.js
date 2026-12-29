@@ -1491,6 +1491,112 @@ function renderMap(ctx,big=false,route=null){
 }
 let audioShiftGear=null,audioShiftCar=null,audioShiftUntil=0,audioBoostCar=null,audioBoostActive=false;
 let soundCtx=null,loops=[],sfxPending=false,oneShots=new Map(),sfxVoices=0,lastCrashAudio=-99;
+// Five small lossless banks derived from the original engine auditions.
+// Each WAV is a mono atlas of three individually seamless loops (frame bounds
+// at 32 kHz). Only the currently driven motor has active player audio nodes.
+// The original motor/load pair remains a quiet supporting layer and fallback.
+const playerEngineBanks={
+ i4:[0,34316,47809,67118],boxer:[0,35941,69566,92556],
+ i6:[0,19701,51640,99353],rotary:[0,32830,43581,96604],v8:[0,25684,51142,81900]
+};
+const playerEngineStock=['i6','i4','i6','i4','i4',null,'i4','boxer','i4','v8',null,null,null,null];
+const playerEngineSwaps=[null,'i4','i6','v8','rotary'];
+const engineRpmBands=[.14,.51,.87],engineBankRate=32000;
+const engineBankCache=new Map();
+let activePlayerEngine=null,retiringPlayerEngine=null;
+function playerEngineFamily(id,tune){
+ return playerEngineSwaps[tune?.engineSwap||0]||playerEngineStock[id]||null
+}
+function engineBankWeights(rpm,out=[0,0,0]){
+ const t=rpm<=engineRpmBands[1]?smooth(engineRpmBands[0],engineRpmBands[1],rpm):smooth(engineRpmBands[1],engineRpmBands[2],rpm);
+ const a=cos(t*PI/2),b=sin(t*PI/2);
+ if(rpm<=engineRpmBands[1]){out[0]=a;out[1]=b;out[2]=0}else{out[0]=0;out[1]=a;out[2]=b}
+ return out
+}
+function engineBankPitch(rpm,band){
+ // The three source excerpts were retuned to the same target curve offline.
+ // Both neighboring layers therefore track one pulse-rate curve at a crossing.
+ return clamp((.58+3*rpm)/(.58+3*engineRpmBands[band]),.48,2.3)
+}
+function requestEngineBank(family){
+ if(!family||engineBankCache.has(family)||!soundCtx)return;
+ const ctx=soundCtx,record={buffer:null,failed:false};engineBankCache.set(family,record);
+ // Single asset request per selected family; failures keep the proven old
+ // sound for this session and do not trigger a request on every audio frame.
+ record.promise=Promise.resolve().then(()=>fetch('assets/engine-banks/'+family+'.wav?v=97')).then(res=>{
+   if(!res.ok)throw Error('Engine bank unavailable');return res.arrayBuffer()
+ }).then(bytes=>ctx.decodeAudioData(bytes)).then(buffer=>{
+   if(!buffer||!Number.isFinite(buffer.duration)||buffer.duration+.001<playerEngineBanks[family][3]/engineBankRate)throw Error('Engine bank incomplete');
+   record.buffer=buffer;return buffer
+ }).catch(()=>{record.failed=true;return null})
+}
+function disconnectPlayerEngine(bank){
+ if(!bank||bank.disconnected)return;
+ bank.disconnected=true;
+ for(const layer of bank.layers){try{layer.node.disconnect();layer.gain.disconnect()}catch{}}
+ try{bank.filter?.disconnect();bank.bus?.disconnect();bank.master?.disconnect()}catch{}
+ if(retiringPlayerEngine===bank)retiringPlayerEngine=null
+}
+function retirePlayerEngine(now){
+ const bank=activePlayerEngine;if(!bank)return;
+ activePlayerEngine=null;
+ // Even rapid car swaps retain at most one short fading bank.
+ if(retiringPlayerEngine){const old=retiringPlayerEngine;for(const layer of old.layers)try{layer.node.stop(now)}catch{}disconnectPlayerEngine(old)}
+ retiringPlayerEngine=bank;bank.master.gain.setTargetAtTime(0,now,.052);
+ let ended=0;
+ for(const layer of bank.layers){
+   layer.node.onended=()=>{if(++ended===bank.layers.length)disconnectPlayerEngine(bank)};
+   try{layer.node.stop(now+.29)}catch{if(++ended===bank.layers.length)disconnectPlayerEngine(bank)}
+ }
+}
+function createPlayerEngine(family,buffer,now){
+ const bounds=playerEngineBanks[family],bank={family,layers:[],weights:[0,0,0],bus:null,master:null,filter:null,disconnected:false};
+ try{
+   bank.master=soundCtx.createGain();bank.master.gain.value=0;
+   bank.bus=soundCtx.createGain();bank.bus.gain.value=1;
+   bank.filter=soundCtx.createBiquadFilter?.();
+   if(bank.filter){bank.filter.type='lowpass';bank.filter.frequency.value=4000;bank.filter.Q.value=.55;bank.bus.connect(bank.filter);bank.filter.connect(bank.master)}
+   else bank.bus.connect(bank.master);
+   bank.master.connect(soundCtx.destination);if(echoSend)bank.master.connect(echoSend);
+   for(let i=0;i<3;i++){
+     const node=soundCtx.createBufferSource(),gain=soundCtx.createGain();
+     node.buffer=buffer;node.loop=true;node.loopStart=bounds[i]/engineBankRate;node.loopEnd=bounds[i+1]/engineBankRate;
+     gain.gain.value=0;node.playbackRate.value=1;node.connect(gain);gain.connect(bank.bus);
+     bank.layers.push({node,gain});node.start(now,node.loopStart)
+   }
+   return bank
+ }catch{
+   for(const layer of bank.layers)try{layer.node.stop(now)}catch{}
+   disconnectPlayerEngine(bank);const record=engineBankCache.get(family);if(record)record.failed=true;return null
+ }
+}
+function mixPlayerEngine(v,on,now,gas,torqueCut,duck){
+ const tune=v.tune||profile.cars[v.id],family=playerEngineFamily(v.id,tune);
+ if(!on){
+   if(activePlayerEngine){if(stage==='garage'||stage==='home'||stage==='events'||stage==='result')retirePlayerEngine(now);else activePlayerEngine.master.gain.setTargetAtTime(0,now,.055)}
+   return 0
+ }
+ if(activePlayerEngine&&activePlayerEngine.family!==family)retirePlayerEngine(now);
+ if(!family)return 0;
+ requestEngineBank(family);
+ const record=engineBankCache.get(family);
+ if(!activePlayerEngine&&record?.buffer&&!record.failed)activePlayerEngine=createPlayerEngine(family,record.buffer,now);
+ const bank=activePlayerEngine;if(!bank)return 0;
+ const rpm=clamp(Number(v.rpm)||.14,.08,1),weights=engineBankWeights(rpm,bank.weights);
+ const cockpit=typeof cameraMode!=='undefined'&&cameraMode===3,hood=typeof cameraMode!=='undefined'&&cameraMode===2;
+ const pressure=clamp(v.turboPressure||0);
+ // Throttle shapes exhaust intensity, not just pitch. Keep a little load
+ // on overrun, and cut torque briefly at the actual gear change.
+ const gain=(.18+.49*gas+.12*rpm+.035*pressure+(v.boosting?.055:0))*torqueCut*(cockpit?.81:hood?.94:1)*duck;
+ bank.master.gain.setTargetAtTime(gain,now,.06);
+ bank.filter?.frequency.setTargetAtTime(clamp((cockpit?850:1550)+rpm*(cockpit?2400:4900)+gas*(cockpit?650:2100),800,10000),now,.075);
+ for(let i=0;i<bank.layers.length;i++){
+   const layer=bank.layers[i];
+   layer.gain.gain.setTargetAtTime(weights[i],now,.055);
+   layer.node.playbackRate.setTargetAtTime(engineBankPitch(rpm,i)*(torqueCut<1?.94:1),now,.045)
+ }
+ return .78
+}
 const cueNames=['garage-workshop-cue','crash-heavy','crash-light','crash-heavy-v2','crash-light-v2','backfire','backfire-double','turbo-pop','thunder','gear-shift','nitro-ignite','nitro-release','crash-mid','land-light','land-heavy','gravel-impact','metal-pole'];
 let echoSend=null,echoOut=null;
 // Reusable spatial audio voices: no per-car oscillators and no node allocation
@@ -1707,7 +1813,7 @@ function audioMix(input={}){
  const now=soundCtx.currentTime,v=player;
  const on=profile.sound&&stage==='drive'&&!document.hidden,garage=profile.sound&&stage==='garage'&&!document.hidden;
  const inTunnel=max(tunnelAt(v.x,v.z),underShelter(v.x,v.z)?.55:0);if(echoSend)echoSend.gain.setTargetAtTime(on?inTunnel*.67:0,now,.18);
- const gas=clamp(v.throttle??input.gas??0),tune=profile.cars[v.id],character=v.id>=10?1.21:v.id===9?.80:v.id===7?.91:v.id===5?.86:[1,.99,.87,.73,1.16][tune?.engineSwap||0];
+ const gas=clamp(v.throttle??input.gas??0),tune=v.tune||profile.cars[v.id],character=v.id>=10?1.21:v.id===9?.80:v.id===7?.91:v.id===5?.86:[1,.99,.87,.73,1.16][tune?.engineSwap||0];
  if(!on||audioShiftCar!==v){audioShiftCar=v;audioShiftGear=v.gear;audioShiftUntil=0}
  else if(v.gear!==audioShiftGear){
    const up=v.gear>audioShiftGear;
@@ -1719,13 +1825,14 @@ function audioMix(input={}){
  if(activeBoost&&!audioBoostActive)playSfx('nitro-ignite',.63,.96,v);
  if(!activeBoost&&audioBoostActive&&on)playSfx('nitro-release',.39,1,v);
  audioBoostActive=activeBoost;
- const torqueCut=now<audioShiftUntil?.44:1;
+ const torqueCut=now<audioShiftUntil?.44:1,engineBlend=mixPlayerEngine(v,on,now,gas,torqueCut,duck);
  for(let i=0;i<10;i++){
    const loop=loops[i];if(!loop)continue;
    const slip=max((v.burnout||0)*.79,clamp(v.drift*.84+(v.braking?.33:0)+(v.handbrake?.24:0))*clamp(v.speed/9));
    const heavy=clamp((weatherState.rain-.52)*2.1),rotor=helicopter?clamp(1-dist2(helicopter,v)/235)*(overheadCover(v.x,v.z,v.y)?.22:1):0;
    const volume=i===9?(.14+.46*clamp(v.speed/35))*clamp(v.boostVisual||0):i===8?(loops[8]?(v.id>=10?.68:1)*(.052+.42*gas)*(.46+.54*v.rpm)*torqueCut:0):i===5?.40:i===6?heavy*.69*(1-inTunnel*.85):i===7?rotor*.58:i===0?(.13+.245*gas+(v.boosting?.06:0))*(loops[8]?.73:1.12)*torqueCut:i===1?slip*(v.ground?.43:.06):i===2?slip*(v.ground?.10:.68):i===3?max(weatherState.rain||0,v.washing?.82:0)*.52*(1-heavy*.52)*(1-inTunnel*.85):(.07+v.speed/180+(weatherState.storm||0)*.18+(weatherState.wind||0)*.25)*(1-inTunnel*.91);
-   loop.gain.gain.setTargetAtTime((i===5?garage:on)?volume*(i===5?1:duck):0,now,i>=5?.22:.053);
+   const support=i===0?1-engineBlend:i===8?1-engineBlend*.83:1;
+   loop.gain.gain.setTargetAtTime((i===5?garage:on)?volume*support*(i===5?1:duck):0,now,i===8?.075:i>=5?.22:.053);
    if(loop.pan&&helicopter){const dx=helicopter.x-v.x,dz=helicopter.z-v.z;loop.pan.pan.setTargetAtTime(clamp((dx*cos(followYaw)+dz*sin(followYaw))/max(1,hypot(dx,dz)),-.95,.95),now,.19)}
    if(loop.filter)loop.filter.frequency.setTargetAtTime((i===8?1500:1250)+v.rpm*3950+gas*2100,now,.06);
    loop.node.playbackRate.setTargetAtTime(i===9?.93+.15*clamp(v.speed/55):i===8?(.33+1.66*v.rpm+.07*gas)*character*(now<audioShiftUntil?.91:1):i===0?(.47+1.56*v.rpm+.11*v.boosting)*character*(now<audioShiftUntil?.90:1):i===1?.81+.27*clamp(v.speed/30):i===2?.86+.18*clamp(v.speed/35)+(v.burnout||0)*.09:1,now,.05)
