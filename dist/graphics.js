@@ -843,6 +843,9 @@ void main(){
  bool crosswalkPaint=mat==103.||mat==106.;
  bool circuitPaint=mat==104.||mat==107.;
  bool rumblePaint=mat==105.||mat==108.;
+ // Blue vertex channel: 1 ordinary road, .6 six-lane motorway, .3 slip road.
+ bool motorwayPaint=rumblePaint&&vCol.b>.45&&vCol.b<.8,slipPaint=rumblePaint&&vCol.b<=.45;
+ bool openEdge=(motorwayPaint||slipPaint)&&mat==105.&&abs(vMaterial.y)<1.002&&(vMaterial.y<0.?vCol.r:vCol.g)<.75;
  bool stableJunction=(mat>=98.&&mat<=101.)||(mat>=106.&&mat<=108.);
  // A constant integer varying is not bit-exact after raster
  // interpolation. fract(2.9999998) returns almost 1, falsely turning
@@ -1100,17 +1103,25 @@ void main(){
        float wear=mix(.49,.87,smoothstep(.32,.65,surface.r+surface.a*.12));
        wear*=1.-smoothstep(.65,.94,chipped)*detail*.20;
        wear=mix(wear,.72,smoothstep(.018,.14,pixelFootprint))*(1.-junctionBlend);
-       float line=roadBand(edge,.86,.012,roadPixel.x)*wear;
+       float line=roadBand(edge,motorwayPaint?.921:.86,motorwayPaint?.0065:.012,roadPixel.x)*wear;
+       if(openEdge)line*=slipPaint?0.:roadDash(uv.y/6.,.50,roadPixel.y/6.);
        base=mix(base,vec3(.93,.89,.79),line);
        float centre=roadBand(uv.x,0.,.012,roadPixel.x)*roadDash(uv.y/8.5,.45,roadPixel.y/8.5)*wear;
+       if(motorwayPaint||slipPaint)centre=0.;
        base=mix(base,vec3(.99,.69,.25),centre);
-       if(mat==47.){
+       if(motorwayPaint){
+         // 0.7 m median edge and lane lines at 4.2 m and 7.7 m of 12.2 m.
+         float lanes=(roadBand(edge,.344,.0065,roadPixel.x)+roadBand(edge,.631,.0065,roadPixel.x))*roadDash(uv.y/14.,.40,roadPixel.y/14.);
+         base=mix(base,vec3(.98,.98,.95),lanes*wear*(1.-junctionBlend));
+         base=mix(base,vec3(.98,.80,.36),roadBand(edge,.058,.0075,roadPixel.x)*wear*(1.-junctionBlend));
+         base=mix(base,base*.72+vec3(.035,.04,.045),(1.-smoothstep(.044,.050,edge))*(1.-junctionBlend));
+       }else if(mat==47.&&!slipPaint){
          float lanes=roadBand(edge,.45,.010,roadPixel.x)*roadDash(uv.y/12.,.42,roadPixel.y/12.);
          base=mix(base,vec3(.98,.98,.95),lanes*(1.-junctionBlend));
          base=mix(base,vec3(.98,.89,.66),roadBand(uv.x,0.,.021,roadPixel.x)*(1.-junctionBlend));
        }
-       base=mix(base,vec3(.5,.47,.43),smoothstep(.91,.94,edge)*(1.-junctionBlend));
-       base=mix(base,mat==47.?vec3(.39,.41,.43):uGrass*.91,smoothstep(.97,1.03,edge+tex.g*.04)*(1.-junctionBlend));
+       base=mix(base,vec3(.5,.47,.43),smoothstep(.91,.94,edge)*(1.-junctionBlend)*(openEdge?0.:1.));
+       base=mix(base,mat==47.?vec3(.39,.41,.43):uGrass*.91,smoothstep(.97,1.03,edge+tex.g*.04)*(1.-junctionBlend)*(openEdge?0.:1.));
        if(crosswalkPaint){
          float bars=roadDash((uv.x+.07)/.235+.405,.405,roadPixel.x/.235)*roadBand(uv.x,0.,.778,roadPixel.x);
          base=mix(base,vec3(.86,.87,.82),bars*(.70+.22*wear)*(1.-junctionBlend*.40));
@@ -1120,7 +1131,7 @@ void main(){
          float pattern=roadDash(uv.y/8.,.50,roadPixel.y/8.);
          base=mix(base,mix(vec3(.70,.065,.078),vec3(.87,.89,.87),pattern),kerb);
        }
-       if(rumblePaint){
+       if(rumblePaint&&!openEdge&&!motorwayPaint){
          float rumble=roadBand(edge,.963,.012,roadPixel.x)*roadDash(uv.y/6.,.50,roadPixel.y/6.)*(1.-junctionBlend);
          base=mix(base,vec3(.84,.82,.72),rumble);
        }

@@ -38,7 +38,7 @@ for(const [x,z] of [[1067.9,756.9],[1091.7,785.5]]){
  }
  assert(!nearGround.length,'phantom motorway shoulder below deck');
 }
-const span=bridgeAt(1219.4,790.3,4),r=span.b.route;
+const span=bridgeAt(ringway.at(3300,5).x,ringway.at(3300,5).z,4),r=span.b.route;
 assert(span.b.wallHeight>=1.5);
 for(const side of [-1,1]){
  let p=r.at(span.s,side*(span.b.width-1.8)),v=spawn(p);
@@ -82,7 +82,7 @@ const sheds=props.filter(p=>p.t==='warehouse'&&dist2(p,{x:-540,z:886})<125);
 console.log('district counts',west.length,east.length,sheds.length);
 assert(west.length>=4&&east.length>=4&&sheds.length>=3);
 for(const p of sheds){const m=new Mesh();buildProp(m,p,new Mesh(),[]);assert(m.indices.length>200&&m.data.every(Number.isFinite))}
-const q=roundaboutAt(-196.5,-810.6);assert(q?.name==='Fujimi Waldkreisel'&&q.turns.length===4);
+const q=roundaboutAt(-222,-805);assert(q?.name==='Fujimi Waldkreisel'&&q.turns.length+q.ends.length===4);
 assert(surface(q.x,q.z)===2&&surface(q.x+q.radius,q.z)===0);
 console.log('PASS reports 9–12: connected residential loops, industrial streets and warehouse geometry, usable forest roundabout');
 }`);

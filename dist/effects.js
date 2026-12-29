@@ -328,17 +328,17 @@ let roadsideGpu=null,roadsideMeshes=null;
 function emitRoadsideBreak(p,v,impact,nx,nz){
  if(typeof player!=='undefined'&&hypot(p.x-player.x,p.z-player.z)>85)return;
  const kind=roadsideTypes[p.t].kind;
- const parts=kind==='streetlamp'?['streetlamp']:kind==='lantern'?['fallenLantern']:kind==='sign'?['sign','pole']:kind==='post'?['pole']:kind==='barrier'?['beam','foot','foot']:kind==='wood'?['plank','plank','plank','plank']:kind==='bin'?['bin','lid']:[kind];
+ const parts=kind==='streetlamp'?['streetlamp']:kind==='lantern'?['fallenLantern']:kind==='sign'?['sign','pole']:kind==='post'?['pole']:kind==='barrier'?['beam','foot','foot']:kind==='wood'?['plank','plank','plank','plank']:kind==='barricade'?['rail','rail','plank','plank','plank','trestle','trestle']:kind==='bin'?['bin','lid']:[kind];
  const cap=effectiveBudget()>=2?28:56,imp=min(18,impact);
  for(let i=0;i<parts.length;i++){
-   const k=parts[i],center=k==='streetlamp'?3.1:k==='fallenLantern'?1.48:k==='sign'?1.83:k==='pole'?min(1.15,roadsideTypes[p.t].h*.44):k==='beam'?.72:k==='foot'?.15:k==='lid'?.79:.38;
+   const k=parts[i],center=k==='streetlamp'?3.1:k==='fallenLantern'?1.48:k==='sign'?1.83:k==='pole'?min(1.15,roadsideTypes[p.t].h*.44):k==='beam'?.72:k==='foot'?.15:k==='lid'?.79:k==='rail'?.92:k==='trestle'?.45:.38;
    const scale=p.s*(.89+ash()*.17);
    roadsidePieces.push({kind:k,p:[p.x+randRange(-.13,.13),p.y+center*p.s,p.z+randRange(-.13,.13)],v:[-nx*imp*.53+v.vx*.10+randRange(-2.6,2.6),randRange(1.0,3.2)+imp*.13,-nz*imp*.53+v.vz*.10+randRange(-2.6,2.6)],a:p.a+randRange(-.2,.2),pitch:randRange(-.14,.14),roll:0,spin:k==='streetlamp'?randRange(-1.8,1.8):randRange(-5.2,5.2),twist:k==='streetlamp'?randRange(1.2,2.7):randRange(-4.8,4.8),scale,t:0,l:k==='streetlamp'?16:randRange(5.5,8.2),rest:false})
  }
  if(roadsidePieces.length>cap)roadsidePieces.splice(0,roadsidePieces.length-cap);
  const count=effectiveBudget()>=2?2:4;
- for(let i=0;i<count;i++)debris.push({p:[p.x,p.y+.18,p.z],c:kind==='wood'?'b49b79':'9e9891',t:0,l:randRange(.45,.85),r:randRange(.12,.27),vx:randRange(-1.4,1.4)-nx*2,vz:randRange(-1.4,1.4)-nz*2,vy:randRange(.15,.55),phase:ash()*TAU,turn:ash()-.5,power:.66})
- playSfx(kind==='streetlamp'||kind==='lantern'?'metal-pole':roadsideTypes[p.t].hazard>=3?(oneShots.has('crash-heavy-v2')?'crash-heavy-v2':'crash-heavy'):'crash-light',clamp(impact*.028,.09,.65),kind==='cone'?1.44:kind==='wood'?.83:1.08,p)
+ for(let i=0;i<count;i++)debris.push({p:[p.x,p.y+.18,p.z],c:kind==='wood'||kind==='barricade'?'b49b79':'9e9891',t:0,l:randRange(.45,.85),r:randRange(.12,.27),vx:randRange(-1.4,1.4)-nx*2,vz:randRange(-1.4,1.4)-nz*2,vy:randRange(.15,.55),phase:ash()*TAU,turn:ash()-.5,power:.66})
+ playSfx(kind==='streetlamp'||kind==='lantern'?'metal-pole':roadsideTypes[p.t].hazard>=3?(oneShots.has('crash-heavy-v2')?'crash-heavy-v2':'crash-heavy'):'crash-light',clamp(impact*.028,.09,.65),kind==='cone'?1.44:kind==='wood'||kind==='barricade'?.83:1.08,p)
 }
 function stepRoadsidePieces(dt){
  for(const q of roadsidePieces){
@@ -348,7 +348,7 @@ function stepRoadsidePieces(dt){
    q.a+=q.spin*dt*.48;q.pitch+=q.twist*dt;q.roll+=q.spin*dt;
    const long=q.kind==='streetlamp'?3.15:q.kind==='fallenLantern'?1.50:0;
    const support=long?max(.11,long*abs(cos(q.pitch)*cos(q.roll))):q.kind==='barrel'||q.kind==='bin'?.26:.10;
-   const h=visualGround(q.p[0],q.p[2])+support*q.scale;
+   const h=(bridgeDrivingHeight(q.p[0],q.p[2],q.p[1]+.4)??visualGround(q.p[0],q.p[2]))+support*q.scale;
    if(q.p[1]<h){q.p[1]=h;q.v[1]=abs(q.v[1])*.27;q.v[0]*=.57;q.v[2]*=.57;q.spin*=.58;q.twist*=.58;
      if(abs(q.v[1])<.55&&hypot(q.v[0],q.v[2])<.45){q.rest=true;q.pitch=PI*.5;q.roll=0}
    }
@@ -356,10 +356,10 @@ function stepRoadsidePieces(dt){
  roadsidePieces=roadsidePieces.filter(q=>q.t<q.l||q.t<90&&roadsideDebrisVisible(q))
 }
 function drawRoadsidePieces(cam){
- if(!roadsidePieces.length&&!roadHazards.length)return;
+ if(!roadsidePieces.length&&!roadHazards.length&&!policeBarricades.length)return;
  if(roadsideGpu!==gpu){
    roadsideGpu=gpu;roadsideMeshes={};
-   for(const kind of ['cone','sign','pole','beam','foot','plank','barrel','bin','lid','tire','heavywood','heavybeam','billboardPanel','cargoChunk','scaffoldBeam','streetlamp','fallenLantern']){
+   for(const kind of ['cone','sign','pole','beam','foot','plank','barrel','bin','lid','tire','heavywood','heavybeam','billboardPanel','cargoChunk','scaffoldBeam','streetlamp','fallenLantern','rail','trestle','barricade']){
      const m=new Mesh();
      if(kind==='cone'){m.box(0,-.31,0,.58,.07,.58,'33343b');m.tube([0,-.28,0],[0,.32,0],.245,.035,'ef5e28',0,10);m.tube([0,-.08,0],[0,.03,0],.181,.143,'efeee4',32,10)}
      else if(kind==='sign'){m.box(0,0,0,.70,.58,.048,'a7afb4',2);m.box(0,0,-.03,.63,.51,.015,'315c9c');m.box(0,0,-.041,.34,.07,.009,'f5f1e7')}
@@ -374,6 +374,22 @@ function drawRoadsidePieces(cam){
      }else if(kind==='pole')m.tube([0,-.85,0],[0,.85,0],.038,.025,'919da1',2,6);
      else if(kind==='beam'){m.box(0,0,0,1.51,.23,.10,'e1dfd3');for(let i=0;i<4;i++)m.box(-.57+i*.38,0,-.058,.18,.23,.012,'ec6830')}
      else if(kind==='foot')m.box(0,0,0,.15,.13,.45,'44454a');
+     else if(kind==='rail'){m.box(0,0,0,1.02,.20,.055,'e9e2d2',32);for(const x of [-.34,.17])m.box(x,0,0,.24,.202,.058,'c8352e',32);m.tri([.51,-.1,-.02],[.66,.02,.01],[.51,.1,.03],'bd9564',32)}
+     else if(kind==='trestle'){m.tube([-.05,-.45,-.24],[0,.45,0],.042,.034,'a57d4e',32,6);m.box(0,-.10,0,.06,.07,.52,'8a6640',32)}
+     else if(kind==='barricade'){
+       // Wooden trestle: two A-frames, three planks and a diagonal brace.
+       for(const x of [-.74,.74]){
+         for(const z of [-1,1])m.tube([x,0,z*.36],[x,1.10,z*.03],.045,.038,'9a7244',32,6);
+         m.box(x,.34,0,.06,.07,.50,'87633d',32)
+       }
+       for(const [y,z] of [[.98,-.10],[.98,.10],[.66,-.17],[.66,.17]]){
+         m.box(0,y-.10,z,2.02,.20,.05,'ece5d6',32);
+         for(let i=0;i<4;i++)m.box(-.80+i*.52,y-.101,z,.25,.202,.054,'c8352e',32)
+       }
+       for(const z of [-.255,.255])m.box(0,.24,z,2.0,.17,.05,'a87f50',32);
+       for(const z of [-.21,.21])m.tube([-.72,.30,z],[.72,.88,z],.036,.036,'95703f',32,6);
+       for(const x of [-.86,.86]){m.box(x,1.08,0,.13,.05,.13,'3b3d42',10);m.box(x,1.13,0,.11,.13,.11,'ffb03a',7)}
+     }
      else if(kind==='tire'){m.tube([0,-.17,0],[0,.17,0],.37,.37,'242932',0,18,false);for(const y of [-.17,.17])for(let k=0;k<18;k++){const a=k*TAU/18,b=(k+1)*TAU/18,P=(a,r)=>[cos(a)*r,y,sin(a)*r];m.quad(P(a,.21),P(a,.37),P(b,.37),P(b,.21),'272d35')}}
      else if(kind==='heavywood'){m.box(0,-.18,0,.72,.36,2.35,'ae8d62',35);m.box(0,-.16,0,.76,.07,2.36,'7c644b',35)}
      else if(kind==='billboardPanel'){m.box(0,0,0,2.48,1.75,.18,'315679',32);m.box(0,.64,-.10,2.25,.08,.02,'e2d3ad',59)}
@@ -390,6 +406,7 @@ function drawRoadsidePieces(cam){
  for(const q of [...roadsidePieces,...roadHazards]){if(hypot(q.p[0]-cam.eye[0],q.p[2]-cam.eye[2])>(effectiveBudget()>=2?40:72))continue;
    gpu.draw(roadsideMeshes[q.kind],mul(matrix(...q.p,q.a,q.scale),mul(Xrot(q.pitch),Zrot(q.roll))))
  }
+ for(const u of policeBarricades)if(!u.broken&&hypot(u.x-cam.eye[0],u.z-cam.eye[2])<230)gpu.draw(roadsideMeshes.barricade,mul(matrix(u.x,u.y+.13,u.z,u.a),[u.half/BARRICADE.half,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]));
 }
 function drawCrashFragments(cam){
  drawRoadsidePieces(cam);
@@ -839,11 +856,30 @@ function dash(){
 // Navigation follows the existing road network instead of drawing a straight
 // line across mountains. Graph cells keep junction construction inexpensive.
 let navGraph=null,navMemo=null;
+function buildMotorwayNav(nodes,directed){
+ const streets=nodes.length,add=(r,s,lat=0)=>{
+   const p=r.at(s,lat);nodes.push({x:p.x,z:p.z,y:bridgeDeckHeight(r.bridge,p.s,p.x,p.z),road:r.id,s:p.s,lat,edges:[]});return nodes.length-1
+ };
+ const lanes=new Map(),n=Math.ceil(ringway.length/10);
+ for(const dir of [-1,1]){
+   const list=[];for(let i=0;i<n;i++)list.push(add(ringway,i/n*ringway.length,-dir*5.95));
+   for(let i=0;i<n;i++)directed(list[i],list[wrap(i+dir,n)]);lanes.set(dir,list)
+ }
+ const ringNode=(s,dir)=>lanes.get(dir)[wrap(round(s/ringway.length*n),n)];
+ for(const r of slipRoads){
+   const count=Math.ceil(r.length/10),list=[];
+   for(let i=0;i<=count;i++){list.push(add(r,i/count*r.length));if(i)directed(list[i-1],list[i])}
+   const exit=r.slip==='exit',street=exit?list.at(-1):list[0],merge=exit?r.points[0].ringS:r.points.at(-1).ringS;
+   if(exit)directed(ringNode(merge-r.travelDir*6,r.travelDir),list[0]);else directed(list.at(-1),ringNode(merge+r.travelDir*6,r.travelDir));
+   for(let i=0;i<streets;i++)if(dist2(nodes[i],nodes[street])<12&&abs(nodes[i].y-nodes[street].y)<2.5){if(exit)directed(street,i);else directed(i,street)}
+ }
+}
 function buildNavGraph(){
  const nodes=[],grid=new Map(),byRoad=new Map(),key=(x,z)=>floor(x/16)+','+floor(z/16);
  const directed=(a,b)=>{if(a!==b)nodes[a].edges.push([b,dist2(nodes[a],nodes[b])])};
  const link=(a,b)=>{directed(a,b);directed(b,a)};
  for(const r of roads){
+   if(r.motorway||r.slip)continue;
    let prev=-1,first=-1,n=Math.ceil(r.length/10),list=[];byRoad.set(r,list);
    for(let i=0;i<=n;i++){
      const p=r.at(i/n*r.length);
@@ -859,13 +895,14 @@ function buildNavGraph(){
    }
    if(r.closed&&prev!==first&&prev>=0&&first>=0)link(prev,first)
  }
+ buildMotorwayNav(nodes,directed);
  // Explicit clockwise ring graph with incoming/outgoing connectors.
  for(const q of roundabouts){
    const n=40,base=nodes.length;
    for(let i=0;i<n;i++){const p=roundPoint(q,i/n*TAU);nodes.push({x:p.x,z:p.z,road:-1,round:q.name,edges:[]})}
    for(let i=0;i<n;i++)directed(base+i,base+(i+1)%n);
    const at=a=>base+wrap(round(a/TAU*n),n);
-   for(const t of q.turns){
+   for(const t of [...q.turns,...q.ends]){
      const list=byRoad.get(t.r),select=s=>list.reduce((a,b)=>abs(nodes[a].s-s)<abs(nodes[b].s-s)?a:b);
      const entry=select(t.startS),exit=select(t.endS),inNode=at(t.entryA),outNode=at(t.exitA);
      // Extra connector samples keep the GPS line over the asphalt.
@@ -893,7 +930,7 @@ function navigationPath(from,to){
  }
  if(!Number.isFinite(cost[dest]))return [];
  const path=[];for(let i=dest;i!==-1;i=prev[i]){path.push(nodes[i]);if(i===start)break}
- return path.reverse().map(q=>({x:q.x,z:q.z,road:q.road,s:q.s,round:q.round}))
+ return path.reverse().map(q=>({x:q.x,z:q.z,road:q.road,s:q.s,lat:q.lat,round:q.round}))
 }
 // Cache planned legs. Only the first leg is recomputed as the car moves.
 let navLegCache=new Map();
@@ -974,7 +1011,7 @@ function guidePath(leg){
    // segments include junction transitions and the selected destination.
    const steps=max(1,Math.ceil((r?abs(ds):length)/1.65));
    for(let j=1;j<=steps;j++){
-     const f=j/steps;add(r?r.at(a.s+ds*f):{x:mix(a.x,b.x,f),z:mix(a.z,b.z,f)})
+     const f=j/steps;add(r?r.at(a.s+ds*f,mix(a.lat||0,b.lat||0,f)):{x:mix(a.x,b.x,f),z:mix(a.z,b.z,f)})
    }
    if(distance>245)break;
  }
@@ -1008,7 +1045,7 @@ function guideHeight(x,z){
      if(seg.r.airport)continue;const {p,dx,dz,inv,r}=seg;
      const t=clamp(((x-p.x)*dx+(z-p.z)*dz)*inv);
      if((x-p.x-dx*t)**2+(z-p.z-dz*t)**2<(r.width+.12)**2)
-       y=max(y,visualGround(x,z)+(r.ground?.086:.122)+r.id*.004+.045)
+       y=max(y,visualGround(x,z)+(r.ground?.086:.122)+roadLift(r)+.045)
    }
  }
  return y

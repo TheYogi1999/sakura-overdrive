@@ -15,40 +15,17 @@ for(const [x,z] of [[-182.88,-839.21],[-93.01,-872.29]]){
  assert(dist2(p,{x,z})>24,'former overlapping gravel track');
  const m=new Mesh();buildRoads(m,tileFor(x,z));assert(m.data.every(Number.isFinite)&&m.indices.length>100)
 }
-const q=roundabouts.at(-1);assert.equal(q.turns.length,4);
-const oldOverlap={x:-751.53,z:609.72};assert(dist2(westRamp.at(nearestRouteS(westRamp,oldOverlap.x,oldOverlap.z)),oldOverlap)>50);
-const fork=elevatedInterchanges.find(j=>j.roads.includes(nishiNorthLink));assert(fork&&fork.roads.includes(westRamp));
-assert(nishiNorthLink.length>1550&&nishiNorthLink.highway);
-const endpoint=nishiNorthLink.at(nishiNorthLink.length),p=touge.at(nearestRouteS(touge,endpoint.x,endpoint.z));
-assert(dist2(p,endpoint)<.2);
-assert(dist2(fork,{x:-1291.6,z:670.55})<5);
-assert(dist2(p,{x:-814.68,z:-523.79})<15);
-const route=navigationPath(westRamp.at(westRamp.length*.3),touge.at(nearestRouteS(touge,p.x,p.z)));
-assert(route.length>80&&route.some(n=>n.road===nishiNorthLink.id),'route finds new branch');
+const q=roundabouts.at(-1);assert.equal(q.turns.length+q.ends.length,4);
+// The feeders end at grade beneath the ring motorway; no elevated forks remain.
+assert.equal(elevatedInterchanges.length,0);assert(westRamp.highway&&nishiNorthLink.highway);
 for(const r of [westRamp,nishiNorthLink]){
  let grade=0,prev=null;
- for(let s=0;s<=r.length;s+=2){const p=r.at(s),h=bridgeDeckHeight(r.bridge,s,p.x,p.z);if(prev!==null)grade=max(grade,abs(h-prev)/2);prev=h}
+ for(let s=0;s<=r.length;s+=2){const p=r.at(s),h=roadLevel(r,s,p.x,p.z);if(prev!==null)grade=max(grade,abs(h-prev)/2);prev=h}
  assert(grade<.16,'road grade '+r.title+' '+grade);
 }
-console.log('PASS reports 1,2,3,6,7: separated road footprints, preserved roundabout, routed 1.7 km branch, junction coordinates and viable grades');
-const joint=elevatedInterchanges[0],j=junctionPad(joint.x,joint.z);
-assert(j&&j.roads.has(westRamp)&&j.roads.has(shiosaiSkyway)&&j.deckY!=null);
-const edges=elevatedJunctionEdges(j);assert(edges.length>=5);
-for(const {p,q} of edges)assert(dist2(p,q)>.10);
-for(const r of j.roads){
- const s=nearestRouteS(r,j.x,j.z);
- for(let off=-24;off<=24;off+=3){
-   if(s+off<0||s+off>r.length)continue;
-   const p=r.at(s+off),v=spawn(p);v.y=bridgeDeckHeight(r.bridge,p.s,p.x,p.z);
-   for(const o of solidGrid.get(gridKey(v.x,v.z))||[]){
-     if(!o.layer||o.bottom>v.y+1.5||o.top<v.y-.15||!o.obb)continue;
-     const a={...v};collide(a,a.x,a.z,.88,o);assert(dist2(a,v)<.05,'junction parapet blocks centreline '+r.title+' offset '+off+' at '+o.x+','+o.z)
-   }
- }
-}
-console.log('PASS report 4: elevated junction mouth open, finite continuous parapet edges');
+console.log('PASS reports 1,2,3,6,7: separated road footprints, preserved roundabout and viable feeder grades');
 // Collision from either side: test continuous guard on both parapets.
-const r=westRamp,b=r.bridge,station=nearestRouteS(r,-885,620);
+const r=ringway,b=r.bridge,station=3300;
 for(const side of [-1,1])for(const outside of [false,true]){
  const p=r.at(station,side*(outside?b.width+1.40:b.width-1.70)),v=spawn(p);v.y=bridgeDeckHeight(b,station,p.x,p.z);
  const forward={x:sin(p.a),z:-cos(p.a)},nx=cos(p.a)*side,nz=sin(p.a)*side;

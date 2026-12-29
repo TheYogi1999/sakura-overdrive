@@ -16,7 +16,7 @@ function free(p,y,label){
 for(const r of roadsNew){
  const target=r.at(r.length*.55),route=navigationPath(boulevard.at(90),target);
  assert(route.length>10&&dist2(route.at(-1),target)<13,r.title+' is routeable');
- for(const end of [0,r.length]){
+ if(r!==ringway)for(const end of [0,r.length]){
    const p=r.at(end),j=junctionPad(p.x,p.z);
    assert(j&&j.roads.has(r),r.title+' missing junction');
    const deck=driveHeight(p.x,p.z),expected=j.deckY??height(p.x,p.z);
@@ -27,8 +27,8 @@ for(const r of roadsNew){
  }
  // Check the exact approach lane against real solid geometry (not just the map).
  for(let s=2;s<r.length;s+=5){
-   const p=r.at(s),y=driveHeight(p.x,p.z);
-   if(s<45||s>r.length-45||r.bridge?.joints.some(j=>abs(s-j.s)<50))free(p,y,r.title)
+   const p=r.at(s),y=roadLevel(r,s,p.x,p.z);
+   if(s<45||s>r.length-45||r.bridge?.joints?.some(j=>abs(s-j.s)<50))free(p,y,r.title)
  }
 }
 assert(tunnelAt(122.823,-863.038)<.1);

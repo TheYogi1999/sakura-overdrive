@@ -6,6 +6,7 @@ const policeRadio={session:null,queue:[],active:null,heat:0,seen:false,seenSince
  lastPlace:'',lastHeading:'',lastActivity:'',actionAt:{},keyAt:{},unitIds:new WeakMap(),unitCounter:0,speakerProfiles:new Map(),
  nextAt:0,serial:0,playback:null,captionKey:'',hidden:false,history:null,historySeq:0,test:null};
 const radioNames={
+ 'Sakura-Ringautobahn':'Shiosai Outer Ring','Fujimi Nordzubringer':'Fujimi North exit',
  'Fujimi-Höhen':'Fujimi Heights','Kitsune-Wald':'Kitsune Forest','Sakura-Pass':'Sakura Pass',
  'Ostgrat':'East Ridge','Fujimi-Ost':'East Fujimi','Südliches Tal':'South Valley',
  'Shiosai Außenring':'Shiosai Outer Ring','Fujimi Nordring':'Fujimi North Ring',
@@ -23,7 +24,7 @@ const radioNames={
  'Shiosai Airport-Zufahrt':'Shiosai Airport Access Road','Yamabiko-Tōge':'Yamabiko Pass'
 };
 const radioClock=()=>typeof performance!=='undefined'?performance.now()/1000:Date.now()/1000;
-function radioEnglish(name){return radioNames[name]||String(name||'the district').replace(/ß/g,'ss').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/-/g,' ')}
+function radioEnglish(name){if(/ · (Aus|Auf)fahrt$/.test(name))return 'Shiosai Outer Ring';return radioNames[name]||String(name||'the district').replace(/ß/g,'ss').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/-/g,' ')}
 function radioPosition(p){
  if(!p||!Number.isFinite(p.x+p.z))return {place:'the last reported area',spoken:'in the last reported area',heading:'',speed:0};
  const n=nearest(p.x,p.z);
@@ -166,7 +167,7 @@ function radioLoadBank(name,ctx){
  if(radioBankCache.has(name)){const e=radioBankCache.get(name);radioBankCache.delete(name);radioBankCache.set(name,e);return Promise.resolve(e.buffer)}
  if(radioBankPending.has(name))return radioBankPending.get(name);
  const task=Promise.resolve().then(async()=>{
-   const response=await fetch('assets/radio/'+name+'.mp3?v=95');
+   const response=await fetch('assets/radio/'+name+'.mp3?v=96');
    if(!response.ok)throw Error('Radio audio '+response.status);
    const buffer=await ctx.decodeAudioData(await response.arrayBuffer());
    if(radioBankContext===ctx){

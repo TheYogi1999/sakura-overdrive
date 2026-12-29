@@ -165,7 +165,7 @@ function layoutWorld(){
    // At actual road crossings suppress painted center lines and barriers.
    const x=(seg.p.x+seg.q.x)/2,z=(seg.p.z+seg.q.z)/2,n=nearest(x,z,seg.r.id);
    seg.roundabout=roundaboutAt(x,z,5);
-   seg.junction=!!seg.roundabout||!!junctionPad(x,z,2.5)||!!n.r&&n.d<n.r.width+1.8||seg.r===expressLink&&accessAt(x,z,seg.r.width)?.r.title==='Ostgrat Abflug · Anfahrt';
+   seg.junction=!!seg.roundabout||!!junctionPad(x,z,2.5)||!!n.r&&n.d<n.r.width+1.8&&n.r.parent!==seg.r&&seg.r.parent!==n.r&&abs(roadLevel(n.r,n.s,x,z)-roadLevel(seg.r,(seg.p.s+seg.q.s)*.5,x,z))<2.5||seg.r===expressLink&&accessAt(x,z,seg.r.width)?.r.title==='Ostgrat Abflug · Anfahrt';
    const walkPad=town(x,z)&&!seg.r.ground&&!seg.r.highway&&!seg.r.airport?junctionPad(x,z,4.3):null;
    const rim=walkPad?junctionBoundary(walkPad,x,z).distance:-Infinity;
    seg.crosswalk=!seg.roundabout&&((walkPad&&walkPad.roads.has(seg.r)&&rim<-.6&&rim>-4.1)||(!junctionPad(x,z,1)&&!!n.r&&!n.r.ground&&!n.r.highway&&n.d>=n.r.width+1.9&&n.d<n.r.width+4.1&&abs(sin(seg.p.a-n.r.at(n.s).a))>.64));
@@ -174,14 +174,15 @@ function layoutWorld(){
  for(const b of bridges)for(const {p,q} of b.segments){
    const mid=b.route.at((p.s+q.s)*.5),length=dist2(p,q),deck=bridgeDeckHeight(b,mid.s,mid.x,mid.z);
    if(b.viaduct){
-     const f=viaductWallFade(b,mid.s),h=(b.route.ground?.086:.122)+b.route.id*.004;
-     if(f>.23&&!junctionPad(mid.x,mid.z)?.deckY)for(const side of [-1,1]){
+     const h=(b.route.ground?.086:.122)+roadLift(b.route);
+     if(!junctionPad(mid.x,mid.z)?.deckY)for(const side of [-1,1]){
+       const f=viaductWallFade(b,mid.s);if(f<=.23||viaductMergeOpen(b,p.s,q.s,side))continue;
        const w=b.width-.24,a=b.route.at(p.s,side*w),c=b.route.at(q.s,side*w);
        const center={x:(a.x+c.x)*.5,z:(a.z+c.z)*.5,a:atan2(c.x-a.x,a.z-c.z)};
        const y0=bridgeDeckHeight(b,p.s,a.x,a.z),y1=bridgeDeckHeight(b,q.s,c.x,c.z);
        addLayerSolid(center,0,0,.24,dist2(a,c)*.5+.045,min(y0,y1)+h,max(y0,y1)+h+b.wallHeight*f,false,true).viaductWall=b
      }
-     if(floor(p.s/b.pierSpacing)!==floor(q.s/b.pierSpacing)&&deck-height(mid.x,mid.z)>1.8)
+     if(floor(p.s/b.pierSpacing)!==floor(q.s/b.pierSpacing)&&deck-height(mid.x,mid.z)>1.8&&!pierBlocked(b,mid))
        addLayerSolid(mid,0,0,1.65,1.35,height(mid.x,mid.z)-.25,deck-.75,false,true)
    }else{
      for(const side of [-1,1])addLayerSolid(mid,side*(b.width-.21),0,.16,length*.5+.04,deck+.07,deck+1.04);
@@ -670,6 +671,42 @@ function buildAirportSurface(m,tile){
 // The upper bit preserves the original material/UVs without adding another
 // vertex attribute, buffer, or draw call. Only the shadow pass ignores it.
 const receiverMat=k=>k+128;
+// Flexible median delineators and blue exit gantries ahead of every exit.
+let exitGantries=null;
+function motorwayGantries(){
+ if(exitGantries)return exitGantries;
+ exitGantries=[];
+ for(const r of slipRoads)if(r.slip==='exit')for(const [ahead,arrow] of [[190,0],[14,1]])
+   exitGantries.push({s:wrap(r.points[0].ringS-r.travelDir*ahead,ringway.length),dir:r.travelDir,arrow});
+ return exitGantries
+}
+function buildMotorwayFurniture(m,b,p,q,h){
+ const at=(s,lat,y)=>{const v=b.route.at(s,lat);return [v.x,bridgeDeckHeight(b,s,v.x,v.z)+h+y,v.z,v.a]},old=m.frame;
+ for(let s=Math.ceil(p.s/7.2)*7.2;s<q.s;s+=7.2){
+   const v=at(s,0,0);m.frame=matrix(v[0],v[1],v[2],v[3]);
+   m.box(0,0,0,.09,.72,.09,'ef7a28',10);m.box(0,.46,0,.10,.10,.10,'fff4d8',10)
+ }
+ for(const sign of motorwayGantries()){
+   if(!(sign.s>=p.s&&sign.s<q.s))continue;
+   // The driving side of direction +1 has negative lateral offsets.
+   const v=at(sign.s,0,0),side=-sign.dir,w=b.width;
+   m.frame=matrix(v[0],v[1],v[2],v[3]);
+   for(const x of [side*(w+.10),side*.0])m.box(x,x?-.55:0,0,.30,x?6.75:6.2,.30,'78838b',10);
+   m.box(side*w*.5,6.0,0,w+.3,.24,.24,'78838b',10);m.box(side*w*.5,6.75,0,w+.3,.16,.16,'78838b',10);
+   const cx=side*(w-4.4),face=sign.dir>0?.22:-.22,X=side*1;
+   m.box(cx,5.15,face,5.4,2.35,.10,'f3f6f7',32);m.box(cx,5.22,face*1.30,5.18,2.21,.10,'1b5fb8',32);
+   const z=face*1.30+sign.dir*.062,poly=pts=>{for(let i=1;i+1<pts.length;i++){
+     const t=[pts[0],pts[i],pts[i+1]].map(([x,y])=>[cx+x,y,z]);const P=t.map(k=>[v[0]+cos(v[3])*k[0]-sin(v[3])*k[2],v[1]+k[1],v[2]+sin(v[3])*k[0]+cos(v[3])*k[2]]);
+     const f=m.frame;m.frame=null;m.tri(...P,'f7fbff',7);m.frame=f}};
+   // Straight-on shaft with a branch to the exit side.
+   poly([[-X*.55-.13,5.5],[-X*.55+.13,5.5],[-X*.55+.13,6.9],[-X*.55-.13,6.9]]);
+   poly([[-X*.55-.34,6.85],[-X*.55+.34,6.85],[-X*.55,7.28]]);
+   poly([[-X*.55,5.75],[-X*.55,6.05],[X*.95,6.78],[X*.95,6.48]]);
+   poly([[X*.78,6.95],[X*1.02,6.24],[X*1.55,6.88]]);
+   if(sign.arrow)poly([[X*1.75,5.45],[X*2.30,5.45],[X*2.30,5.75],[X*1.75,5.75]])
+ }
+ m.frame=old
+}
 function buildBridgeSpan(m,b,p,q,h){
  const edge=(v,x,y=0)=>{const X=v.x+x*cos(v.a),Z=v.z+x*sin(v.a),Y=bridgeDeckHeight(b,v.s,X,Z);return [X,Y+h+y,Z]};
  const strip=(x0,y0,x1,y1,col,mat=32)=>m.quad(edge(p,x0,y0),edge(q,x0,y0),edge(q,x1,y1),edge(p,x1,y1),col,mat);
@@ -679,26 +716,35 @@ function buildBridgeSpan(m,b,p,q,h){
    // expansion-joint geometry: driving ribbon owns its own surface.
    strip(-w,-.72,w,-.72,'575f68',receiverMat(32));
    for(const side of [-1,1]){
+     const fp=viaductWallFade(b,p.s),fq=viaductWallFade(b,q.s);
+     // A parapet keeps its full height up to the opening: only segments that
+     // lie completely within a merge are left out, so no notch remains.
+     if(viaductMergeOpen(b,p.s,q.s,side)){
+       // Paved filler just below both ribbons closes the slot at the gore.
+       if(b.closed)strip(side*road*.995,-.02,side*(w+.86),-.02,'2c2e31',32);
+       continue
+     }
      strip(side*road,0,side*w,.015,'969da0',32);
      strip(side*w,.015,side*w,-.68,'7f858c',32);
      strip(side*w,-.68,side*(w-.65),-.80,'59616a',32);
-     const wall=(v,x,y)=>edge(v,side*x,y*viaductWallFade(b,v.s));
+     const wall=(v,x,y)=>edge(v,side*x,y*(v===p?fp:fq));
      const face=(x0,y0,x1,y1,col,mat=32)=>m.quad(wall(p,x0,y0),wall(q,x0,y0),wall(q,x1,y1),wall(p,x1,y1),col,mat,[0,p.s,0,q.s,1,q.s,1,p.s]);
-     if(viaductWallFade(b,p.s)>0||viaductWallFade(b,q.s)>0){
+     if(fp>0||fq>0){
        face(w-.48,.015,w-.41,.32,'a8aba9');
        face(w-.41,.32,w-.20,b.wallHeight-.07,'a0a6aa');
        face(w-.20,b.wallHeight-.07,w-.12,b.wallHeight,'bdc5c7');
        face(w-.12,b.wallHeight,w,b.wallHeight,'c2c8c9');
        face(w,b.wallHeight,w,.015,'7e8891');
-       if(floor(p.s/21)!==floor(q.s/21)&&viaductWallFade(b,p.s)>.98){
+       if(floor(p.s/21)!==floor(q.s/21)&&fp>.98){
          const a=wall(p,w-.43,.43),old=m.frame;
          m.frame=matrix(a[0],a[1],a[2],p.a);m.box(0,0,0,.085,.14,.28,'eac27a',10);m.frame=old
        }
      }
    }
+   if(b.route.motorway)buildMotorwayFurniture(m,b,p,q,h);
    if(floor(p.s/b.pierSpacing)!==floor(q.s/b.pierSpacing)){
      const mid=b.route.at((p.s+q.s)*.5),base=height(mid.x,mid.z),deck=bridgeDeckHeight(b,mid.s,mid.x,mid.z)+h;
-     if(deck-base>1.8){
+     if(deck-base>1.8&&!pierBlocked(b,mid)){
        const old=m.frame;m.frame=matrix(mid.x,base-.28,mid.z,mid.a);
        m.box(0,0,0,3.3,deck-base-.45,2.7,'858e94',32);
        m.box(0,deck-base-1.28,0,w*1.62,.64,3.15,'788189',32);
@@ -760,10 +806,13 @@ function buildWaterBasin(m,tile,level,region,bounds){
 function buildCanal(m,tile){
  buildWaterBasin(m,tile,-.85,(x,z)=>x>-195&&x<-118&&abs(z-680)<15,[-196,-116,664,696]);
 }
+// A slip road starts with zero width at the motorway edge and widens there.
+const slipEdge=(pos,t)=>pos.inner?pos.inner*min(t*pos.inner,pos.clip):t;
 function roadRibbonPoint(r,pos,t,bridge=null){
- const h=(r.ground?.086:.122)+r.id*.004,width=r.width*(r.ground?1.13:1.09);
+ const h=(r.ground?.086:.122)+roadLift(r),width=r.width*(r.ground?1.13:1.09);
  const roughRoad=!r.highway&&!r.circuit,fading=r.bridge?1-(smooth(r.bridge.start-12,r.bridge.start,pos.s)*(1-smooth(r.bridge.end,r.bridge.end+12,pos.s))):1;
  const edgeScale=roughRoad?1+(r.ground?.035:.010)*sin(pos.s*.19+(t<0?1.71:4.36))*fading:1;
+ t=slipEdge(pos,t);
  const X=pos.x+t*cos(pos.a)*width*edgeScale,Z=pos.z+t*sin(pos.a)*width*edgeScale;
  const Y=bridge?max(visualGround(X,Z),bridgeDeckHeight(bridge,pos.s,X,Z)):visualGround(X,Z);
  const y=Y+h+(roughRoad?roadRelief(X,Z,r.ground?1:0)*fading:0);
@@ -903,13 +952,13 @@ function roadFace(m,poly,mat,near,road){
    for(const v of t){
      const p=v.slice(0,3),blend=v[5],sn=blend>.001?junctionRoadNormal(p[0],p[2]):n;
      const nn=blend>.001?norm(n.map((c,i)=>mix(c,sn[i]*(n[1]<0?-1:1),blend))):n;
-     m.vertex(p,nn,[blend,v[6],1],id,v[3],v[4])
+     m.vertex(p,nn,[blend,v[6],road.slip?.3:road.motorway?.6:1],id,v[3],v[4])
    }
    m.indices.push(base,base+1,base+2)
  }
 }
-function emitRoadQuad(m,points,uv,mat,road,near){
- if(!near.length&&!road.ground){m.quad(...points,'ffffff',mat,uv);return}
+function emitRoadQuad(m,points,uv,mat,road,near,paint='ffffff'){
+ if(!near.length&&!road.ground){m.quad(...points,paint,mat,uv);return}
  const vertices=points.map((p,i)=>[...p,uv[i*2],uv[i*2+1]]);
  for(const tri of [[vertices[0],vertices[1],vertices[2]],[vertices[0],vertices[2],vertices[3]]]){
    let polys=[tri];
@@ -933,7 +982,7 @@ function buildRoadsRaw(m,tile){
  buildAirportSurface(m,tile);
  for(let {p,q,r,junction,crosswalk}of tile.segments){
    if(r.airport)continue;
-   let h=(r.ground?.086:.122)+r.id*.004;
+   let h=(r.ground?.086:.122)+roadLift(r);
    if(inPlaza(p.x,p.z)&&inPlaza(q.x,q.z))continue;
    let width=r.width*(r.ground?1.13:1.09);
    const bridge=r.bridge&&p.s>=r.bridge.start-.001&&q.s<=r.bridge.end+.001?r.bridge:null;
@@ -944,9 +993,15 @@ function buildRoadsRaw(m,tile){
    // mesh. Zebra crossings, curbs and shoulder dashes cannot z-fight.
    const roadMat=tunnel?77:r.ground?3:r.highway?(junction?47:105):
      crosswalk&&town(p.x,p.z)?103:r.circuit&&!junction?104:junction&&!near.length?16:2;
+   // Paint layout in the vertex colour: blue selects the lane pattern, red and
+   // green mark a dashed edge beside a slip road on the left or right.
+   const open=side=>bridge?.gaps?.some(()=>viaductWallFade(bridge,(p.s+q.s)*.5,side)===0&&bridge.gaps.length)&&(r.motorway||r.slip);
+   const paint=r.motorway||r.slip?(open(-1)?'80':'ff')+(open(1)?'80':'ff')+(r.motorway?'99':'4d'):'ffffff';
    for(let i=0;i<4;i++){
      let l=i*.5-1,t=l+.5;
-     emitRoadQuad(m,[point(p,l),point(p,t),point(q,t),point(q,l)],[l,p.s,t,p.s,t,q.s,l,q.s],roadMat,r,near)
+     const a=slipEdge(p,l),b=slipEdge(p,t),c=slipEdge(q,t),d=slipEdge(q,l);
+     if(r.slip&&abs(b-a)+abs(c-d)<.002)continue;
+     emitRoadQuad(m,[point(p,l),point(p,t),point(q,t),point(q,l)],[a,p.s,b,p.s,c,q.s,d,q.s],roadMat,r,near,paint)
    }
    if(bridge){
      const x=(p.x+q.x)*.5,z=(p.z+q.z)*.5,j=bridge.viaduct?junctionPad(x,z,0):null;
@@ -1025,11 +1080,14 @@ function buildRoadsRaw(m,tile){
    }
    if(r.highway&&!bridge&&!junction&&!tunnel){
      // Flush shoulders and rumble paint, no walls or invisible collision.
-     const side=(v,k)=>ground(v.x+cos(v.a)*k,v.z+sin(v.a)*k,h+.012);
+     // They taper out at a bridge head and at the junctions of a feeder.
+     const side=(v,k)=>ground(v.x+cos(v.a)*k,v.z+sin(v.a)*k,h+.012),span=r.bridge;
+     const hard=v=>!span?1.8:1.8*smooth(0,12,max(span.start-v.s,v.s-span.end))*(junctionGrid.get(gridKey(v.x,v.z))||[]).reduce((w,j)=>j.roads.has(r)?min(w,smooth(1,13,-junctionBoundary(j,v.x,v.z).distance)):w,1);
+     const wp=hard(p),wq=hard(q);
      for(const k of [-1,1]){
-       m.quad(side(p,k*width),side(q,k*width),side(q,k*(width+1.8)),side(p,k*(width+1.8)),'a2a7a8',16);
-       const base=v=>{const x=v.x+cos(v.a)*k*(width+2.3),z=v.z+sin(v.a)*k*(width+2.3);return [x,min(height(x,z),terrainMeshHeight(x,z))-.02,z]};
-       m.quad(side(p,k*(width+1.8)),side(q,k*(width+1.8)),base(q),base(p),'95999b',16);
+       m.quad(side(p,k*width),side(q,k*width),side(q,k*(width+wq)),side(p,k*(width+wp)),'a2a7a8',16);
+       const base=(v,w)=>{const x=v.x+cos(v.a)*k*(width+w+.5),z=v.z+sin(v.a)*k*(width+w+.5);return [x,min(height(x,z),terrainMeshHeight(x,z))-.02,z]};
+       m.quad(side(p,k*(width+wp)),side(q,k*(width+wq)),base(q,wq),base(p,wp),'95999b',16);
        // Rumble paint is evaluated in the road shader (material 105).
      }
    }
@@ -1310,7 +1368,7 @@ function buildRoundabout(m,q){
    }
  }
  // Gentle flares into the circle and give-way teeth on the left-hand entries.
- for(const t of q.turns){
+ for(const t of [...q.turns,...q.ends]){
    for(const pts of [t.enter,t.leave])for(let j=1;j<pts.length;j++){
      const a=pts[j-1],b=pts[j];if(max(dist2(a,q),dist2(b,q))<q.outer-2.5)continue;
      const edge=(p,k)=>at(p.x+cos(p.a)*k,p.z+sin(p.a)*k,.17);
@@ -2716,7 +2774,7 @@ function stopLandscapeWorker(){
 function startLandscapeWorker(){
  if(landscapeWorker||landscapeWorkerDisabled||typeof Worker==='undefined')return;
  try{
-   const worker=new Worker('terrain-worker.js?v=95');
+   const worker=new Worker('terrain-worker.js?v=96');
    landscapeWorker=worker;landscapeWorkerStart=typeof performance!=='undefined'?performance.now():0;
    const failed=()=>{
      if(landscapeWorker!==worker)return;
