@@ -26,15 +26,7 @@ function fallbackPaintBase(t,mat,x,y,z,colors=null){
 function fallbackPaint(t,mat,x,y,z,colors){
  let c=fallbackPaintBase(t,mat,x,y,z,colors);
  if(finishZone(t,mat===39?1:mat===40?2:0)===5)c=c.map((v,i)=>mix(v,[.21+.23*sin(x*4),.66,.75][i],.5));
- for(const q of t.stickers||[]){
-   if(!q.kind)continue;const side=q.zone<2;
-   if(side&&(abs(x)<.65||(q.zone===0?x>0:x<0)))continue;
-   if(!side&&(y<.48||(q.zone===2?z>-.35:z<.18)))continue;
-   const px=side?z/2.23:x/1.02,py=side?(y-.65)/.54:(abs(z)-1.14)/1.1;
-   const sx=(px-q.x/100)*(side?2.23:1.02)/(q.scale/110),sy=(py-q.y/100)*(side?.54:1.10)/(q.scale/110),a=q.rotation*PI/180,u=cos(a)*sx+sin(a)*sy,v=-sin(a)*sx+cos(a)*sy;
-   const r=hypot(u,v),hit=q.kind===1?r<.67+.22*cos(atan2(v,u)*5):q.kind===2?abs(u)+abs(v)<.82:q.kind===3?abs(u+.42*v+(v>0?.22:-.22))<.20&&abs(v)<.82:r<.73&&wrap(floor((u+1)*3)+floor((v+1)*3),2)===1;
-   if(hit)c=rgb(q.color)
- }return c
+ return c
 }
 const fallbackStructures=new WeakMap();
 function fallbackStructure(a){

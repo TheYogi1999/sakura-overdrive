@@ -375,7 +375,7 @@ uniform highp vec4 uWear;
 uniform highp vec4 uNpcA,uNpcB,uNpcC,uNpcDirA,uNpcDirB,uNpcDirC,uAtmosphere;
 uniform highp vec4 uNpcRearA,uNpcRearB,uNpcRearC,uNpcSpreadA,uNpcSpreadB,uNpcSpreadC,uNpcRearDirA,uNpcRearDirB,uNpcRearDirC;
 uniform highp vec4 uSeasons;
-uniform highp vec4 uState,uParams,uRoadPlane,uWeather,uLampTune,uStickerA,uStickerB,uStickerC,uDecalA,uDecalB,uDecalC;
+uniform highp vec4 uState,uParams,uRoadPlane,uWeather,uLampTune;uniform float uWrapScale;
 uniform highp mat4 uRoadVP,uLight,uHeadVPA,uHeadVPB,uFarLight;
 uniform highp vec4 uShadowLayout,uHeadAtlas,uVehicleShadow,uVehicleShadowUV,uFarShadow;
 uniform highp vec3 uHeadEyeA,uHeadEyeB;
@@ -541,7 +541,7 @@ float nearStaticShadow(vec3 n){
  vec2 t=abs(vLight.xy-.5);
  float edge=max(t.x,t.y);
  if(edge>=.499||vLight.z<0.||vLight.z>1.)return 1.;
- float bias=mix(.00073,.00049,uStudio)+mix(.00125,.00074,uStudio)*(1.-max(0.,dot(n,uSun)));
+ float bias=mix(.00073,.00078,uStudio)+mix(.00125,.00190,uStudio)*(1.-max(0.,dot(n,uSun)));
  return stableShadowPCF(vLight,vec4(uShadow,uShadowLayout.xy,0.),bias,vec2(0.));
 }
 // Every secondary region uses the same fixed filter and guarded rectangle.
@@ -564,7 +564,7 @@ float shadow(vec3 n){
  float staticLit=mix(nearStaticShadow(n),farLit,blendFar);
  if(uVehicleShadow.x>0.){
    vec3 local=vec3(vLight.xy*uVehicleShadowUV.x+uVehicleShadowUV.yz,vLight.z);
-   float bias=mix(.00034,.00032,uStudio)+.00058*(1.-max(0.,dot(n,uSun)));
+   float bias=mix(.00034,.00060,uStudio)+mix(.00058,.00170,uStudio)*(1.-max(0.,dot(n,uSun)));
    staticLit=min(staticLit,regionalShadow(local,uVehicleShadow,bias));
  }
  return staticLit;
@@ -580,13 +580,13 @@ vec3 reflection(vec3 r,float day,float dusk,float rough){
  vec3 fallback=env(r,day,dusk);
  if(uStudio>.5){
    float upper=smoothstep(-.18,.78,r.y);
-   fallback=mix(vec3(.16,.17,.18),vec3(.50,.52,.54),upper);
+   fallback=mix(vec3(.13,.13,.11),vec3(.46,.45,.39),upper);
    float panel=smoothstep(.38,.79,r.y)*(1.-smoothstep(.18,.36,abs(abs(r.x)-.42)));
-   fallback+=vec3(.34,.35,.37)*panel*(1.-rough*.52);
+   fallback+=vec3(.52,.47,.36)*panel*(1.-rough*.52);
  }
  if(uReflect<.5)return fallback;
  vec3 captured=textureCube(uEnv,r,rough*4.).rgb;
- return mix(fallback,captured,uStudio>.5?.52:.92);
+ return mix(fallback,captured,uStudio>.5?.74:.92);
 }
 // Local coordinates keep decals fixed to the shell as the suspension moves.
 float blossom(vec2 p){
@@ -598,27 +598,27 @@ float blossom(vec2 p){
 // Police marking on white paint: uTrimPaint is black, uAccent gold.
 vec3 policePaint(vec3 p,vec3 white){
  float x=abs(p.x),y=p.y,z=p.z;vec3 black=uTrimPaint,c=black;
- if(uLivery<13.5){ // patrol: white doors and roof
+ if(uLivery<113.5){ // patrol: white doors and roof
    if(y>1.30||(y<.985&&z>-.80+.12*(y-.5)&&z<.90+.12*(y-.5)))c=white;
    if(y<.985&&abs(y-.42)<.012&&c.r>.5)c=uAccent;
- }else if(uLivery<14.5){ // interceptor: white, dark sill sweep and roof
+ }else if(uLivery<114.5){ // interceptor: white, dark sill sweep and roof
    c=white;float sweep=y-.33-.11*(z+.7);
    if(sweep<0.||y>1.10)c=black;
    if(abs(sweep-.022)<.009)c=uAccent;
    if(y<.90&&y>.45&&x>.6&&abs(z-1.02-.8*(y-.6))<.045)c=black;
- }else if(uLivery<15.5){ // rare: black with white shards
+ }else if(uLivery<115.5){ // rare: black with white shards
    float a=y-.30-1.05*abs(fract(z*.42+.23)-.5),b=y-.52-.75*abs(fract(z*.42+.23)-.5);
    if(x>.62&&y<.98&&z<1.25&&a<.16&&b<.05&&a>-.10)c=white;
    if(z<-1.0&&x<.62&&abs(x-.10-.42*(-z-1.0))<.05+.05*(-z-1.0))c=white;
    if(z>1.45&&x<.70&&abs(x-.50*(z-1.40))<.07)c=white;
    if(y>1.10&&x<.50)c=white;
- }else if(uLivery<16.5){ // cruiser: raked door, three bars, bonnet wedge
+ }else if(uLivery<116.5){ // cruiser: raked door, three bars, bonnet wedge
    float q=z-.34*(y-.55);
    if(y<.965&&q>-.62&&q<.62)c=white;
    if(y<.44&&q>.70&&q<1.12&&fract((q-.70)/.14)<.58)c=white;
    if(z<-1.02&&y>.70&&x<.56-.20*(-z-1.02))c=white;
    if(y>1.18)c=white;
- }else if(uLivery<17.5){ // highway: leaning white field and gold bars
+ }else if(uLivery<117.5){ // highway: leaning white field and gold bars
    float q=z-.55*(y-.5);
    if(y<.90&&y>.30&&q>-.72&&q<.52)c=white;
    if(y<.90&&y>.30&&((q>.58&&q<.66)||(q>.72&&q<.77)))c=uAccent;
@@ -630,8 +630,51 @@ vec3 policePaint(vec3 p,vec3 white){
  }
  return c;
 }
+// Wraps of v125. q is metres along and up (sides) or along and across (top).
+vec3 newWrap(vec2 q,float side,vec3 c,vec3 first,vec3 second){
+ float v=q.y,aa=.012;vec2 t=side>.5?q:vec2(q.x,q.y+.55);
+ if(uLivery<13.5){ // diagonal split with a double seam
+   float d=q.x+(side>.5?-.75*(v-.55):.55*abs(v));
+   c=mix(c,first,smoothstep(.10-aa,.10+aa,d));c=mix(c,second,(1.-smoothstep(.055,.055+aa,abs(d-.02)))+(1.-smoothstep(.016,.016+aa,abs(d+.12))));
+ }else if(uLivery<14.5){ // low poly facets fading to the front
+   vec2 g=vec2(t.x*3.2+t.y*1.6,t.y*3.6),cell=floor(g),f=fract(g);float n=hash(cell+step(f.x,f.y)*17.),fade=smoothstep(-2.1,1.7,q.x);
+   c=mix(c,first,step(1.05-fade,n));c=mix(c,second,step(1.42-fade*.55,n+hash(cell+3.)*.4));
+ }else if(uLivery<15.5){ // halftone dots growing to the rear
+   vec2 g=mat2(.866,-.5,.5,.866)*t*15.,f=fract(g)-.5;float grow=smoothstep(-1.7,1.9,q.x)*.74;
+   c=mix(c,first,1.-smoothstep(grow-.06,grow+.03,length(f)+.02));c=mix(c,second,smoothstep(1.52,1.56,q.x));
+ }else if(uLivery<16.5){ // contour lines
+   float h=noise(t*1.7+3.)+.45*noise(t*4.1+9.),l=abs(fract(h*7.)-.5);
+   c=mix(c,first,1.-smoothstep(.055,.115,l));c=mix(c,second,(1.-smoothstep(.055,.115,l))*step(.72,fract(floor(h*7.+.5)*.25)));
+ }else if(uLivery<17.5){ // claw marks
+   for(int i=0;i<4;i++){float k=float(i),x0=.55+k*.17-.42*(t.y-.5),w=.052*(1.-smoothstep(.12,.46,abs(t.y-.56-k*.02)))*(.72+.5*noise(vec2(t.y*13.,k*7.)));
+     c=mix(c,second,1.-smoothstep(w+.018,w+.026,abs(q.x-x0)));c=mix(c,first,1.-smoothstep(w,w+.008,abs(q.x-x0)));}
+ }else if(uLivery<18.5){ // seigaiha: overlapping waves
+   vec2 g=t*3.6;float row=floor((g.y-.5)/.25)+1.,best=9.; // lowest circle that covers the point lies in front
+   for(int i=0;i<4;i++){float k=row+float(i),shift=mod(k,2.)*.5,d=length(g-vec2(floor(g.x-shift+.5)+shift,k*.25));if(best>8.&&d<.5)best=d;}
+   float ringv=abs(fract(best*7.)-.5),fade=1.-smoothstep(.62,.80,t.y);c=mix(c,first,(1.-smoothstep(.20,.30,ringv))*fade*step(best,.5));c=mix(c,second,(1.-smoothstep(.02,.05,abs(t.y-.74)))*side);
+ }else if(uLivery<19.5){ // honeycomb
+   vec2 g=t*6.,s=vec2(1.,1.732),a=mod(g,s)-s*.5,b=mod(g-s*.5,s)-s*.5,h=dot(a,a)<dot(b,b)?a:b,id=g-h;h=abs(h);float d=max(dot(h,s*.5),h.x),n=hash(floor(id*3.+.5));
+   float on=step(.42,n+.36*smoothstep(-1.8,1.8,q.x));c=mix(c,mix(c,first,.85),on*(1.-smoothstep(.40,.425,d)));c=mix(c,second,step(.93,n)*(1.-smoothstep(.40,.425,d)));
+ }else if(uLivery<20.5){ // blossom shower
+   for(int i=0;i<3;i++){float k=float(i),sc=2.1+k*1.5;vec2 g=t*sc+k*5.3,cell=floor(g),o=vec2(hash(cell+k*7.),hash(cell+31.+k))*.5+.25;
+     float a=hash(cell+9.)*6.28,on=step(.44-.10*k,hash(cell+53.+k))*smoothstep(-2.2,.6,q.x+hash(cell+5.)*1.6);vec2 d=(fract(g)-o)/.27;d=mat2(cos(a),-sin(a),sin(a),cos(a))*d;float f=blossom(d)*on;c=mix(c,mix(first,second,step(.62,hash(cell+77.))),f);}
+ }else if(uLivery<21.5){ // paint splashes
+   float n=noise(t*2.6+4.)*.62+noise(t*7.4+1.)*.30+noise(t*19.)*.16,m=noise(t*3.1+21.)*.62+noise(t*8.3+7.)*.30+noise(t*21.+3.)*.16;
+   c=mix(c,first,smoothstep(.605,.625,n));c=mix(c,second,smoothstep(.665,.685,m));
+ }else if(uLivery<22.5){ // blade along the flank
+   float top=side>.5?.66+.05*q.x:.30,low=side>.5?.30+.13*(q.x+1.6):-.30,d=side>.5?min(top-v,v-low):.34-.10*q.x-abs(v);
+   c=mix(c,first,smoothstep(0.,aa,d));c=mix(c,second,1.-smoothstep(.013,.013+aa,abs(d+.035)));
+ }else if(uLivery<23.5){ // glitch blocks
+   float row=floor(t.y*26.),len=1.5+5.*hash(vec2(row,3.)),x=t.x*len+hash(vec2(row,9.))*7.,n=hash(vec2(floor(x),row)),fade=.25+.5*smoothstep(-1.8,1.9,q.x);
+   c=mix(c,first,step(1.-fade*.72,n));c=mix(c,second,step(1.-fade*.20,hash(vec2(floor(x*1.7),row+40.))));
+ }else{ // flames from the front
+   float w=.10*sin(q.x*7.+t.y*9.)+.16*noise(vec2(q.x*2.3,t.y*7.))+.22*abs(fract(t.y*3.6+.12*sin(q.x*5.))-.5)*4.,edge=.35-w*2.0-abs(t.y-.52)*.7,d=edge-q.x*.62-.42;
+   c=mix(c,second,smoothstep(0.,.02,d));c=mix(c,first,smoothstep(.10,.13,d));c=mix(c,mix(first,vec3(1.),.45),smoothstep(.62,.95,d));
+ }
+ return c;
+}
 vec3 wrapPaint(vec3 p,vec3 c){
- if(uLivery>12.5)return policePaint(p,c);
+ if(uLivery>99.5)return policePaint(p,c);
  // The two user-selected secondary colours define every wrap accent.
  vec3 first=uAccent,second=uTrimPaint;
  float x=abs(p.x),y=p.y,z=p.z;
@@ -660,6 +703,7 @@ vec3 wrapPaint(vec3 p,vec3 c){
     c=mix(c,mix(second,first,.25),f);
  }else {
    vec2 q=x>.80?vec2(z,y):vec2(z,p.x);
+   if(uWrapScale>.1)q=(q-vec2(0.,x>.80?.55:0.))/uWrapScale+vec2(0.,x>.80?.55:0.);
    float side=step(.80,x),v=q.y;
    if(uLivery<4.5){ // Wave
      float wave=v-.42-.16*sin(q.x*2.2)-.07*sin(q.x*7.);
@@ -684,6 +728,7 @@ vec3 wrapPaint(vec3 p,vec3 c){
      float band=mod(q.x*.35+q.y*3.,1.);c=mix(c,first,step(.60,band));c=mix(c,second,step(.88,band));
    }else if(uLivery<11.5){ // Night flash
      float zig=q.y-.38-.21*q.x-.12*abs(sin(q.x*4.6));c=mix(c,first,1.-smoothstep(.036,.10,abs(zig)));c=mix(c,second,1.-smoothstep(.015,.05,abs(zig+.11)));
+   }else if(uLivery>12.5){c=newWrap(q,side,c,first,second);
    }else { // Shiden: original asymmetric sweeping circuit stripes.
      float band=side>.5?v-.46-.145*q.x:abs(p.x+.16*z);
      if(side>.5){
@@ -698,37 +743,19 @@ vec3 wrapPaint(vec3 p,vec3 c){
  }
  return c;
 }
-vec3 stickerLayer(vec3 c,vec3 pos,vec3 n,vec4 data,vec4 tint){
- float kind=mod(data.w,8.),zone=floor(data.w/8.);
- if(kind<.5)return c;
- bool side=zone<2.;
- if(side&&(abs(n.x)<.29||(zone<.5&&pos.x>0.)||(zone>.5&&zone<1.5&&pos.x<0.)))return c;
- if(zone>1.5&&zone<2.5&&(pos.z>-.35||pos.y<.48||abs(n.y)<.24))return c;
- if(zone>2.5&&(pos.z<.18||pos.y<.48||abs(n.y)<.24))return c;
- vec2 uv=side?vec2(pos.z/2.23,(pos.y-.65)/.54):vec2(pos.x/1.02,(abs(pos.z)-1.14)/1.10);
- vec2 q=(uv-data.xy)*vec2(side?2.23:1.02,side?.54:1.10)/max(.05,data.z);
- float a=tint.w; q=mat2(cos(a),-sin(a),sin(a),cos(a))*q;
- float d=length(q),mask=0.;
- if(kind<1.5)mask=blossom(q*1.13);
- else if(kind<2.5)mask=1.-smoothstep(.82,.92,abs(q.x)+abs(q.y));
- else if(kind<3.5){float bolt=abs(q.x+.42*q.y+step(0.,q.y)*.44-.22);mask=(1.-smoothstep(.18,.24,bolt))*(1.-smoothstep(.80,.90,abs(q.y)));}
- else mask=(1.-smoothstep(.72,.80,d))*step(.5,mod(floor((q.x+1.)*3.)+floor((q.y+1.)*3.),2.));
- return mix(c,tint.rgb,mask);
-}
 float airShadow(vec3 p){
  if(uShadow<1.)return 1.;
  vec3 l=(uLight*vec4(p,1.)).xyz*.5+.5;
  if(max(abs(l.x-.5),abs(l.y-.5))>.49||l.z<0.||l.z>1.)return 1.;
  vec2 v=texture2D(uMap,l.xy*uShadowLayout.xy).rg;return step(l.z-.002,dot(v,vec2(1.,1./255.)));
 }
-// The cone is computed per deformed physical headlamp, including pitch.
 vec4 freePaintLayer(vec3 p,vec3 n){
  float zone,u,v;float w=max(.01,uPaintSize.x),roof=max(.01,uPaintSize.w),zlong=clamp((p.z-uPaintSize.y)/max(.01,uPaintSize.z-uPaintSize.y),0.,1.);
  if(n.y>.58&&abs(n.y)>=abs(n.x)&&abs(n.y)>=abs(n.z)){zone=2.;u=zlong;v=.5-p.x/(2.*w);}
  else if(abs(n.x)>abs(n.z)||abs(p.z)<max(-uPaintSize.y,uPaintSize.z)*.48){zone=p.x<0.?0.:1.;u=p.x<0.?zlong:1.-zlong;v=1.-p.y/roof;}
  else{zone=p.z<0.?3.:4.;u=.5+(p.z<0.?-p.x:p.x)/(2.*w);v=1.-p.y/roof;}
- vec2 tile=vec2(mod(zone,3.),floor(zone/3.))*256.;
- vec4 ink=uFreePaintOn>.5?texture2D(uFreePaint,(tile+vec2(1.5)+clamp(vec2(u,v),0.,1.)*253.)/vec2(768.,512.)):vec4(0.);
+ vec2 tile=vec2(mod(zone,3.),floor(zone/3.));
+ vec4 ink=uFreePaintOn>.5?texture2D(uFreePaint,(tile+vec2(1.5/uFreePaintOn)+clamp(vec2(u,v),0.,1.)*(1.-3./uFreePaintOn))/vec2(3.,2.)):vec4(0.);
  if(uBrushPreview.w>0.&&abs(zone-uBrushPreview.x)<.1){
    vec2 d=(vec2(u,v)-uBrushPreview.yz)/vec2(zone<3.?.48:.87,1.);
    vec2 q=d/uBrushPreview.w;float a=uBrushStyle.y;
@@ -1321,10 +1348,6 @@ void main(){
      vec3 paint=mat==40.?uTrimPaint:mat==39.&&uLivery<.5?uAccent:wrapPaint(vPanel,uPaint);
      if(finish==5.)paint=mix(paint,mix(vec3(.12,.87,.75),vec3(.76,.13,.95),smoothstep(.05,.92,f)),.70);
      if(uVehicle>.5){
-       vec3 localN=normalize(vec3(vPanel.x,2.*(vPanel.y-.69),vPanel.z*.09));
-       paint=stickerLayer(paint,vPanel,localN,uStickerA,uDecalA);
-       paint=stickerLayer(paint,vPanel,localN,uStickerB,uDecalB);
-       paint=stickerLayer(paint,vPanel,localN,uStickerC,uDecalC);
        if(uFreePaintOn>.5||uBrushPreview.w>0.){vec4 ink=freePaintLayer(vPanel,normalize(vPanelNormal));paint=mix(paint,ink.rgb,ink.a);}
      }
      if(finish==4.){
@@ -1819,18 +1842,20 @@ void main(){
  ambient*=1.-.27*uWeather.y;light*=1.-.22*uWeather.y;
  if(uWeather.w>.02){ambient=mix(ambient,vec3(.13,.15,.20),uWeather.w*.86);light*=1.-uWeather.w*.90;}
  if(uStudio>.5){
-   float perimeter=smoothstep(5.0,11.3,length(p.xz));
-   float panelH=clamp(p.y/6.3,0.,1.);
-   float roomAO=(1.-perimeter*.38)*(0.77+.23*panelH);
-   // Wall washers below the practical strip lights and cooler overhead bays.
-   float washer=perimeter*exp(-abs(p.y-4.9)*.46);
-   float workLight=perimeter*exp(-abs(p.y-2.4)*.93)*(.48+.52*pow(abs(sin(atan(p.z,p.x)*2.)),2.));
-   float wallFloor=(1.-smoothstep(.10,1.35,p.y))*perimeter;
-   ambient=mix(vec3(.21,.23,.27),vec3(.40,.44,.49),skyFacing)*roomAO;
-   ambient+=vec3(.40,.38,.35)*washer+vec3(.23,.25,.27)*workLight;
-   ambient*=1.-wallFloor*.25;
-   light=vec3(.91,.95,1.)*.70;
-   if(uVehicle<.5)light*=1.-perimeter*.74;
+   // Daylight through the two roof lights: the openings are projected along
+   // the sun direction, so bars and beams lie exactly on floor and car.
+   vec2 at=p.xz+uSun.xz*max(0.,6.6-p.y)/max(.2,uSun.y);
+   float soft=.05+.02*max(0.,6.6-p.y),stripA=smoothstep(-3.95-soft,-3.95+soft,at.x)*(1.-smoothstep(-1.55-soft,-1.55+soft,at.x)),stripB=smoothstep(-8.6-soft,-8.6+soft,at.x)*(1.-smoothstep(-6.8-soft,-6.8+soft,at.x));
+   float bar=abs(fract((at.y+7.)/1.4+.5)-.5)*1.4,bars=smoothstep(.0,.05+soft*.8,bar)*.62+.38,open=(stripA+stripB)*bars*(1.-smoothstep(6.9,7.1,abs(at.y)));
+   float high=clamp(p.y/5.6,0.,1.),edge=smoothstep(6.5,10.6,max(abs(p.x),abs(p.z)));
+   ambient=mix(vec3(.150,.165,.150),vec3(.315,.335,.300),skyFacing)*(1.-edge*.22)*(.80+.20*high);
+   // Pendant lamps in the corners and warm office windows on the north side.
+   for(int i=0;i<4;i++){vec3 d=vec3(i<2?-6.4:6.4,3.5,i==0||i==2?-6.:6.)-p;float q=dot(d,d);ambient+=vec3(1.,.70,.38)*1.15/(1.+q*.42)*(.35+.65*max(0.,dot(N,d/sqrt(q+.01))));}
+   {vec3 d=vec3(clamp(p.x,-6.,6.),1.9,-10.2)-p;float q=dot(d,d);ambient+=vec3(1.,.80,.50)*.30/(1.+q*.10)*max(0.,dot(N,d/sqrt(q+.01)));}
+   {vec3 d=vec3(-10.3,3.55,0.)-p;float q=dot(d,d);ambient+=vec3(1.,.28,.50)*.55/(1.+q*.16)*(.3+.7*max(0.,dot(N,d/sqrt(q+.01))));}
+   float corner=(1.-smoothstep(0.,1.1,p.y))*smoothstep(8.6,10.6,max(abs(p.x),abs(p.z)));ambient*=1.-corner*.35;
+   light=vec3(1.,.925,.77)*(.26+(uVehicle>.5?.56:1.02)*open);
+   if(uVehicle>.5)light+=vec3(.16,.16,.15);
 
  }
  ambient*=clamp(1.+uAmbientAdjust,.25,2.5);
@@ -1857,11 +1882,6 @@ void main(){
    color+=leafColor*light*leafThin*through*(.30+.70*sh)*(1.-night);
  }
  if(uStudio>.5){
-   vec3 L1=vec3(sign(p.x)*3.7-p.x,6.45-p.y,-p.z*.48);
-   vec3 L2=vec3(-p.x*.48,6.45-p.y,sign(p.z)*4.7-p.z);
-   float pool1=1./(1.+dot(L1,L1)*.043),pool2=1./(1.+dot(L2,L2)*.048);
-   float diffuse=max(0.,dot(N,safeUnit(L1,vec3(0.,1.,0.))))*pool1+max(0.,dot(N,safeUnit(L2,vec3(0.,1.,0.))))*pool2;
-   color+=base*vec3(.74,.85,.98)*diffuse*(.22+.42*sh);
    if(uVehicle<.5&&p.y<.25){
      float contactAO=exp(-pow(abs(side)/1.24,2.)-pow(abs(along)/2.28,4.));
      color*=1.-contactAO*.29;
@@ -1869,7 +1889,7 @@ void main(){
  }
  if(uStudio>.5&&uVehicle>.5){
    vec3 rim=normalize(vec3(.63,.40,.80));
-   color+=base*vec3(.58,.64,.74)*max(0.,dot(N,rim))*.44;
+   color+=base*vec3(.56,.66,.70)*max(0.,dot(N,rim))*.26;
    color+=vec3(.82,.88,.96)*pow(max(0.,dot(R,rim)),mix(29.,72.,clamp(shine,0.,1.)))*shine*.25;
  }
  color+=base*uWeather.z*.48;
@@ -3571,18 +3591,22 @@ class Graphics {
  remove(m){if(m){this.last=null;if(m.parts){for(const q of m.parts)this.remove(q);return}
    if(m.vb)this.gl.deleteBuffer(m.vb);if(m.ib)this.gl.deleteBuffer(m.ib)
  }}
+ // Free paint texture: three by two surfaces, only changed ones are uploaded.
  bindFreePaint(strokes,assets,enabled=true){
    const g=this.gl,loc=this.loc,active=!!(enabled&&strokes?.length&&this.freePaintTex);
-   if(loc.uFreePaintOn!=null)g.uniform1f(loc.uFreePaintOn,active?1:0);
    if(loc.uPaintSize!=null&&assets)g.uniform4fv(loc.uPaintSize,[assets.w,assets.nose,assets.tail,assets.roof]);
-   if(!active)return;
+   if(!active){if(loc.uFreePaintOn!=null)g.uniform1f(loc.uFreePaintOn,0);return}
    g.activeTexture(g.TEXTURE0+7);g.bindTexture(g.TEXTURE_2D,this.freePaintTex);
-   if(this.freePaintKey!==strokes&&(stage!=='garage'||wall-this.freePaintUpdate>.035||!this.freePaintKey)){
-     const pixels=cachedPaintAtlas(strokes);
-     g.texImage2D(g.TEXTURE_2D,0,g.RGBA,PAINT_ATLAS_W,PAINT_ATLAS_H,0,g.RGBA,g.UNSIGNED_BYTE,pixels);
-     g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,g.LINEAR);
-     this.freePaintKey=strokes;this.freePaintUpdate=wall;
+   if(this.freePaintKey!==strokes&&(stage!=='garage'||wall-this.freePaintUpdate>.03||!this.freePaintKey)){
+     const params=()=>{g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,g.LINEAR)};
+     const sharp=typeof PaintRaster==='function'&&typeof g.texSubImage2D==='function',T=sharp?paintResolution(g.getParameter?.(g.MAX_TEXTURE_SIZE)||4096):PAINT_TILE;
+     if(sharp&&this.paintRaster?.T!==T){this.paintRaster=new PaintRaster(T);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,T*3,T*2,0,g.RGBA,g.UNSIGNED_BYTE,null);params()}
+     const changed=sharp?this.paintRaster.update(strokes):null;
+     if(changed)for(const z of changed)g.texSubImage2D(g.TEXTURE_2D,0,z%3*T,floor(z/3)*T,g.RGBA,g.UNSIGNED_BYTE,this.paintRaster.tiles[z]);
+     else{g.texImage2D(g.TEXTURE_2D,0,g.RGBA,PAINT_ATLAS_W,PAINT_ATLAS_H,0,g.RGBA,g.UNSIGNED_BYTE,cachedPaintAtlas(strokes));params();this.paintRaster=null}
+     this.freePaintSize=changed?T:PAINT_TILE;this.freePaintKey=strokes;this.freePaintUpdate=wall;
    }
+   if(loc.uFreePaintOn!=null)g.uniform1f(loc.uFreePaintOn,this.freePaintSize||PAINT_TILE);
    g.activeTexture(g.TEXTURE0)
  }
  use(type,values){
@@ -3683,7 +3707,7 @@ class Graphics {
 
    const elevation=max(.045,abs(sky.el)),disc=norm([.90*cos(theta),elevation,-.62]);
    // The visible sun/moon and the shadow map share a direction.
-   const lightDir=hero.showroom?norm([-.36,.93,-.27]):disc;
+   const lightDir=hero.showroom?GARAGE_LIGHT:disc;
    const target=hero.showroom?[hero.x,hero.y+.5,hero.z]:[hero.x+sin(hero.a)*13,hero.y,hero.z-cos(hero.a)*13];
    const lightDistance=hero.showroom?24:125;
    const budget=effectiveBudget(),quality=profile.quality;
@@ -3723,7 +3747,7 @@ class Graphics {
    const atlas=this.shadowAtlas,shadowLayout=atlas?[atlas.sun/atlas.w,atlas.sun/atlas.h,1/atlas.w,1/atlas.h]:[1,1,1/max(1,this.shadowSize||1),1/max(1,this.shadowSize||1)];
    const uniforms={uShadowLayout:shadowLayout,uVehicleShadow:[0,0,0,0],uVehicleShadowUV:[1,0,0,0],uFarShadow:[0,0,0,0],uFarLight:ID,uDepthLinear:0,uHeadGroundBatch:0,uHeadMode:0,uVehicleHeadReceive:0,uHeadAtlas:[0,0,0,0],uHeadVPA:ID,uHeadVPB:ID,uHeadEyeA:[0,0,0],uHeadEyeB:[0,0,0],uFreePaint:7,uFreePaintOn:0,uBrushPreview:[0,0,0,0],uBrushStyle:[0,0,0,0],uBrushColor:[1,1,1,1],uWindowColor:[.16,.23,.29,.35],uPaintSize:[1,-2.2,2.2,1.4],uNpcA:npcSrc(0),uNpcB:npcSrc(1),uNpcC:npcSrc(2),uNpcDirA:npcDir(0),uNpcDirB:npcDir(1),uNpcDirC:npcDir(2),uNpcRearA:npcData(0,"rear"),uNpcRearB:npcData(1,"rear"),uNpcRearC:npcData(2,"rear"),uNpcSpreadA:npcData(0,"spread"),uNpcSpreadB:npcData(1,"spread"),uNpcSpreadC:npcData(2,"spread"),uNpcRearDirA:npcData(0,"rearDir"),uNpcRearDirB:npcData(1,"rearDir"),uNpcRearDirC:npcData(2,"rearDir"),uAtmosphere:hero.showroom?[.12,0,0,0]:[weatherState.cloud??.18,weatherState.wind||0,weatherState.snow||0,weatherState.extreme||0],uHeadA:lightSource(0),uHeadB:lightSource(1),uTailA:lightSource(0,true),uTailB:lightSource(1,true),uLampDir:sourceLights?.direction||[sin(hero.a),-.05,-cos(hero.a)],uHDRScene:0,uTraceMask:0,uDamage:0,uDamageZones:[0,0,0,0],uWear:[0,0,0,0],uBudget:budget,uVP:vp,uModel:ID,uVehicle:0,uGhost:0,uLivery:0,uFinish:0,uSiren:0,uReflect:0,uEnv:3,uRoadMirror:4,uRoadPass:0,uRoadOn:0,uRoadPlane:[0,1,0,0],uRoadVP:ID,uEye:cam.eye,uLight:lightVP,uTime:wall,uMeteor:meteorSkyState(wall,night,weatherState,!!hero.showroom),uNoise:0,uMap:1,uSigns:2,uSurface:5,uPhotoAtlas:6,uAtlasReady:this.atlasReady?1:0,uAtlasPacked:this.normalAtlasReady?1:0,uNormalStrength:[0,.95,1.43,2.0][profile.normalDetail??1]*(budget>=2?.58:1),uStudio:hero.showroom?1:0,
     uAirLamp:(!hero.showroom&&stage!=='garage'&&typeof helicopter!=='undefined'&&helicopter?.aim)?[helicopter.aim.x,helicopter.aim.y,helicopter.aim.z,(helicopter.lampPower||0)*(.08+night*1.55+dusk*.55)]:[0,0,0,0],uAirSource:(!hero.showroom&&typeof helicopter!=='undefined'&&helicopter?.aim)?[helicopter.x,helicopter.y-1.0,helicopter.z,helicopter.covered?0:1]:[0,0,0,0],uPoliceBlueA:beacon(0,"blue"),uPoliceRedA:beacon(0,"red"),uPoliceBlueB:beacon(1,"blue"),uPoliceRedB:beacon(1,"red"),uLampA:lamp(0),uLampB:lamp(1),uLampC:lamp(2),uLampColorA:tint(0),uLampColorB:tint(1),uLampColorC:tint(2),
-    uHeroLamp:lampColor(hero.tune),uParams:[quality,hero.showroom?0:groundMistLevel(weatherState)*[0,1,1.7][profile.groundMist??1],0,0],uWeather:hero.showroom?[0,0,0,0]:[max(weatherState.wet||0,weatherState.rain||0),weatherState.fog||0,weatherState.flash||0,tunnelFog],uLampTune:[0,0,0,0],uStickerA:[0,0,0,0],uStickerB:[0,0,0,0],uStickerC:[0,0,0,0],uDecalA:[0,0,0,0],uDecalB:[0,0,0,0],uDecalC:[0,0,0,0],uState:[day,dusk,night,winter],uSeasons:w,uSky:mood.sky,uMist:mood.mist,uKeyLight:mood.key,uFillLight:mood.fill,uAmbientAdjust:ambientScale-1,uScenePixelAngle:2*Math.tan(cam.fov*.5)/max(1,g.drawingBufferHeight),uMood:mood.mood,
+    uHeroLamp:lampColor(hero.tune),uParams:[quality,hero.showroom?0:groundMistLevel(weatherState)*[0,1,1.7][profile.groundMist??1],0,0],uWeather:hero.showroom?[0,0,0,0]:[max(weatherState.wet||0,weatherState.rain||0),weatherState.fog||0,weatherState.flash||0,tunnelFog],uLampTune:[0,0,0,0],uWrapScale:1,uState:[day,dusk,night,winter],uSeasons:w,uSky:mood.sky,uMist:mood.mist,uKeyLight:mood.key,uFillLight:mood.fill,uAmbientAdjust:ambientScale-1,uScenePixelAngle:2*Math.tan(cam.fov*.5)/max(1,g.drawingBufferHeight),uMood:mood.mood,
     uSun:lightDir,uDisc:disc,uSunsetTint:mood.sunsetTint,uGrass:palette(['799260','608052','a28a59','dce6ed'],groundWeights),
     uLeaf:palette(['59865c','427752','a96135','959895']),uPetal:palette(['f2c0d1','9bb67a','e3a957','e1e8ed']),
     uCar:[hero.x,hero.y,hero.z],uSpot:[sin(hero.a),-cos(hero.a),abs(hero.body?.lampAnchors?.[0]?.[0]??.62)],

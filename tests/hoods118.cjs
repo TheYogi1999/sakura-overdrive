@@ -4,9 +4,9 @@ const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),asse
 const env=vm.createContext({console,assert,localStorage:{getItem(){return JSON.stringify({credits:1,active:0,owned:[true,false,false],cars:[{hood:11},{hood:99},{hood:-4}]})},setItem(){}},releaseKeys(){},resetFx(){},showResults(){},document:{}});
 const read=f=>fs.readFileSync(path.join(__dirname,'../dist',f+'.js'),'utf8');
 for(const f of ['sim','race','replay','graphics','landscape','vehicles','camera'])vm.runInContext(read(f),env);
-const menu=read('menus'),labels=eval(menu.match(/ hood:\{name:'Motorhaube',labels:(\[[^\]]+\])/)[1]);
+const menu=read('menus')+read('garage-menu'),labels=eval(menu.match(/ hood:\{name:'Motorhaube',labels:(\[[^\]]+\])/)[1]);
 assert.equal(labels.length,12);assert.equal(new Set(labels).size,12);
-assert(menu.includes("k!=='hood'||!isPickup(shopModel)"),'no bonnet option on cab-over trucks');
+assert(menu.includes("k==='hood'&&isPickup(shopModel)"),'no bonnet option on cab-over trucks');
 vm.runInContext(`{
 gpu={upload(m){return m},remove(){}};
 assert.deepEqual([0,1,2].map(i=>profile.cars[i].hood),[11,11,0]);

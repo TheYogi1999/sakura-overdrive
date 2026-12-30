@@ -3,7 +3,7 @@ const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),asse
 const env=vm.createContext({console,assert,localStorage:{getItem(){return JSON.stringify({credits:1,active:0,owned:[true,false,false],cars:[{tyreWall:5,tyreText:9,tyreCustom:'mein <b>auto</b> ist schnell'},{tyreWall:77,tyreText:77,tyreWallColor:-3,tyreTextColor:99},{}]})},setItem(){}},releaseKeys(){},resetFx(){},showResults(){},document:{}});
 const read=f=>fs.readFileSync(path.join(__dirname,'../dist',f+'.js'),'utf8');
 for(const f of ['sim','race','replay','graphics','landscape','vehicles','camera'])vm.runInContext(read(f),env);
-const menu=read('menus');assert.equal(eval(menu.match(/ tyreWall:\{name:'Reifenstreifen',labels:(\[[^\]]+\])/)[1]).length,10);
+const menu=read('menus')+read('garage-menu');assert.equal(eval(menu.match(/ tyreWall:\{name:'Reifenstreifen',labels:(\[[^\]]+\])/)[1]).length,10);
 assert(menu.includes('data-tyre-custom')&&read('game').includes('input[data-tyre-custom]'));
 vm.runInContext(`{
 gpu={upload(m){return m},remove(){}};

@@ -15,8 +15,8 @@ function calibrationRange(label,key){
 }
 
 let dialogs=[],garageReturn='home',shopModel=0,shopTab=0,build=null,tipTimer=0,rendering=false;
-let backTo=null,stickerSlot=0,liveSelect=null,previewAngle=null;
-let paintZone=0,paintBrushColor='#ff385f',paintBrushSize=6,paintErase=false,paintStroke=null,paintBoardPending=false,paintLayer=0,paintStamp=0,paintRotation=0,paintCursor=null;
+let backTo=null,liveSelect=null,previewAngle=null;
+let paintZone=0,paintBrushColor='#ff385f',paintBrushSize=6,paintStroke=null,paintBoardPending=false,paintLayer=0,paintStamp=0,paintRotation=0,paintCursor=null;
 let reportDraft=null;
 const reportEscape=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function beginReport(p=player,source='Fahrzeug'){reportDraft=makeReportDraft(p,source);dialog('reportEdit')}
@@ -186,7 +186,8 @@ function closePanel(){
 function padFocusKey(){
  const el=document.activeElement,d=el?.dataset;
  if(!d||typeof gamepadPresent==='undefined'||!gamepadPresent)return null;
- for(const k of ['settingTile','worldSelect','calibration','action','model','tab','partSelect','tuneRange','customColor','stickerSlot','stickerEdit','zone','waypoint','event','mapMode','mapTheme','graphicsSelect','plateText','tyreCustom','rimCustom'])if(d[k]!=null)return {k,value:d[k]};
+ for(const k of ['settingTile','worldSelect','calibration','action','model','section','tab','partSelect','tuneRange','customColor','paintTool','paintZone','paintLayer','paintColor','zone','waypoint','event','mapMode','mapTheme','graphicsSelect','plateText','tyreCustom'])if(d[k]!=null)return {k,value:d[k]};
+ if(d.partStep!=null)return {k:'stepKey',value:d.stepKey};
  if(d.part!=null)return {k:'part',value:d.part,option:d.value};
  return null
 }
@@ -323,7 +324,7 @@ const tuning={
  paint3:{name:'Sekundärfarbe 2 · Aero & Schweller',labels:['Hauptfarbe','Perlweiß','Karmin','Kobalt','Safran','Jade','Violett','Graphit','Sakura'],cost:150,colors:[null,...paints]},
  finish2:{name:'Material · Dach & Haube',labels:['Hauptmaterial','Glanz','Matt','Metallic','Chrom','Carbon','Farbwechsel'],cost:250,desc:'Eigene Oberfläche'},
  finish3:{name:'Material · Aero & Schweller',labels:['Hauptmaterial','Glanz','Matt','Metallic','Chrom','Carbon','Farbwechsel'],cost:250,desc:'Eigene Oberfläche'},
- livery:{name:'Folierung',labels:['Ohne','Twin GT','Rallye','Sakura','Kanagawa Wave','Retro Racing','Digital Camo','Neon Grid','Touge Arrow','Sunburst','Shiro Racing','Night Flash','Shiden Circuit'],cost:550,desc:'Dekor auf dem Lack'},
+ livery:{name:'Folierung',labels:['Ohne','Twin GT','Rallye','Sakura','Kanagawa Wave','Retro Racing','Digital Camo','Neon Grid','Touge Arrow','Sunburst','Shiro Racing','Night Flash','Shiden Circuit','Diagonal Split','Low Poly','Halbton','Höhenlinien','Krallen','Seigaiha','Wabenraster','Blütenregen','Farbspritzer','Klinge','Glitch','Flammen'],cost:550,desc:'Muster aus deinen zwei Sekundärfarben'},
  finish:{name:'Hauptmaterial',labels:['Glanz','Matt','Metallic','Chrom','Carbon','Farbwechsel'],cost:680,desc:'Reflexion und Oberfläche'},
  driveTrain:{name:'Antrieb',labels:['Serie','Allrad','Heck','Front'],cost:2200,desc:'Traktion und Driftverhalten'},
  gears:{name:'Getriebe',labels:['Serie','Kurz','Lang'],cost:1200,desc:'Beschleunigung oder Vmax'},
@@ -340,7 +341,6 @@ const tuning={
  exhaust:{name:'Auspuff',labels:['Serie','Sport Rund','Titan Rund','Quadratisch','Rechteckig','Oval','Vierfach','Mitte Racing','Seitlich Rund','Seitlich Doppelrohr','Seitlich Eckig','Sidepipes','Seitlich Renn-Dreier'],cost:470,desc:'Endrohre hinten oder an der Seite'},
  neon:{name:'Unterbodenlicht',labels:['Pink','Cyan','Violett','Orange','Grün','Aus'],cost:400,colors:neons}
 };
-const tabs=[['engineSwap','turbo','engine','brakes','susp','boost','gears','driveTrain'],['rim','rimFinish','rimColor','rimLipColor','tyre','tyreWall','tyreWallColor','tyreText','tyreTextColor','frontBrakeColor','rearBrakeColor','wing','wingMaterial'],['livery','paint','finish','paint2','finish2','paint3','finish3','neon'],['kit','hood','splitter','rearLip','exhaust','headlight','popupMode','lampHousing','lampTint','lampPower','rallyLights','roofLights','taillight'],[],[]];
 const upgradeKeys=['engine','brakes','susp','boost'];
 function partPrice(k,value){
  const available=profile.unlocked?.[shopModel]?.[k]||[];
@@ -369,35 +369,35 @@ function exchangeOldCars(){
 exchangeOldCars();
 function setModel(i){
  if(models[i]?.retired||!models[i])i=0;
- closeLiveSelect();shopModel=i;stickerSlot=0;paintStroke=null;paintCursor=null;build={...profile.cars[i],stickers:normalizeStickers(profile.cars[i].stickers),freePaint:normalizeFreePaint(profile.cars[i].freePaint)};if(shopTab===6)paintView();drawGarage();$('workbench').scrollTop=0;
+ closeLiveSelect();shopModel=i;paintStroke=null;paintCursor=null;paintRedo=[];build={...profile.cars[i],freePaint:normalizeFreePaint(profile.cars[i].freePaint)};if(shopTab==='free')paintView();drawGarage();$('parts').scrollTop=0;
 }
 function goGarage(showcase=false){
  if(race?.wanted&&(isPlaying()||stage==='paused')){tip('Erst die Polizei abhängen. Lackierwerkstätten sind auf der Karte grün markiert.');return}
  if(stage==='drive'||stage==='count'){lastStage=stage;stage='paused'}
  garageReturn=stage==='paused'?'drive':'home';
- stage='garage';showroomOnly=showcase;document.body.classList.toggle('showroomOnly',showcase);$('garageTitle').textContent=showcase?'Autoschau':'Garage';shopTab=0;garAngle=.82;garTilt=.257;
+ stage='garage';showroomOnly=showcase;document.body.classList.toggle('showroomOnly',showcase);$('garageTitle').textContent=showcase?'Autoschau':'Garage';shopTab='paint';garAngle=.82;garTilt=.257;
  switchScreen('garage');enableEngine();audioMix();setModel(profile.active);
  if(profile.exchanged){tip('Alte Autos eingetauscht · +'+money(profile.exchanged)+' CR');profile.exchanged=0;saveGame()}
 }
 const paintKeys=['paint','paint2','paint3'],customKeys=['customPaint','customPaint2','customPaint3'];
 function designSelect(k){
- const t=tuning[k],zone=paintKeys.indexOf(k),custom=zone>=0?customKeys[zone]:k==='neon'?'customNeon':null;
- const selected=custom&&build[custom]&&!(k==='neon'&&build.neon===5)?'custom':String(build[k]);
+ const t=tuning[k],zone=paintKeys.indexOf(k),custom=colorFields[k];
+ const selected=custom&&validHex(build[custom])&&!(k==='neon'&&build.neon===5)?'custom':String(build[k]);
  const labels=t.labels.map((name,n)=>({
    value:String(n),name:zone>0&&n===0&&build.livery?'Automatisch · Folierung':name,price:partPrice(k,n)
  }));
  if(custom)labels.push({value:'custom',name:'Eigene Farbe',price:0});
- return '<select aria-label="'+t.name+'" data-part-select="'+k+'">'+labels.map(o=>'<option value="'+o.value+'"'+(selected===o.value?' selected':'')+'>'+o.name+(o.price?' · '+money(o.price)+' CR':'')+'</option>').join('')+'</select>'
+ return '<select aria-label="'+t.name+'" data-part-select="'+k+'">'+labels.map(o=>'<option value="'+o.value+'"'+(custom?' data-dot="'+(o.value==='custom'?(validHex(build[custom])?build[custom]:'conic'):t.colors[+o.value]||(k==='neon'?'none':paintHex(build)))+'"':'')+(selected===o.value?' selected':'')+'>'+o.name+(o.price?' · '+money(o.price)+' CR':'')+'</option>').join('')+'</select>'
 }
 function previewPart(k,value){
  if(!build||!garageView||!tuning[k])return;
  const prior=build,zone=paintKeys.indexOf(k),preview={...build};
  if(value==='custom')return;
  const n=Number(value);if(!Number.isInteger(n)||n<0||n>=tuning[k].labels.length)return;
- preview[k]=n;if(zone>=0)preview[customKeys[zone]]='';if(k==='neon')preview.customNeon='';
+ preview[k]=n;if(colorFields[k])preview[colorFields[k]]='';
  garageView.tune=preview;garageView.spec=spec(shopModel,preview);
  if(['headlight','popupMode','rallyLights','roofLights','lampHousing','lampSize','lampTint','lampPower','hood','splitter'].includes(k))previewAngle=PI;
- else if(k.startsWith('tyre')||k.startsWith('rim'))previewAngle=1.30;
+ else if(k.startsWith('tyre')||k.startsWith('rim')||k.endsWith('BrakeColor'))previewAngle=1.30;
  else if(['taillight','wing','wingMaterial','rearLip','exhaust'].includes(k))previewAngle=k==='exhaust'&&exhaustStyles[n]?.side?1.15:.20;
 }
 function closeLiveSelect(){
@@ -410,7 +410,7 @@ function showLiveSelect(select){
  const k=select.dataset.partSelect;if(!tuning[k])return;
  const box=document.createElement('div');box.className='liveDropdown';box.setAttribute('role','listbox');box.setAttribute('aria-label',tuning[k].name);
  for(const o of select.options){
-   const b=document.createElement('button');b.type='button';b.className='liveOption'+(o.selected?' chosen':'');b.textContent=o.textContent;b.setAttribute('role','option');b.setAttribute('aria-selected',String(o.selected));
+   const b=document.createElement('button');b.type='button';b.className='liveOption'+(o.selected?' chosen':'');b.textContent=o.textContent;if(o.dataset.dot){const dot=document.createElement('i');dot.className='colorDot';dot.style.background=o.dataset.dot==='conic'?'conic-gradient(#f44,#fd4,#4d6,#3cf,#74f,#f4a,#f44)':o.dataset.dot;b.prepend(dot)}b.setAttribute('role','option');b.setAttribute('aria-selected',String(o.selected));
    b.addEventListener('pointerenter',()=>{if(!liveSelect)return;clearTimeout(liveSelect.timer);liveSelect.timer=setTimeout(()=>{previewPart(k,o.value);for(const row of box.children)row.classList.toggle('hovered',row===b)},80)});
    b.addEventListener('focus',()=>previewPart(k,o.value));
    b.addEventListener('click',e=>{e.stopPropagation();closeLiveSelect();selectGaragePart(k,o.value)});
@@ -429,158 +429,15 @@ document.addEventListener('pointerdown',e=>{
  if(select?.dataset?.partSelect){e.preventDefault();if(liveSelect?.select===select)closeLiveSelect();else showLiveSelect(select);return}
  if(liveSelect&&!liveSelect.box.contains(e.target))closeLiveSelect()
 });
-function designZone(zone,title,description){
- const key=paintKeys[zone],finish=['finish','finish2','finish3'][zone],custom=customKeys[zone];
- return '<div class="designZone"><div class="designZoneHead"><strong>'+title+'</strong><small>'+description+'</small></div><div class="designFields"><div class="designField"><label>Farbe</label><div class="colorControl">'+designSelect(key)+'<input aria-label="Eigene '+title+'" title="Eigene Farbe wählen" type="color" data-custom-color="'+custom+'" value="'+paintHex(build,zone)+'"></div></div><div class="designField"><label>Material</label>'+designSelect(finish)+'</div></div></div>'
-}
-function designPanel(){
- return '<div class="designPanel"><section class="designFeature"><label for="designLivery">Folierung</label>'+designSelect('livery').replace('<select ','<select id="designLivery" ')+'<small>Das Muster verwendet deine beiden Sekundärfarben.</small></section>'+
- designZone(0,'Hauptfarbe','Karosserie')+designZone(1,'Sekundärfarbe 1','Dach, Haube & Folierung')+designZone(2,'Sekundärfarbe 2','Aero, Schweller & Folierung')+
- '<section class="designFeature"><label>Fenster separat</label><div class="colorControl"><input type="color" data-custom-color="windowColor" aria-label="Fensterfarbe" value="'+build.windowColor+'"><label>Abdunkelung <input type="range" min="0" max="80" step="5" data-window-tint value="'+build.windowTint+'" aria-label="Fenstertönung"><output>'+build.windowTint+' %</output></label></div></section>'+
- '<div class="designFeature"><label>Unterbodenlicht</label><div class="colorControl">'+designSelect('neon')+'<input type="color" data-custom-color="customNeon" title="Eigene Neonfarbe" aria-label="Eigene Neonfarbe" value="'+(neonHex(build)||'#35eafd')+'"></div></div></div>'
-}
-function stickerEditor(){
- const q=build.stickers[stickerSlot],select=(name,field,opts)=>'<div class="designField"><label>'+name+'</label><select data-sticker-edit="'+field+'">'+opts.map((v,i)=>'<option value="'+i+'" '+(q[field]===i?'selected':'')+'>'+v+'</option>').join('')+'</select></div>';
- const slider=(name,k,lo,hi,step)=>'<div class="partRow measureRow"><label>'+name+'<output>'+q[k]+'</output></label><input type="range" aria-label="'+name+'" data-sticker-edit="'+k+'" min="'+lo+'" max="'+hi+'" step="'+step+'" value="'+q[k]+'"></div>';
- return '<div class="designPanel"><div class="designFeature"><label>Sticker-Ebene</label><select data-sticker-slot aria-label="Sticker-Ebene">'+[0,1,2].map(i=>'<option value="'+i+'" '+(i===stickerSlot?'selected':'')+'>Sticker '+(i+1)+'</option>').join('')+'</select></div>'+select('Motiv','kind',['Kein Sticker','Sakura','Raute','Blitz','Schachbrett'])+select('Fläche','zone',['Linke Seite','Rechte Seite','Motorhaube','Heck'])+slider('Position horizontal','x',-100,100,2)+slider('Position vertikal','y',-100,100,2)+slider('Größe','scale',12,100,2)+slider('Drehung','rotation',-180,180,5)+'<div class="colorControl"><label>Sticker-Farbe</label><input type="color" data-sticker-edit="color" value="'+q.color+'" aria-label="Sticker-Farbe"></div><small>Alle drei Ebenen bleiben lokal am Fahrzeug gespeichert. Drehe die 3D-Ansicht zur ausgewählten Fläche.</small></div>'
-}
-const paintZoneNames=['Linke Seite','Rechte Seite','Dach & Haube','Front','Heck'];
-function freePaintEditor(){
- const options=(labels,val)=>labels.map((v,i)=>'<option value="'+i+'" '+(val===i?'selected':'')+'>'+v+'</option>').join('');
- const layers=[0,1,2].map(i=>'Ebene '+(i+1)+' · '+build.freePaint.filter(q=>(q.layer||0)===i).length+' Striche');
- return '<div class="freePaintPanel designPanel"><div class="designFields"><div class="designField"><label>Malfläche</label><select data-paint-zone aria-label="Malfläche">'+options(paintZoneNames,paintZone)+'</select></div><div class="designField"><label>Aktive Ebene</label><select data-paint-layer aria-label="Aktive Ebene">'+options(layers,paintLayer)+'</select></div></div><div class="paintCanvasWrap"><canvas data-paint-board width="420" height="190" tabindex="0" aria-label="Freie Lackierfläche"></canvas><canvas data-brush-overlay width="420" height="190" aria-hidden="true"></canvas></div><div class="paintToolRow"><label>Farbe<input data-paint-brush type="color" value="'+paintBrushColor+'" aria-label="Pinsel-Farbe"></label><label>Größe<input data-paint-size type="range" min="1" max="20" step="1" value="'+paintBrushSize+'" aria-label="Pinselgröße"><output>'+paintBrushSize+'</output></label></div><div class="designFields"><div class="designField"><label>Sticker-Stempel</label><select data-paint-stamp aria-label="Sticker-Stempel">'+options(['Pinsel','Sakura','Raute','Blitz','Schachbrett'],paintStamp)+'</select></div><label>Drehung <input data-paint-rotation type="range" min="-180" max="180" step="5" value="'+paintRotation+'" aria-label="Stempeldrehung"><output>'+paintRotation+'°</output></label></div><div class="paintTools"><button data-action="paintPen" class="'+(!paintErase?'selected':'')+'">Malen</button><button data-action="paintEraser" class="'+(paintErase?'selected':'')+'">Radierer</button><button data-action="paintUndo">Rückgängig</button><button data-action="paintClear">Ebene löschen</button></div><div class="brushPreviewRow"><canvas data-brush-swatch width="92" height="56" aria-label="Pinselvorschau"></canvas><span data-brush-description></span></div><small data-paint-count>'+build.freePaint.length+' / '+FREE_PAINT_LIMIT+' · 3 Ebenen · Live am Auto</small></div>';
-}
-function paintView(){
- const angles=[PI/2,-PI/2,PI/2,PI,0];previewAngle=angles[paintZone];garTilt=paintZone===2?.93:.25
-}
-function redrawPaintBoard(){
- if(shopTab!==6)return;
- const c=$('parts').querySelector('canvas[data-paint-board]');if(!c)return;
- const g=c.getContext('2d'),w=c.width,h=c.height;
- g.clearRect(0,0,w,h);c.style.backgroundColor=paintHex(build,paintZone===2?1:0);
- // A transparent raster preview uses the identical atlas as the 3D car.
- const atlas=cachedPaintAtlas(build.freePaint),T=PAINT_TILE,ox=paintZone%3*T,oy=floor(paintZone/3)*T;
- if(atlas&&typeof g.createImageData==='function'&&typeof g.putImageData==='function'){
-   const data=g.createImageData(w,h);
-   if(data?.data){for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-     const k=((oy+1+floor(y*(T-3)/max(1,h-1)))*PAINT_ATLAS_W+ox+1+floor(x*(T-3)/max(1,w-1)))*4,d=(y*w+x)*4;
-     for(let j=0;j<4;j++)data.data[d+j]=atlas[k+j]
-   }g.putImageData(data,0,0)}
- }
- // Thin non-painted vehicle silhouette guide.
- g.save();if(paintZone===1&&g.scale){g.translate(w,0);g.scale(-1,1)}g.strokeStyle='rgba(230,240,255,.53)';g.lineWidth=1.3;g.setLineDash([5,5]);
- g.beginPath();
- if(paintZone<2){g.moveTo(w*.03,h*.75);g.lineTo(w*.065,h*.48);g.lineTo(w*.27,h*.37);g.lineTo(w*.38,h*.12);g.lineTo(w*.69,h*.08);g.lineTo(w*.82,h*.35);g.lineTo(w*.97,h*.53);g.lineTo(w*.97,h*.77);g.closePath();g.stroke();for(const x of [.23,.77]){g.beginPath();g.arc(w*x,h*.78,h*.18,PI,TAU);g.stroke()}}
- else{const left=paintZone===2?w*.025:w*.15,right=paintZone===2?w*.95:w*.85;g.strokeRect(left,h*.08,right-left,h*.84);if(paintZone===2){g.strokeRect(w*.30,h*.20,w*.43,h*.60)}}
- g.restore();
- const q=$('parts').querySelector('[data-paint-count]');if(q)q.textContent=build.freePaint.length+' / '+FREE_PAINT_LIMIT+' · 3 Ebenen · Live am Auto';
-}
-let brushShapeCache=null;
-function paintPreviewShape(){
- const key=[paintStamp,paintErase,paintBrushColor,paintRotation].join('/');
- if(brushShapeCache?.key===key)return brushShapeCache.canvas;
- const c=document.createElement('canvas');c.width=c.height=84;
- const g=c.getContext?.('2d');if(!g?.createImageData||!g?.putImageData)return null;
- const d=g.createImageData(84,84),color=rgb(paintErase?'eaf6ff':paintBrushColor),r=paintRotation*PI/180,stamp=paintErase?0:paintStamp;
- for(let y=0;y<84;y++)for(let x=0;x<84;x++){
-   const dx=(x-41.5)/37,dy=(y-41.5)/37,X=dx*cos(r)+dy*sin(r),Y=-dx*sin(r)+dy*cos(r),m=paintBrushMask(stamp,X,Y),k=(x+y*84)*4;
-   const outline=clamp(1-abs(m)*30),a=paintErase?outline:clamp(m*26)*.56+outline*.43;
-   for(let i=0;i<3;i++)d.data[k+i]=round(255*mix(color[i],1,outline*.6));d.data[k+3]=round(255*clamp(a));
- }
- g.putImageData(d,0,0);brushShapeCache={key,canvas:c};return c
-}
-function updateBrushPreview(){
- const root=$('parts'),swatch=root.querySelector('[data-brush-swatch]'),overlay=root.querySelector('[data-brush-overlay]'),desc=root.querySelector('[data-brush-description]');
- const shape=paintPreviewShape();if(!shape)return;
- const radius=paintBrushSize*.005*(paintStamp&&!paintErase?2.5:1),aspect=paintZone<3?.48:.87;
- if(desc)desc.textContent=(paintErase?'Radierer':['Rundpinsel','Sakura-Stempel','Raute','Blitz','Schachbrett'][paintStamp])+' · '+paintBrushSize;
- if(swatch?.getContext){const g=swatch.getContext('2d');g.clearRect(0,0,92,56);const sz=min(53,6+paintBrushSize*(paintStamp&&!paintErase?2.7:2));g.drawImage?.(shape,46-sz*aspect/2,28-sz/2,sz*aspect,sz)}
- if(overlay?.getContext){const g=overlay.getContext('2d');g.clearRect(0,0,420,190);
-   if(paintCursor){const rx=radius*420*aspect,ry=radius*190;g.drawImage?.(shape,paintCursor.u*420-rx,paintCursor.v*190-ry,rx*2,ry*2)}
- }
- if(paintCursor){paintCursor.radius=radius;paintCursor.stamp=paintErase?0:paintStamp;paintCursor.rotation=paintRotation;paintCursor.color=paintErase?'#eaf6ff':paintBrushColor}
-}
-function paintChanged(){
- build.freePaint=[...build.freePaint];garageView.tune=build;
- if(!paintBoardPending){paintBoardPending=true;requestAnimationFrame(()=>{paintBoardPending=false;if(stage==='garage'&&shopTab===6){redrawPaintBoard();updatePurchase()}})}
- updatePurchase()
-}
-function mountPaintEditor(){
- const c=$('parts').querySelector('canvas[data-paint-board]');if(!c)return;
- const point=e=>{const r=c.getBoundingClientRect();return [clamp(round((e.clientX-(r.left||0))/max(1,r.width)*1023),0,1023),clamp(round((e.clientY-(r.top||0))/max(1,r.height)*1023),0,1023)]};
- const cursor=e=>{const q=point(e);paintCursor={zone:paintZone,u:q[0]/1023,v:q[1]/1023,radius:paintBrushSize*.005*(paintStamp&&!paintErase?2.5:1)};updateBrushPreview()};
- c.addEventListener('pointerleave',()=>{paintCursor=null;updateBrushPreview()});
- c.addEventListener('pointerdown',e=>{
-   cursor(e);
-   if(e.button!=null&&e.button!==0||paintStroke)return;
-   if(build.freePaint.length>=FREE_PAINT_LIMIT){tip('Maximale Strichzahl. Entferne zuerst einen Strich.');return}
-   e.preventDefault();c.setPointerCapture?.(e.pointerId);
-   const q={zone:paintZone,layer:paintLayer,stamp:paintErase?0:paintStamp,rotation:paintRotation,color:paintBrushColor,size:paintBrushSize,erase:paintErase,points:[point(e)]};
-   paintStroke={id:e.pointerId,q};build.freePaint.push(q);paintChanged();
- });
- c.addEventListener('pointermove',e=>{
-   cursor(e);if(!paintStroke||e.pointerId!==paintStroke.id)return;e.preventDefault();
-   const q=paintStroke.q,p=point(e),last=q.points.at(-1);if(hypot(p[0]-last[0],p[1]-last[1])<(q.stamp?max(24,q.size*12):3))return;
-   if(q.points.length>=FREE_PAINT_POINTS)q.points=q.points.filter((_,i)=>i%2===0||i===q.points.length-1);
-   q.points.push(p);paintChanged()
- });
- for(const event of ['pointerup','pointercancel','lostpointercapture'])c.addEventListener(event,e=>{if(paintStroke?.id===e.pointerId){paintStroke=null;paintChanged()}});
- redrawPaintBoard();updateBrushPreview()
-}
-function paintTool(erase){paintErase=erase;paintStroke=null;paintCursor=null;drawGarage()}
-function undoPaint(){let i=build.freePaint.length-1;while(i>=0&&(build.freePaint[i].zone!==paintZone||(build.freePaint[i].layer||0)!==paintLayer))i--;if(i>=0){build.freePaint.splice(i,1);paintChanged()}}
-function clearPaintZone(){build.freePaint=build.freePaint.filter(q=>q.zone!==paintZone||(q.layer||0)!==paintLayer);paintChanged()}
-function editSticker(key,value){
- const q=build.stickers[stickerSlot];if(!Object.hasOwn(q,key))return;
- q[key]=key==='color'?value:Number(value);build.stickers=normalizeStickers(build.stickers);garageView.tune=build;updatePurchase();
-}
 function selectGaragePart(k,value){
  closeLiveSelect();
  if(!Object.hasOwn(tuning,k))return false;
- const zone=paintKeys.indexOf(k);
- if(value==='custom'&&k==='neon'){build.customNeon=neonHex(build)||'#35eafd';if(build.neon===5)build.neon=1}
- else if(value==='custom'&&zone>=0){build[customKeys[zone]]=paintHex(build,zone)}
+ if(value==='custom'&&colorFields[k]){build[colorFields[k]]=colorOf(k);if(k==='neon'&&build.neon===5)build.neon=1}
  else{
    const n=Number(value);if(!Number.isInteger(n)||n<0||n>=tuning[k].labels.length)return false;
-   build[k]=n;if(zone>=0)build[customKeys[zone]]='';if(k==='neon')build.customNeon=''
+   build[k]=n;if(colorFields[k])build[colorFields[k]]=''
  }
  if(typeof garageCue==='function')garageCue('fit');drawGarage();return true
-}
-// Free rim colour plus rim and wheel sizes directly below the rim options.
-const rimExtras=()=>'<div class="partRow"><label>Eigene Felgenfarbe<small>Freie Farbwahl für die Speichen</small></label><div class="picks"><label class="customColor"><input type="color" aria-label="Eigene Felgenfarbe" data-rim-custom value="'+(validHex(build.customRimColor)?build.customRimColor:'#c3c9d0')+'"><span>Eigene Farbe</span></label></div></div>'+['frontRimSize','rearRimSize','frontWheelSize','rearWheelSize','frontWheelWidth','rearWheelWidth'].map(k=>tuneRow([k,tuneRanges[k]])).join('');
-// Own text and size controls directly below the tyre options.
-const tyreExtras=()=>'<div class="partRow designPanel"><label>Eigene Reifenschrift<small>Bis 12 Zeichen · A–Z, 0–9, Leerzeichen und Bindestrich</small></label><input type="text" data-tyre-custom maxlength="12" aria-label="Eigene Reifenschrift" value="'+normalizeTyreText(build.tyreCustom)+'" placeholder="MEIN STYLE" autocomplete="off" spellcheck="false"></div>'+['tyreStripeWidth','tyreTextSize'].map(k=>tuneRow([k,tuneRanges[k]])).join('');
-const tuneRow=([k,r])=>{const val=tuneValue(build,k),locked=r.part&&!build[r.part];return '<div class="partRow measureRow"><label for="range-'+k+'">'+r.label+'<output data-range-output="'+k+'">'+val+r.unit+'</output></label><input id="range-'+k+'" aria-label="'+r.label+'" type="range" data-tune-range="'+k+'" min="'+r.min+'" max="'+r.max+'" step="'+r.step+'" value="'+val+'" '+(locked?'disabled':'')+'>'+(locked?'<small>Passendes Anbauteil zuerst montieren</small>':'')+'</div>'};
-function measurePanel(){
- const groups=[['Karosserie & Bodykit',k=>k==='bodyWidth'||k==='rideHeight'||k.startsWith('kit')],['Vorder- & Hinterachse',k=>k==='wheelSize'||k.includes('Wheel')||k.includes('RimSize')],['Anbauteile & Licht',k=>!['bodyWidth','rideHeight','wheelSize'].includes(k)&&!k.startsWith('kit')&&!k.includes('Wheel')&&!k.includes('RimSize')&&!k.startsWith('tyre')]];
- return groups.map(([t,filter])=>'<section class="measureGroup"><h3>'+t+'</h3>'+Object.entries(tuneRanges).filter(([k])=>filter(k)).map(tuneRow).join('')+'</section>').join('')
-}
-function drawGarage(){
- const focus=padFocusKey();
- const i=shopModel,car=spec(i,build),cost=costTotal();
- garageView=spawn({x:0,z:0,a:0},i,build);
- Object.assign(garageView,{showroom:true,tune:build,y:0});
- if(garageReturn==='drive'&&player.id===i)Object.assign(garageView,{dirt:player.dirt||0,bodyWet:player.bodyWet||0,damage:player.damage||0,frontDamage:player.frontDamage||0,rearDamage:player.rearDamage||0,leftDamage:player.leftDamage||0,rightDamage:player.rightDamage||0,steerDamage:player.steerDamage||0});
- $('modelName').textContent=car.name;
- $('modelInfo').textContent=car.tag+'  /  '+car.drive+'  /  '+money(car.mass)+' kg';
- $('modelTabs').innerHTML=garageCars.map(j=>[models[j],j]).map(([v,j])=>'<button data-model="'+j+'" class="'+(i===j?'selected':'')+'" aria-pressed="'+(i===j)+'"><span>'+v.name+'</span><small>'+ (profile.owned[j]?'Besitz':money(v.price)+' CR')+'</small></button>').join('');
- $('stats').innerHTML=[['Leistung',car.hp+' PS'],['Vmax',round(car.limit*3.6)+' km/h'],['Reifen',tuning.tyre.labels[build.tyre]]].map(([label,val])=>'<div><span>'+label+'</span><b>'+val+'</b></div>').join('');
- $('showroomInfo').hidden=!showroomOnly;$('partTabs').hidden=showroomOnly;$('parts').hidden=showroomOnly;$('garagePurchase').hidden=showroomOnly;
- if(showroomOnly){
-   $('showroomInfo').innerHTML='<div class="showroomMeta"><span>'+car.drive+' · '+money(car.mass)+' kg</span><strong>'+(profile.owned[i]?'In deiner Garage':money(models[i].price)+' CR')+'</strong></div><p>Rechter Stick oder ziehen: 3D-Modell drehen. LB/RB · Ansicht wechseln.</p>'+btn('Vorheriges Auto','showroomPrev','carIcon')+btn('Nächstes Auto','showroomNext','carIcon')+btn('Zum Tuning','showroomTune','wrench');
-   restorePadFocus($('workbench'),focus);return
- }
- const shopCategories=[['Motor & Fahrwerk','Leistung · Antrieb','wrench'],['Räder & Aero','Felgen · Bremsen · Flügel','carIcon'],['Lack & Glas','Finish · Neon','paintIcon'],['Karosserie & Licht','Kits · Module','viewIcon'],['Maße & Position','Achsen · Anbauteile','sliders'],['Sticker','Dekor','bloom'],['Free Paint','3 Ebenen','paintIcon'],['Pflege','Reparatur · Reinigung','wrench']];
- $('partTabs').innerHTML=shopCategories.map(([v,sub,ico],j)=>'<button data-tab="'+j+'" class="garageTile '+(shopTab===j?'selected':'')+'" aria-pressed="'+(shopTab===j)+'">'+icon(ico)+'<span><strong>'+v+'</strong><small>'+sub+'</small></span></button>').join('');
- $('parts').innerHTML=shopTab===7?servicePanel():shopTab===2?designPanel():shopTab===5?stickerEditor():shopTab===6?freePaintEditor():shopTab===4?measurePanel():tabs[shopTab].filter(k=>k!=='hood'||!isPickup(shopModel)).map(k=>{
-   let t=tuning[k],idx=build[k],price=partPrice(k,idx),zone=['paint','paint2','paint3'].indexOf(k),custom=zone===0?'customPaint':zone===1?'customPaint2':'customPaint3';
-   if((t.labels.length>4||['wingMaterial','lampHousing','lampPower'].includes(k))&&!t.colors)return '<div class="partRow designPanel"><label>'+t.name+'<small>'+t.desc+'</small></label>'+designSelect(k)+'</div>';
-   return '<div class="partRow"><label>'+t.name+'<small>'+(t.colors?t.labels[idx]:t.desc)+(price?' · '+money(price)+' CR':'')+'</small></label><div class="picks">'+t.labels.map((label,n)=>{
-     let col=t.colors?.[n],title=label+' · '+(partPrice(k,n)?money(partPrice(k,n))+' CR':'verfügbar');
-     return '<button data-part="'+k+'" data-value="'+n+'" aria-pressed="'+(idx===n&&!(zone>=0&&build[custom]))+'" aria-label="'+title+'" title="'+title+'" class="'+(col?'swatch ':'')+(idx===n&&!(zone>=0&&build[custom])?'selected':'')+'" '+(col?'style="--swatch:'+col+'"':'')+'>'+(col?'':label)+'</button>'
-   }).join('')+(zone>=0?'<label class="customColor"><input aria-label="Eigene '+t.name+'" type="color" data-custom-color="'+custom+'" value="'+paintHex(build,zone)+'"><span>Eigene Farbe</span></label>':'')+'</div></div>'
- }).map((row,i)=>shopTab===1&&tabs[1][i]==='tyreTextColor'?row+tyreExtras():shopTab===1&&tabs[1][i]==='rimLipColor'?row+rimExtras():row).join('')+(shopTab===3?'<div class="partRow designPanel"><label>Kennzeichen<small>Eigener Text · A–Z, 0–9, Leerzeichen und Bindestrich · leer = automatisch · Controller: Links/Rechts für Vorlagen</small></label><input type="text" data-plate-text maxlength="8" aria-label="Kennzeichen" value="'+normalizePlateText(build.plateText)+'" placeholder="SAKURA 7" autocomplete="off" spellcheck="false"></div>':'');
- if(shopTab===6)mountPaintEditor();else paintCursor=null;updatePurchase();restorePadFocus($('workbench'),focus)
 }
 function servicePanel(){
  const v=garageReturn==='drive'&&player.id===shopModel?player:garageView;
@@ -597,7 +454,7 @@ function menuService(kind){
  tip(kind==='clean'?'Auto gereinigt.':'Auto repariert.')
 }
 function updatePurchase(){
- const i=shopModel,car=spec(i,build),cost=costTotal(),installed=profile.active===i&&Object.keys(build).every(k=>['stickers','freePaint'].includes(k)?JSON.stringify(build[k])===JSON.stringify(profile.cars[i][k]):build[k]===profile.cars[i][k]);
+ const i=shopModel,car=spec(i,build),cost=costTotal(),installed=profile.active===i&&Object.keys(build).every(k=>k==='freePaint'?JSON.stringify(normalizeFreePaint(build[k]))===JSON.stringify(normalizeFreePaint(profile.cars[i][k])):build[k]===profile.cars[i][k]);
  const carCost=profile.owned[i]?0:models[i].price;
  $('cartNote').textContent=cost>profile.credits?'Es fehlen '+money(cost-profile.credits)+' CR. Fahre Events oder sammle Driftpunkte.':carCost?'Auto '+money(carCost)+' CR · Teile '+money(cost-carCost)+' CR':installed?'Dieses Setup ist aktiv.':cost?'Teile für '+car.name+' · '+money(cost)+' CR':'Alle gewählten Teile sind verfügbar.';
  $('buy').disabled=cost>profile.credits;
@@ -620,7 +477,7 @@ function buySetup(){
    for(let value of [v,profile.cars[i][k]])if(!p.includes(value))p.push(value);
    if(upgradeKeys.includes(k))for(let j=0;j<v;j++)if(!p.includes(j))p.push(j)
  }
- profile.cars[i]={...build,stickers:normalizeStickers(build.stickers),freePaint:normalizeFreePaint(build.freePaint)};
+ profile.cars[i]={...build,freePaint:normalizeFreePaint(build.freePaint)};
  saveGame();drawGarage();tip(saveOK?'Setup eingebaut · '+models[i].name:'Eingebaut. Dein Browser blockiert das Speichern.')
 }
 function safeJumpStart(r){
@@ -694,7 +551,7 @@ const menuActions={
  rayTracing:()=>{profile.rayTracing=!profile.rayTracing;if(gpu)gpu.aaFailed=null},toggleReflection:()=>profile.reflections=profile.reflections===false,toggleFps:()=>profile.fps=profile.fps===false,touchSense:()=>profile.touchSense=((profile.touchSense??1)+1)%3,
  autoQuality:()=>{profile.autoQuality=((profile.autoQuality??1)+1)%3;resetPerformance();resizeGame();gfxNote('Einstellung','Automatik '+AUTO_QUALITY[profile.autoQuality])},quality:()=>{profile.quality=(profile.quality+1)%4;gfxNote('Einstellung','Grafik '+['Schnell','Ausgewogen','Hoch','Ultra'][profile.quality]);resetPerformance();resizeGame()},fast120:()=>{profile.fast120=profile.fast120===false;resetPerformance();resizeGame()},turbo120:()=>{profile.turbo120=profile.turbo120!==true;if(profile.turbo120)profile.fast120=true;resetPerformance();resizeGame()},clockAuto:()=>{if(profile.autoClock){profile.fixedHour=wrap(weatherState.hour,24);profile.autoClock=false;weatherState.hTo=null}else setWorld('time',0);syncWorldSelects()},
  seasonAuto:()=>setWorld('season',profile.autoSeason?1+wrap(round(weatherState.season),4):0),toggleTouch:()=>{document.body.classList.toggle('touch');profile.touch=document.body.classList.contains('touch')},
- paintPen:()=>paintTool(false),paintEraser:()=>paintTool(true),paintUndo:undoPaint,paintClear:clearPaintZone,
+ paintPen:()=>selectPaintTool('pen'),paintEraser:()=>selectPaintTool('eraser'),paintUndo:undoPaint,paintRedo:redoPaint,paintMirror:()=>{paintMirror=!paintMirror;drawGarage()},paintWide:()=>{paintWide=!paintWide;drawGarage()},paintClear:clearPaintZone,
  repairKit:()=>useRepairKit(),serviceClean:()=>menuService('clean'),serviceRepair:()=>menuService('repair'),pause:()=>dialog('pause'),restart:()=>startGame(race.index),resume:()=>{closeDialog();enableEngine()},
  recover:()=>{if(race?.wanted&&race.index===0){tip('Während der Fahndung gesperrt.');return}resetCar();closeDialog()},camera:nextCamera,season:changeSeason,time:changeTime,buy:buySetup
 };
@@ -705,7 +562,14 @@ document.addEventListener('click',e=>{
  if(d.settingTile!=null){const n=Number(d.settingTile);settingsTile=settingsTile===n?-1:n;settingsPanel();return}
  else if(d.event!=null)startGame(Number(d.event));
  else if(d.model!=null){garageCue('fit',.12);setModel(Number(d.model))}
- else if(d.tab!=null){garageCue('fit',.08);closeLiveSelect();shopTab=Number(d.tab);paintStroke=null;if(shopTab===6)paintView();drawGarage()}
+ else if(d.tab!=null){garageCue('fit',.08);openGarageGroup(d.tab)}
+ else if(d.section!=null){garageCue('fit',.12);openGarageSection(d.section)}
+ else if(d.partStep){const k=d.stepKey,n=tuning[k].labels.length,own=colorFields[k]&&validHex(build[colorFields[k]]);selectGaragePart(k,own?build[k]:wrap(build[k]+Number(d.partStep),n))}
+ else if(d.paintTool)selectPaintTool(d.paintTool);
+ else if(d.paintZone!=null)selectPaintZone(Number(d.paintZone));
+ else if(d.paintLayer!=null){paintLayer=clamp(Number(d.paintLayer)||0,0,2);paintStroke=null;drawGarage()}
+ else if(d.paintColor){paintBrushColor=d.paintColor;if(paintTool==='eraser')paintTool='pen';drawGarage()}
+ else if(d.paintZoom)zoomPaint(Number(d.paintZoom)>0?1.5:1/1.5);
  else if(d.part){selectGaragePart(d.part,d.value)}
  else if(d.reportEdit){const r=worldReports.find(r=>r.id===d.reportEdit);if(r){reportDraft={...r};dialog('reportEdit')}}
  else if(d.reportFocus){const r=worldReports.find(r=>r.id===d.reportFocus);if(r){dialog('map');Object.assign(bigMapView,{x:r.x,z:r.z,zoom:3});clampBigMap();changeMapMode('report');drawBigMap()}}
@@ -727,7 +591,7 @@ document.addEventListener('click',e=>{
 });
 function adjustGarageValue(k,value){
  if(Object.hasOwn(tuneRanges,k)){build[k]=tuneValue({[k]:value},k);if(k==='wheelSize'){build.frontWheelSize=build.rearWheelSize=build[k]}}
- else if(['customPaint','customPaint2','customPaint3','customNeon','windowColor'].includes(k)&&validHex(value)){build[k]=value;if(k==='customNeon'&&build.neon===5)build.neon=1}
+ else if((k==='windowColor'||Object.values(colorFields).includes(k))&&validHex(value)){build[k]=value;if(k==='customNeon'&&build.neon===5)build.neon=1}
  else return false;
  garageView.tune=build;garageView.spec=spec(shopModel,build);updatePurchase();return true
 }
@@ -740,19 +604,18 @@ document.addEventListener('input',e=>{
    calibrationDirty=true;return
  }
  if(stage!=='garage')return;
- if(d.rimCustom!=null){if(!validHex(el.value))return;build.customRimColor=el.value;build.rimColor=rimColors.length;garageView.tune=build;for(const b of $('parts').querySelectorAll('[data-part="rimColor"]')){b.classList.remove('selected');b.setAttribute('aria-pressed','false')}updatePurchase();return}
  if(d.tyreCustom!=null){const value=normalizeTyreText(el.value);if(el.value!==value)el.value=value;build.tyreCustom=value;garageView.tune=build;if(build.tyreText!==tyreTexts.length){build.tyreText=tyreTexts.length;const s=$('parts').querySelector?.('[data-part-select="tyreText"]');if(s)s.value=String(build.tyreText);const size=$('parts').querySelector?.('[data-tune-range="tyreTextSize"]');if(size)size.disabled=false}updatePurchase();return}
  if(d.plateText!=null){const value=normalizePlateText(el.value);if(el.value!==value)el.value=value;build.plateText=value;garageView.tune=build;updatePurchase();return}
  if(d.windowTint!=null){build.windowTint=clamp(round(+el.value),0,80);garageView.tune=build;const o=el.parentElement.querySelector('output');if(o)o.textContent=build.windowTint+' %';updatePurchase();return}
  if(d.paintRotation!=null){paintRotation=clamp(round(+el.value),-180,180);const o=el.parentElement.querySelector('output');if(o)o.textContent=paintRotation+'°';updateBrushPreview();return}
+ if(d.paintAlpha!=null){paintAlpha=clamp(round(+el.value),5,100);const o=el.parentElement.querySelector('output');if(o)o.textContent=paintAlpha+' %';return}
  if(d.paintBrush!=null){if(validHex(el.value))paintBrushColor=el.value;updateBrushPreview();return}
- if(d.paintSize!=null){paintBrushSize=clamp(round(+el.value),1,20);const out=el.parentElement.querySelector('output');if(out)out.textContent=paintBrushSize;updateBrushPreview();return}
+ if(d.paintSize!=null){paintBrushSize=clamp(round(+el.value*2)/2,.5,30);const out=el.parentElement.querySelector('output');if(out)out.textContent=paintBrushSize;updateBrushPreview();return}
  if(d.partSelect){previewPart(d.partSelect,el.value);return}
- if(d.stickerEdit){editSticker(d.stickerEdit,el.value);const out=el.parentElement.querySelector('output');if(out)out.textContent=el.value;return}
  if(d.tuneRange&&adjustGarageValue(d.tuneRange,el.value)){
    const output=el.parentElement.querySelector('output');if(output)output.textContent=build[d.tuneRange]+tuneRanges[d.tuneRange].unit
  }else if(d.customColor&&adjustGarageValue(d.customColor,el.value)){
-   const select=el.parentElement.querySelector('select');if(select)select.value='custom';
+   const select=(el.closest?.('.colorControl')||el.parentElement).querySelector('select');if(select)select.value='custom';
    for(const color of $('parts').querySelectorAll('[data-custom-color]')){
      if(color!==el){const zone=customKeys.indexOf(color.dataset.customColor);if(zone>=0)color.value=paintHex(build,zone)}
    }
@@ -769,11 +632,7 @@ document.addEventListener('change',e=>{
    if(key==='textureFilter'){gpu?.applyMaterialFilter?.(true);if(profile.textureFilter>=3&&gpu&&!gpu.fallback&&gpu.maxAnisotropy<2)tip('Anisotropie wird von dieser GPU nicht unterstützt.');}
    saveGame();return
  }
- if(stage==='garage'&&d.paintLayer!=null){paintLayer=clamp(round(+el.value),0,2);paintStroke=null;paintCursor=null;return}
- if(stage==='garage'&&d.paintStamp!=null){paintStamp=clamp(round(+el.value),0,4);paintErase=false;paintStroke=null;paintCursor=null;drawGarage();return}
- if(stage==='garage'&&d.paintZone!=null){paintZone=clamp(round(+el.value),0,PAINT_ZONE_COUNT-1);paintStroke=null;paintCursor=null;paintView();redrawPaintBoard();updateBrushPreview();return}
- if(stage==='garage'&&d.partSelect)selectGaragePart(d.partSelect,el.value);
- if(stage==='garage'&&d.stickerSlot!=null){stickerSlot=clamp(Number(el.value)||0,0,2);drawGarage()}
- if(stage==='garage'&&d.stickerEdit)editSticker(d.stickerEdit,el.value)
+ if(stage==='garage'&&d.paintStamp!=null){paintStamp=clamp(round(+el.value),0,9);if(paintTool==='eraser')paintTool='pen';paintStroke=null;paintCursor=null;drawGarage();return}
+ if(stage==='garage'&&d.partSelect)selectGaragePart(d.partSelect,el.value)
 });
 menuBox.addEventListener('click',e=>{if(e.target===menuBox&&stage!=='result')closePanel()});

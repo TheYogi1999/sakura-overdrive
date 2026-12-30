@@ -261,6 +261,7 @@ function render3D(dt,input,effectsDt=dt){
    if(!shop&&!shadow&&typeof drawCrashFragments==='function')drawCrashFragments(cam);
    if(!shop&&!shadow&&!cam.hide&&typeof drawBoostJets==='function')drawBoostJets(cam);
    if(!shadow&&typeof drawWorldLights==='function')drawWorldLights(cam,shop);
+   if(shop&&!shadow&&studioBeams&&effectiveBudget()<3){const g=gpu.gl;transparentBlend(g,'add');gpu.draw(studioBeams);endTransparent(g)}
    if(!shop&&!shadow&&typeof drawSmoke==='function')drawSmoke(cam);
    if(!shop&&!shadow&&typeof drawRain==='function')drawRain(cam)
  });
