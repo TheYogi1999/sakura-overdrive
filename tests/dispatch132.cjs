@@ -21,5 +21,7 @@ setup(ringway,3000,-5.9,40,4);const patrol=(f,l)=>{const o=put(f,l,2);Object.ass
 const chaser=put(-15,0,1),near=patrol(-120,9),ahead=patrol(130,0),away=patrol(900,0);simulationTick=30*Math.ceil(simulationTick/30);canSpot=o=>o===chaser;updateCops(STEP);
 assert(!near.patrol&&!ahead.patrol&&away.patrol);assert(ahead.runUp,'lets the player come up');
 race.wanted=1;const calm=patrol(-140,9);updateCops(STEP);assert(calm.patrol,'level 1 stays small');
+// Even with every place taken a patrol on the spot gets one from a laggard.
+setup(ringway,3000,-5.9,40,4);for(let i=0;i<policeHardCap(4);i++)put(-330-i*9,i%2?2:-2,1);const spot=patrol(-60,9),count=opponents.length;canSpot=()=>false;race.searchAge=0;simulationTick=30*Math.ceil(simulationTick/30);updateCops(STEP);assert(!spot.patrol&&opponents.length===count-1,'swap');
 console.log('PASS patrols join the chase by distance and level');
 }`,env);

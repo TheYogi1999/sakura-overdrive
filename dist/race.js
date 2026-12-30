@@ -1278,7 +1278,7 @@ function containmentPlan(r,cops,v,seen){
    // Close the ranks when the place in front has become free.
    else while(i>0&&!taken.has(tag+(i-1))){taken.delete(tag+i);i--;taken.add(tag+i)}
    const side=i%2?1:-1,open=side<0?room.left:room.right;
-   reserves.set(o,{role:'reserve',car:o,i,front,f:front?clear?70:frontF+13+i*6.5:-(heat<=1?8.5:15)-i*(narrow?7.2:5.4),s:open?side*(narrow?.5:front?2.3:1.9):0})
+   reserves.set(o,{role:'reserve',car:o,i,front,f:front?clear?70:frontF+13+i*6.5:-(heat<=1?8.5:15)-i*(narrow?8.5:7),s:open?side*(narrow?.5:front?2.3:1.9):0})
  }
  const plan=r.containment={b,at:now,heading:b.a,slots,room,reserves,valid:[...used],form:pit?'pit':rolling&&slots.front2?'rolling':heat<=1?'follow':heat===2?'stop':'box',formed,setAt,squeeze,idle,pit};
  // Dispatch describes an order, not a guaranteed completed box.
@@ -1294,7 +1294,7 @@ function containmentPlan(r,cops,v,seen){
 // Evasive steering never leads off the road or into the barrier.
 function roadKeeping(o,steer){
  const k=o.roadEdge;
- if(!k||elapsedSim-k.at>.12){const n=mainRoad(o),p=n.r&&n.d<n.r.width+6?n.r.at(n.s):null;o.roadEdge={at:elapsedSim,p,width:n.r?.width||0}}
+ if(!k||elapsedSim-k.at>.12){const n=mainRoad(o),p=n.r&&n.d<n.r.width+6?n.r.at(n.s):null;const dir=p&&cos(angle(o.a-p.a))<0?-1:1;o.roadEdge={at:elapsedSim,p,width:n.r?.width||0,r:p?n.r:null,dir,lat:p?((o.x-p.x)*cos(p.a)+(o.z-p.z)*sin(p.a))*dir:0}}
  const {p,width}=o.roadEdge;if(!p||(o.offroadPolice&&race?.lastSeen?.ground!==0))return steer;
  const along=cos(angle(o.a-p.a));if(abs(along)<.8)return steer;
  const lat=((o.x-p.x)*cos(p.a)+(o.z-p.z)*sin(p.a))*sign(along),drift=(o.vx*cos(o.a)+o.vz*sin(o.a))+sin(angle(o.a-p.a-(along<0?PI:0)))*o.speed,then=lat+drift*.45,edge=width-1.55;
@@ -1311,8 +1311,10 @@ function policeSpacing(o,desired){
    const f=dx*fx+dz*fz,s=dx*sx+dz*sz,along=p.vx*fx+p.vz*fz,across=(p.vx-o.vx)*sx+(p.vz-o.vz)*sz,reach=(o.bodyReach?1.9:0)+(p.bodyReach?1.9:0),closing=o.speed-along;
    if(f>1.4&&f<90){
      // Lateral distance at the moment of arrival, not only now.
-     const t=closing>.5?min(1.4,max(0,f-4.8)/closing):0,then=s+across*t,gap=f-5.0-reach;
-     if(min(abs(s),abs(then))<2.25+reach*.12){
+     // In a bend the lane counts, not the straight line through the corner.
+     const mine=o.roadEdge,his=p.roadEdge,lane=f>14&&mine?.r&&mine.r===his?.r&&mine.dir===his.dir&&elapsedSim-his.at<.5&&elapsedSim-mine.at<.5;
+     const t=closing>.5?min(1.4,max(0,f-4.8)/closing):0,then=lane?his.lat-mine.lat:s+across*t,gap=f-5.0-reach;
+     if((lane?abs(then):min(abs(s),abs(then)))<2.25+reach*.12){
        const stay=abs(then)<2.25?1:.55;
        desired=min(desired,mix(desired,max(0,along)+(gap>0?sqrt(2*7.5*max(0,gap-.6))*.8:gap*2),stay));
        if(closing>1.5&&gap<closing*1.5)steer-=(sign(then)||(o.uidSide??=Math.random()<.5?-1:1))*clamp((2.6-abs(then))*.13)*clamp(1-gap/max(28,closing*1.7))
@@ -1441,7 +1443,7 @@ function predictPlayer(v,t,out={}){
  const swing=clamp((v.rot||0)*t*.42,-.6,.6),c=cos(swing),s=sin(swing);
  out.x=v.x+(v.vx*c-v.vz*s)*t;out.z=v.z+(v.vz*c+v.vx*s)*t;return out
 }
-const policeHardCap=level=>heatCopCap(level)+(level<=1?1:3);
+const policeHardCap=level=>heatCopCap(level)+(level<=4?1:level===5?2:3);
 // A patrol car changes to pursuit. If it is ahead and drives the same way, it
 // lets the player come up instead of turning round.
 function joinPursuit(o,v){
@@ -1466,7 +1468,15 @@ function updateCops(dt){
  // or gets the call, even without having seen the car.
  if(simulationTick%30===0&&r.lastSeen&&(seen||r.searchAge<8)){
    const range=[0,70,150,190,230,260,290][r.wanted]||0;
-   for(const o of observers)if(o.patrol&&cops.length<policeHardCap(r.wanted)&&(dist2(o,r.lastSeen)<range||cops.some(c=>c.knows&&dist2(c,o)<45))){joinPursuit(o,v);cops.push(o)}
+   for(const o of observers)if(o.patrol&&(dist2(o,r.lastSeen)<range||cops.some(c=>c.knows&&dist2(c,o)<45))){
+     if(cops.length>=policeHardCap(r.wanted)){
+       // Full: the unit furthest behind makes room for the one on the spot.
+       const late=cops.filter(c=>!c.roadblock&&!c.runUp&&!c.incomingAttack&&dist2(c,v)>max(150,dist2(o,v)+30)&&!wreckInView(c,v)).sort((a,b)=>dist2(b,v)-dist2(a,v))[0];
+       if(!late)break;
+       opponents.splice(opponents.indexOf(late),1);cops.splice(cops.indexOf(late),1)
+     }
+     joinPursuit(o,v);cops.push(o)
+   }
  }
  if(!r.lastSeen||!cops.length){releaseContainment(r,cops);r.gap=999;r.away+=dt;r.held=max(0,r.held-dt*2);return}
  if(seen)assignHeadOn(r,v,cops);
@@ -1522,7 +1532,7 @@ function updateCops(dt){
    const cap=rapid?(abs(dir)>1?13:abs(dir)>.42?30:abs(dir)>.24?58:seen||r.searchAge<9?policeTop(o):45):(abs(dir)>1?13:abs(dir)>.42?27:seen?min(heat>=4?76:64,47+i*2.4+r.wanted*2.95):29)*(policeClasses[o.copClass||0]?.cap||1);
    // Fast cars do not ram from behind: they keep a gap until they can pass.
    const behind=seen&&!o.heavyPolice&&d<40&&cos(angle(o.a-known.a))>.5&&localAt(known,o.x,o.z).f<0,hold=behind?6.2+min(4,targetSpeed*.08):3.8;
-   const space=policeSpacing(o,min(cap,block?block.limit:cap,targetSpeed*(heat>=4&&!behind?1.08:.98)+sqrt((heat>=4?25:20)*max(0,d-hold))));
+   const space=policeSpacing(o,min(cap,block?block.limit:cap,seen&&d<150&&!o.incomingAttack?targetSpeed+3+max(0,d-hold)*.30:cap,targetSpeed*(heat>=4&&!behind?1.08:.98)+sqrt((heat>=4?25:20)*max(0,d-hold))));
    const desired=space.desired,stop=seen&&d<6.5&&targetSpeed<3.8;
    const slow=o.speed>desired+1.6||stop;
    drive(o,{gas:!rev&&!slow,steer:rev?(dir>0?-1:1):clamp(dir*2.4+space.steer,-1,1),brake:rev||slow&&o.u>.8,hand:!rev&&abs(dir)>1.19&&o.speed>11&&o.speed<23},dt,weights()[3]);
