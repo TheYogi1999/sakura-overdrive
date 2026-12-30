@@ -81,7 +81,7 @@ function readWorldReports(){try{const list=JSON.parse(localStorage.getItem(REPOR
 let worldReports=readWorldReports(),reportSequence=0;
 function makeReportDraft(p,source='Fahrzeug'){
  const x=clamp(p.x,-WEDGE,WEDGE),z=clamp(p.z,-WEDGE,WEDGE),n=nearest(x,z);
- return {id:'r-'+Date.now().toString(36)+'-'+(++reportSequence).toString(36),x,z,y:Number.isFinite(p.y)?p.y:driveHeight(x,z),heading:p.a||0,district:zone(x,z),road:n.r?.title||'',roadDistance:round(n.d||0),source,conditions:currentWorldStatus(),car:models[player.id]?.name||'',created:new Date().toISOString(),version:131,category:REPORT_CATEGORIES[0],radius:30,comment:''}
+ return {id:'r-'+Date.now().toString(36)+'-'+(++reportSequence).toString(36),x,z,y:Number.isFinite(p.y)?p.y:driveHeight(x,z),heading:p.a||0,district:zone(x,z),road:n.r?.title||'',roadDistance:round(n.d||0),source,conditions:currentWorldStatus(),car:models[player.id]?.name||'',created:new Date().toISOString(),version:132,category:REPORT_CATEGORIES[0],radius:30,comment:''}
 }
 function persistWorldReports(){try{localStorage.setItem(REPORT_KEY,JSON.stringify(worldReports));return true}catch(e){return false}}
 function clearAllWorldReports(){
@@ -104,7 +104,7 @@ function storeWorldReport(draft,comment,category,radius){
  const i=worldReports.findIndex(o=>o.id===r.id);if(i>=0)worldReports[i]=r;else if(worldReports.length<150)worldReports.push(r);else return null;
  return {report:r,persisted:persistWorldReports()};
 }
-function exportWorldReports(){return JSON.stringify({game:'Sakura Overdrive',schema:1,version:131,coordinateSystem:'Spielwelt, X/Z in Metern; Y Höhe',reports:worldReports},null,2)}
+function exportWorldReports(){return JSON.stringify({game:'Sakura Overdrive',schema:1,version:132,coordinateSystem:'Spielwelt, X/Z in Metern; Y Höhe',reports:worldReports},null,2)}
 function worldSelection(k){
  if(k==='weather')return selectedWeather();
  if(k==='season')return profile.autoSeason?0:1+selectedSeason();
@@ -1278,7 +1278,7 @@ function containmentPlan(r,cops,v,seen){
    // Close the ranks when the place in front has become free.
    else while(i>0&&!taken.has(tag+(i-1))){taken.delete(tag+i);i--;taken.add(tag+i)}
    const side=i%2?1:-1,open=side<0?room.left:room.right;
-   reserves.set(o,{role:'reserve',car:o,i,front,f:front?clear?70:frontF+13+i*6.5:-(heat<=1?8.5:15)-i*(narrow?7.2:5.4),s:open?side*(narrow?.5:front?2.3:1.9):0})
+   reserves.set(o,{role:'reserve',car:o,i,front,f:front?clear?70:frontF+13+i*6.5:-(heat<=1?8.5:15)-i*(narrow?8.5:7),s:open?side*(narrow?.5:front?2.3:1.9):0})
  }
  const plan=r.containment={b,at:now,heading:b.a,slots,room,reserves,valid:[...used],form:pit?'pit':rolling&&slots.front2?'rolling':heat<=1?'follow':heat===2?'stop':'box',formed,setAt,squeeze,idle,pit};
  // Dispatch describes an order, not a guaranteed completed box.
@@ -1294,7 +1294,7 @@ function containmentPlan(r,cops,v,seen){
 // Evasive steering never leads off the road or into the barrier.
 function roadKeeping(o,steer){
  const k=o.roadEdge;
- if(!k||elapsedSim-k.at>.12){const n=mainRoad(o),p=n.r&&n.d<n.r.width+6?n.r.at(n.s):null;o.roadEdge={at:elapsedSim,p,width:n.r?.width||0}}
+ if(!k||elapsedSim-k.at>.12){const n=mainRoad(o),p=n.r&&n.d<n.r.width+6?n.r.at(n.s):null;const dir=p&&cos(angle(o.a-p.a))<0?-1:1;o.roadEdge={at:elapsedSim,p,width:n.r?.width||0,r:p?n.r:null,dir,lat:p?((o.x-p.x)*cos(p.a)+(o.z-p.z)*sin(p.a))*dir:0}}
  const {p,width}=o.roadEdge;if(!p||(o.offroadPolice&&race?.lastSeen?.ground!==0))return steer;
  const along=cos(angle(o.a-p.a));if(abs(along)<.8)return steer;
  const lat=((o.x-p.x)*cos(p.a)+(o.z-p.z)*sin(p.a))*sign(along),drift=(o.vx*cos(o.a)+o.vz*sin(o.a))+sin(angle(o.a-p.a-(along<0?PI:0)))*o.speed,then=lat+drift*.45,edge=width-1.55;
@@ -1311,8 +1311,10 @@ function policeSpacing(o,desired){
    const f=dx*fx+dz*fz,s=dx*sx+dz*sz,along=p.vx*fx+p.vz*fz,across=(p.vx-o.vx)*sx+(p.vz-o.vz)*sz,reach=(o.bodyReach?1.9:0)+(p.bodyReach?1.9:0),closing=o.speed-along;
    if(f>1.4&&f<90){
      // Lateral distance at the moment of arrival, not only now.
-     const t=closing>.5?min(1.4,max(0,f-4.8)/closing):0,then=s+across*t,gap=f-5.0-reach;
-     if(min(abs(s),abs(then))<2.25+reach*.12){
+     // In a bend the lane counts, not the straight line through the corner.
+     const mine=o.roadEdge,his=p.roadEdge,lane=f>14&&mine?.r&&mine.r===his?.r&&mine.dir===his.dir&&elapsedSim-his.at<.5&&elapsedSim-mine.at<.5;
+     const t=closing>.5?min(1.4,max(0,f-4.8)/closing):0,then=lane?his.lat-mine.lat:s+across*t,gap=f-5.0-reach;
+     if((lane?abs(then):min(abs(s),abs(then)))<2.25+reach*.12){
        const stay=abs(then)<2.25?1:.55;
        desired=min(desired,mix(desired,max(0,along)+(gap>0?sqrt(2*7.5*max(0,gap-.6))*.8:gap*2),stay));
        if(closing>1.5&&gap<closing*1.5)steer-=(sign(then)||(o.uidSide??=Math.random()<.5?-1:1))*clamp((2.6-abs(then))*.13)*clamp(1-gap/max(28,closing*1.7))
@@ -1441,6 +1443,15 @@ function predictPlayer(v,t,out={}){
  const swing=clamp((v.rot||0)*t*.42,-.6,.6),c=cos(swing),s=sin(swing);
  out.x=v.x+(v.vx*c-v.vz*s)*t;out.z=v.z+(v.vz*c+v.vx*s)*t;return out
 }
+const policeHardCap=level=>heatCopCap(level)+(level<=4?1:level===5?2:3);
+// A patrol car changes to pursuit. If it is ahead and drives the same way, it
+// lets the player come up instead of turning round.
+function joinPursuit(o,v){
+ const route=o.route,dir=o.travel;
+ o.patrol=false;o.traffic=false;o.memory=0;o.stuck=0;
+ const q=localAt(v,o.x,o.z);
+ if(route&&dir&&race.wanted>=2&&v.speed>10&&q.f>35&&q.f<300&&cos(angle(o.a-v.a))>.6&&!opponents.some(c=>c.runUp&&dist2(c,o)<40))o.runUp={route,dir,at:elapsedSim}
+}
 function updateCops(dt){
  const r=race,v=player,cops=opponents.filter(o=>policeReady(o)&&!o.patrol);
  // Dispatch only gets a new coordinate from a unit that can actually see the car.
@@ -1451,8 +1462,22 @@ function updateCops(dt){
  if(seen){
    markSeen(r,v);r.searchAge=0;
    // Patrols join when they independently identify the wanted car.
-   for(const o of witnesses)if(o.patrol&&cops.length<heatCopCap(r.wanted)){o.patrol=false;o.traffic=false;o.memory=0;o.stuck=0;cops.push(o)}
+   for(const o of witnesses)if(o.patrol&&cops.length<policeHardCap(r.wanted)){joinPursuit(o,v);cops.push(o)}
  }else r.searchAge+=dt;
+ // No patrol car lets a chase drive past: whoever is near hears the sirens
+ // or gets the call, even without having seen the car.
+ if(simulationTick%30===0&&r.lastSeen&&(seen||r.searchAge<8)){
+   const range=[0,70,150,190,230,260,290][r.wanted]||0;
+   for(const o of observers)if(o.patrol&&(dist2(o,r.lastSeen)<range||cops.some(c=>c.knows&&dist2(c,o)<45))){
+     if(cops.length>=policeHardCap(r.wanted)){
+       // Full: the unit furthest behind makes room for the one on the spot.
+       const late=cops.filter(c=>!c.roadblock&&!c.runUp&&!c.incomingAttack&&dist2(c,v)>max(150,dist2(o,v)+30)&&!wreckInView(c,v)).sort((a,b)=>dist2(b,v)-dist2(a,v))[0];
+       if(!late)break;
+       opponents.splice(opponents.indexOf(late),1);cops.splice(cops.indexOf(late),1)
+     }
+     joinPursuit(o,v);cops.push(o)
+   }
+ }
  if(!r.lastSeen||!cops.length){releaseContainment(r,cops);r.gap=999;r.away+=dt;r.held=max(0,r.held-dt*2);return}
  if(seen)assignHeadOn(r,v,cops);
  const formation=containmentPlan(r,cops,v,seen);
@@ -1507,7 +1532,7 @@ function updateCops(dt){
    const cap=rapid?(abs(dir)>1?13:abs(dir)>.42?30:abs(dir)>.24?58:seen||r.searchAge<9?policeTop(o):45):(abs(dir)>1?13:abs(dir)>.42?27:seen?min(heat>=4?76:64,47+i*2.4+r.wanted*2.95):29)*(policeClasses[o.copClass||0]?.cap||1);
    // Fast cars do not ram from behind: they keep a gap until they can pass.
    const behind=seen&&!o.heavyPolice&&d<40&&cos(angle(o.a-known.a))>.5&&localAt(known,o.x,o.z).f<0,hold=behind?6.2+min(4,targetSpeed*.08):3.8;
-   const space=policeSpacing(o,min(cap,block?block.limit:cap,targetSpeed*(heat>=4&&!behind?1.08:.98)+sqrt((heat>=4?25:20)*max(0,d-hold))));
+   const space=policeSpacing(o,min(cap,block?block.limit:cap,seen&&d<150&&!o.incomingAttack?targetSpeed+3+max(0,d-hold)*.30:cap,targetSpeed*(heat>=4&&!behind?1.08:.98)+sqrt((heat>=4?25:20)*max(0,d-hold))));
    const desired=space.desired,stop=seen&&d<6.5&&targetSpeed<3.8;
    const slow=o.speed>desired+1.6||stop;
    drive(o,{gas:!rev&&!slow,steer:rev?(dir>0?-1:1):clamp(dir*2.4+space.steer,-1,1),brake:rev||slow&&o.u>.8,hand:!rev&&abs(dir)>1.19&&o.speed>11&&o.speed<23},dt,weights()[3]);
@@ -2342,31 +2367,67 @@ function spawnHighwayUnit(r,v,active){
    const p=trafficPoint(route,q,travel),d=dist2(p,v);
    if(d<90||d>610||tunnelAt(p.x,p.z)>.1||roundaboutAt(p.x,p.z,12)||active.some(o=>dist2(o,p)<18))continue;
    if(!policeSpawnHidden(p,v,undefined,d<490))continue;
-   const o=makeCop(p,HIGHWAY_POLICE);o.speed=o.u=22;o.vx=sin(o.a)*22;o.vz=-cos(o.a)*22;
+   const o=makeCop(p,HIGHWAY_POLICE),u=off<0?clamp(v.speed*1.12+4,22,66):22;o.speed=o.u=u;o.vx=sin(o.a)*u;o.vz=-cos(o.a)*u;
    if(off>0)o.runUp={route,dir:travel,at:elapsedSim};
    opponents.push(o);if(!r.highwayCalled){r.highwayCalled=true;note('Autobahnpolizei','Bis zu 300 km/h schnell',2)}
    return o
  }
  return false
 }
+// Units that cannot keep up leave the chase as soon as nobody sees them, so
+// that fresh cars can take their place. Heavy vehicles do so much earlier.
+function releaseStragglers(r,v){
+ opponents=opponents.filter(o=>{
+   if(!policeReady(o)||o.patrol||o.roadblock||o.incomingAttack||o.runUp)return true;
+   const d=dist2(o,v),lost=v.speed>9&&d>(o.heavyPolice?150:250)||d>(o.heavyPolice?300:420);
+   if(!lost){o.lagSince=null;return true}
+   o.lagSince??=elapsedSim;
+   return elapsedSim-o.lagSince<(o.heavyPolice?4:7)||wreckInView(o,v)
+ })
+}
+const frontBusyWith=test=>opponents.filter(o=>policeReady(o)&&test(o)).length>=2;
+function sendHeavyAhead(rd,known,v,active,add){
+ const at=rd.r.at(rd.s),flow=sin(known.a)*sin(at.a)+cos(known.a)*cos(at.a)>=0?1:-1,free=p=>dist2(p,v)>=95&&dist2(p,v)<=430&&tunnelAt(p.x,p.z)<=.1&&policeSpawnHidden(p,v,undefined,true)&&!active.some(o=>dist2(o,p)<24);
+ const roll=(o,u)=>{o.speed=o.u=u;o.vx=sin(o.a)*u;o.vz=-cos(o.a)*u};
+ for(const off of [150,190,235,280,330,390]){
+   const s=rd.s+flow*off;if(!rd.r.closed&&(s<12||s>rd.r.length-12))break;
+   const p=trafficPoint(rd.r,s,flow);if(!free(p)||localAt(v,p.x,p.z).f<60)continue;
+   const o=add(p,false);roll(o,clamp(v.speed*.5,8,20));o.runUp={route:rd.r,dir:flow,at:elapsedSim};return true
+ }
+ for(const route of roads){
+   if(route===rd.r||route.ground||route.airport||route.circuit||route.slip)continue;
+   const q=nearestRoadPoint(route,{x:v.x+sin(v.a)*170,z:v.z-cos(v.a)*170});if(q.d>150)continue;
+   for(const off of [0,-60,60,-110,110]){
+     const s=q.s+off;if(!route.closed&&(s<12||s>route.length-12))continue;
+     const c=route.at(s),toward=(v.x-c.x)*sin(c.a)-(v.z-c.z)*cos(c.a)>=0?1:-1,p=trafficPoint(route,s,toward);
+     if(!free(p)||localAt(v,p.x,p.z).f<50)continue;
+     roll(add(p,false),10);return true
+   }
+ }
+ return false
+}
 function reinforcements(){
  const r=race,v=player;
- // Units left far behind return to patrol duty and free their place.
- opponents=opponents.filter(o=>!(policeReady(o)&&!o.patrol&&!o.roadblock&&!o.incomingAttack&&!o.runUp&&!o.knows&&dist2(o,v)>620));
+ releaseStragglers(r,v);
  const active=opponents.filter(o=>policeReady(o)&&!o.patrol);
  const known=r.lastSeen;
  if(!known)return;
- const pursuing=active.filter(o=>!o.roadblock);
+ // Only units that still take part count towards the limit.
+ const pursuing=active.filter(o=>!o.roadblock&&(o.runUp||o.incomingAttack||dist2(o,v)<260)),heavies=pursuing.filter(o=>o.heavyPolice).length,quick=pursuing.length-heavies;
+ const out=active.filter(o=>!o.roadblock);if(out.length>=policeHardCap(r.wanted))return;
  const needHeavy=r.wanted>=5&&pursuing.filter(o=>o.heavyPolice&&!o.offroadPolice).length<(r.wanted>=6?4:2);
- const needArmor=r.wanted>=5&&pursuing.filter(o=>o.copClass===5).length<(r.wanted>=6?2:1);
- const needCarrier=r.wanted>=6&&!pursuing.some(o=>o.carrier);
+ const needArmor=r.wanted>=5&&out.filter(o=>o.copClass===5).length<(r.wanted>=6?2:1);
+ const needCarrier=r.wanted>=6&&!out.some(o=>o.carrier);
  const needOffroad=r.wanted>=3&&(known.ground!==0||districtAt(known.x,known.z).speed>=30)&&pursuing.filter(o=>o.offroadPolice).length<(r.wanted>=5?3:2);
  const highway=!!mainRoad(known).r?.highway;
  // Levels 1 and 2: local patrol or pickup. Cruisers come on motorways and
  // expressways at once, elsewhere from level 2, and stay in the mix at 3.
  const lightKind=p=>r.wanted>=(highway?1:2)&&pursuing.filter(o=>o.copClass===2).length*(highway?1:2)<=pursuing.length?2:districtAt(p.x,p.z).speed>=30?4:0;
- const kindFor=p=>needOffroad?6:needCarrier?POLICE_CARRIER:needArmor?5:needHeavy?3:r.wanted>=6?(pursuing.length%3===0?7:1):r.wanted>=5?(pursuing.length%3===0?3:1):r.wanted>=3?(r.wanted===3&&pursuing.length%3===2?2:1):lightKind(p);
- const add=(p)=>{const o=makeCop(p,kindFor(p));opponents.push(o);if(o.carrier)note('Radpanzer im Einsatz','langsam, aber sehr schwer',2);if(o.offroadPolice&&r.wanted>=3&&typeof policeRadioEvent==='function')policeRadioEvent('offroadUnit',{unit:o});return o};
+ // At most every other pursuer is a heavy one, and at speed they are only
+ // sent out in front of the player: from behind they would never arrive.
+ const fastKind=()=>pursuing.length%4===3?2:1;
+ const kindFor=(p,behind=false)=>r.wanted>=4&&known.ground===0&&(behind&&v.speed>14||heavies>=2&&heavies>=quick)?fastKind():needOffroad?6:needCarrier?POLICE_CARRIER:needArmor?5:needHeavy?3:r.wanted>=6?(pursuing.length%3===0?7:1):r.wanted>=5?(pursuing.length%3===0?3:1):r.wanted>=3?(r.wanted===3&&pursuing.length%3===2?2:1):lightKind(p);
+ const add=(p,behind)=>{const o=makeCop(p,kindFor(p,behind));opponents.push(o);if(o.carrier)note('Radpanzer im Einsatz','langsam, aber sehr schwer',2);if(o.offroadPolice&&r.wanted>=3&&typeof policeRadioEvent==='function')policeRadioEvent('offroadUnit',{unit:o});return o};
  if(pursuing.length>=heatCopCap(r.wanted))return;
  const ram=incomingRules(r.wanted);
  // Overdue head-on attack: the cars in front are told to clear the road.
@@ -2375,6 +2436,10 @@ function reinforcements(){
  if(spawnHighwayUnit(r,v,active))return;
  const rd=nearest(known.x,known.z,-1,true);
  if(!rd.r)return;
+ // The big vehicles of levels 5 and 6 wait further along the way: on the same
+ // road driving ahead, or in a side road the player is about to pass.
+ const wantHeavy=v.speed>14&&known.ground===0&&heavies<(r.wanted>=6?4:r.wanted>=5?2:0)&&!frontBusyWith(o=>o.heavyPolice&&o.runUp);
+ if(wantHeavy&&sendHeavyAhead(rd,known,v,active,add))return;
  for(let j=0;j<14;j++){
    const travel=j%2?-1:1,s=rd.s+travel*(108+floor(j/2)*39);if(!rd.r.closed&&(s<8||s>rd.r.length-8))continue;const p=rd.r.at(s,-travel*min(2.6,rd.r.width*.44));
    if(dist2(p,known)<76||dist2(p,known)>365||!policeSpawnHidden(p,v,undefined,true))continue;
@@ -2386,7 +2451,10 @@ function reinforcements(){
    if(!same&&r.wanted>=2&&travel===flow&&v.speed>10)continue;
    if(same){const lane=trafficPoint(rd.r,s,flow);if(policeSpawnHidden(lane,v,undefined,true)&&!active.some(o=>dist2(o,lane)<20))Object.assign(p,lane)}
    else p.a=angle(p.a+(travel<0?PI:0));
-   const o=add(p);if(same){const u=clamp(v.speed*.55,8,24);o.speed=o.u=u;o.vx=sin(o.a)*u;o.vz=-cos(o.a)*u;o.runUp={route:rd.r,dir:flow,at:elapsedSim}}
+   const o=add(p,!same);const go=u=>{o.speed=o.u=u;o.vx=sin(o.a)*u;o.vz=-cos(o.a)*u};
+   // Cars from behind arrive at pursuit speed, not from a standstill.
+   if(!same&&travel!==flow&&v.speed>10)go(min(v.speed*1.12+4,policeTop(o)*.96,62));
+   if(same){const u=clamp(v.speed*.55,8,24);go(u);o.runUp={route:rd.r,dir:flow,at:elapsedSim}}
    return
  }
  for(const route of roads){
@@ -2397,7 +2465,7 @@ function reinforcements(){
      const p=route.at(s,off>0?2.6:-2.6);
      if(dist2(p,known)<90||dist2(p,known)>365||!policeSpawnHidden(p,v,undefined,true)||tunnelAt(p.x,p.z)>.1)continue;
      if(off>0)p.a=angle(p.a+PI);
-     add(p);return
+     const o=add(p,true),u=v.speed>10?18:0;o.speed=o.u=u;o.vx=sin(o.a)*u;o.vz=-cos(o.a)*u;return
    }
  }
 }
