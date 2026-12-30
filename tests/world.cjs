@@ -27,9 +27,9 @@ assert(opponents.some(o=>o.patrol));
 race.amnesty=0;let cop=opponents.find(o=>o.patrol);
 Object.assign(cop,{x:player.x,z:player.z+16,y:player.y,a:0});
 provoke();assert.equal(race.wanted,1);assert(!cop.patrol);
-race.heatTime=17;updateCops(STEP);wantedTick(STEP);assert(race.wanted>=2);
+race.heat=120;race.levelTime=30;updateCops(STEP);wantedTick(STEP);assert(race.wanted>=2);
 // Max level, known-location persistence and district metadata.
-race.wanted=5;race.heatTime=40;Object.assign(cop,{x:player.x,z:player.z+16,y:player.y,a:0});wantedTick(STEP);assert.equal(race.wanted,6);
+race.wanted=5;race.heat=600;race.levelTime=60;Object.assign(cop,{x:player.x,z:player.z+16,y:player.y,a:0});wantedTick(STEP);assert.equal(race.wanted,6);
 const remembered={...race.lastSeen};assert(remembered.district);
 for(const o of opponents.filter(o=>o.police)){o.x=player.x+450;o.z=player.z+300;o.y=height(o.x,o.z)}
 player.x-=210;player.z-=240;player.y=height(player.x,player.z);updateCops(STEP);

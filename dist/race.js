@@ -81,7 +81,7 @@ function readWorldReports(){try{const list=JSON.parse(localStorage.getItem(REPOR
 let worldReports=readWorldReports(),reportSequence=0;
 function makeReportDraft(p,source='Fahrzeug'){
  const x=clamp(p.x,-WEDGE,WEDGE),z=clamp(p.z,-WEDGE,WEDGE),n=nearest(x,z);
- return {id:'r-'+Date.now().toString(36)+'-'+(++reportSequence).toString(36),x,z,y:Number.isFinite(p.y)?p.y:driveHeight(x,z),heading:p.a||0,district:zone(x,z),road:n.r?.title||'',roadDistance:round(n.d||0),source,conditions:currentWorldStatus(),car:models[player.id]?.name||'',created:new Date().toISOString(),version:130,category:REPORT_CATEGORIES[0],radius:30,comment:''}
+ return {id:'r-'+Date.now().toString(36)+'-'+(++reportSequence).toString(36),x,z,y:Number.isFinite(p.y)?p.y:driveHeight(x,z),heading:p.a||0,district:zone(x,z),road:n.r?.title||'',roadDistance:round(n.d||0),source,conditions:currentWorldStatus(),car:models[player.id]?.name||'',created:new Date().toISOString(),version:131,category:REPORT_CATEGORIES[0],radius:30,comment:''}
 }
 function persistWorldReports(){try{localStorage.setItem(REPORT_KEY,JSON.stringify(worldReports));return true}catch(e){return false}}
 function clearAllWorldReports(){
@@ -104,7 +104,7 @@ function storeWorldReport(draft,comment,category,radius){
  const i=worldReports.findIndex(o=>o.id===r.id);if(i>=0)worldReports[i]=r;else if(worldReports.length<150)worldReports.push(r);else return null;
  return {report:r,persisted:persistWorldReports()};
 }
-function exportWorldReports(){return JSON.stringify({game:'Sakura Overdrive',schema:1,version:130,coordinateSystem:'Spielwelt, X/Z in Metern; Y Höhe',reports:worldReports},null,2)}
+function exportWorldReports(){return JSON.stringify({game:'Sakura Overdrive',schema:1,version:131,coordinateSystem:'Spielwelt, X/Z in Metern; Y Höhe',reports:worldReports},null,2)}
 function worldSelection(k){
  if(k==='weather')return selectedWeather();
  if(k==='season')return profile.autoSeason?0:1+selectedSeason();
@@ -367,7 +367,7 @@ function newEvent(index,zoneIndex=0){
  const run=runs[index],p=run.route,free=index===0;
  let start=free?zones[zoneIndex].p:index===3?zones[3].p:index===4?boulevard.at(320):index===6?p.at(34):p.at(0);
  player=spawn(start);helicopter=null;resetCinematic();clearNavigation();
- race={index,run,t:0,count:free?0:3,targets:[],cp:0,drift:0,chain:0,mult:1,grace:0,distance:0,coins:0,freePoints:0,hit:0,away:0,held:0,adv:0,start,reverse:0,recovery:0,resetTimer:0,wanted:0,suspicion:0,escapeClock:0,seen:false,amnesty:9,paintProgress:0,lastSeen:null,heatTime:0,patrolClock:0,dispatchClock:0,searchAge:0};
+ race={index,run,t:0,count:free?0:3,targets:[],cp:0,drift:0,chain:0,mult:1,grace:0,distance:0,coins:0,freePoints:0,hit:0,away:0,held:0,adv:0,start,reverse:0,recovery:0,resetTimer:0,wanted:0,suspicion:0,escapeClock:0,seen:false,amnesty:9,paintProgress:0,lastSeen:null,heat:0,levelTime:0,fleeTime:0,patrolClock:0,dispatchClock:0,searchAge:0};
  if(isCircuitRace(index)||isRallyRace(index)) {
    let n=Math.ceil(p.length/(isCircuitRace(index)?100:86));
    for(let i=1;i<=n;i++)race.targets.push({...p.at(i*p.length/n),s:i*p.length/n});
@@ -438,7 +438,7 @@ const COP_DURABILITY=118;
 const heatCopCap=level=>[0,3,4,6,8,11,14][clamp(level,0,6)]||2;
 const policeClasses=[{name:'Patrouille',id:1,hp:136,cap:1},{name:'Interceptor',id:2,hp:156,cap:1.15},{name:'Cruiser',id:4,hp:195,cap:.95},{name:'Einsatz-SUV',id:4,hp:460,cap:1.05},{name:'Landpolizei-Pickup',id:4,hp:300,cap:.98},{name:'Gepanzerter SWAT-Truck',id:4,hp:720,cap:.92},{name:'Geländewagen',id:4,hp:390,cap:1.06},{name:'Schwerer Geländewagen',id:4,hp:535,cap:1.02},{name:'Highway Interceptor',id:9,hp:205,cap:1.15},{name:'Polizei-Radpanzer',id:4,hp:980,cap:.80}];
 // First wanted level at which each class may be sent out or join a roadblock.
-const policeClassLevel=Object.freeze([1,3,3,4,1,5,3,5,3,6]);
+const policeClassLevel=Object.freeze([1,3,2,4,1,5,3,5,4,6]);
 const POLICE_CARRIER=9; // six wheels, unarmed
 const HIGHWAY_POLICE=8,HIGHWAY_POLICE_SPEED=300/3.6;
 const policeBodyNames=Object.freeze({0:'patrol',1:'interceptor',2:'cruiser',8:'highway'});
@@ -586,6 +586,7 @@ function roadblockTick(dt){
  for(const distance of route.motorway?[235,330,455,530,580]:[145,190,235,280,330,390,455]){
    const q=rd.s+dir*distance;if(!route.closed&&(q<15||q>route.length-15))continue;
    const p=route.at(q);
+   if(opponents.some(o=>policeReady(o)&&o.speed>8&&dist2(o,p)<95))continue;
    if(dist2(p,player)>(route.motorway?610:475)||tunnelAt(p.x,p.z)>.1||!far(p,player)&&!policeSpawnHidden(p,player,undefined,true)||roundaboutAt(p.x,p.z,14))continue;
    if((r.roadblocks||[]).some(b=>dist2(b.point,p)<90))continue;
    if([-1,1].every(side=>{const w=route.at(q,side*(route.width-2.15));return policeSpawnHidden(w,player,undefined,!far(w,player))})){station=q;break}
@@ -616,13 +617,36 @@ function roadblockTick(dt){
 // Pursuit record: real-time clock, disabled police cars and a bounty that
 // grows with every offence. Points only; the escape payout is unchanged.
 const wreckBounty=Object.freeze([1500,2500,3000,6000,4000,12000,5000,9000,8000,18000]);
+// The wanted level rises through what happens in the chase. Every offence is
+// worth a share of the next level; being seen alone fills less than half.
+const heatSteps=Object.freeze([0,100,170,260,380,520]),heatDwell=Object.freeze([0,18,25,32,40,48]);
+const heatEvents=Object.freeze({'Schwerer Unfall':28,'Unfall':8,'Geisterfahrer':16,'Sachschaden':2,'Sperre durchbrochen':85,'Polizeiauto zerstört':65,'Flucht':24});
+const heatUnlocks=Object.freeze(['','','Verstärkung mit Cruisern','Interceptor und Straßensperren','Highway Interceptor und Hubschrauber','SWAT-Truck und Frontalangriffe','Maximale Fahndung']);
+function addHeat(points,label=''){
+ const r=race;if(!r||r.index!==0||!r.wanted||!(points>0))return;
+ r.heat=(r.heat||0)+points;if(!label)return;
+ const share=r.heatShare??={};share[label]=(share[label]||0)+points
+}
+function heatProgress(r=race){return r.wanted>=HEAT_MAX?1:clamp((r.heat||0)/heatSteps[r.wanted||1])}
+function heatTick(dt){
+ const r=race,step=heatSteps[r.wanted];r.levelTime=(r.levelTime||0)+dt;
+ if(r.seen){
+   if(r.heat<step*.45)r.heat=min(step*.45,(r.heat||0)+dt*step*.45/70);
+   // Three quarters of a minute at speed with the police behind is an escape.
+   if(player.speed>12){r.fleeTime=(r.fleeTime||0)+dt;if(r.fleeTime>=45){r.fleeTime=0;addHeat(heatEvents.Flucht,'Flucht')}}
+ }else r.heat=max(0,(r.heat||0)-dt*step*.008);
+ if(r.wanted>=HEAT_MAX||r.heat<step||r.levelTime<heatDwell[r.wanted])return;
+ const why=Object.entries(r.heatShare||{}).sort((a,b)=>b[1]-a[1])[0]?.[0]||'Flucht',rest=min(r.heat-step,step*.2);
+ r.wanted++;Object.assign(r,{heat:rest,heatShare:{},levelTime:0});addBounty(r.wanted*1000,'Fahndungsstufe '+r.wanted);if(r.wanted>=4)reinforcements();
+ note('Fahndungsstufe '+r.wanted,why+' · '+heatUnlocks[r.wanted],2.4)
+}
 function pursuitStats(){
  const r=race;if(!r||r.index!==0||!r.wanted)return null;
  return r.pursuit??={time:0,wrecks:0,bounty:500,crimes:{},flash:'',flashAt:-99}
 }
 function addBounty(points,label='',quiet=false){
  const p=pursuitStats();if(!p||!(points>0))return;
- p.bounty+=points;
+ p.bounty+=points;if(heatEvents[label])addHeat(heatEvents[label],label);
  if(label)p.crimes[label]=(p.crimes[label]||0)+1;
  if(label&&!quiet){
    // Offences in quick succession add up in one message.
@@ -719,9 +743,10 @@ function damagePolice(o,impact,byPlayer=false,contact=null){
  if(contact)applyDirectionalDamage(o,impact,contact.nx*(byPlayer&&!hazard?-1:1),contact.nz*(byPlayer&&!hazard?-1:1));
  if(byPlayer&&race?.index===0){
    if(o.patrol){o.patrol=false;o.traffic=false;o.stuck=0;o.memory=0}
-   if(!race.wanted){race.wanted=1;race.amnesty=0;race.heatTime=0}
+   if(!race.wanted){race.wanted=1;race.amnesty=0;race.heat=0;race.levelTime=0}
    markSeen(race,player);
-   if(o.integrity>0)addBounty(min(600,impact*12),'Polizei gerammt')
+   // Only the part of the impact that came from the player counts.
+   const blame=contact?.blame??1;if(o.integrity>0){addBounty(min(600,impact*12)*blame,blame>.4?'Polizei gerammt':'',blame<=.4);addHeat(18*blame*clamp(impact/14,.4,1.7),'Polizei gerammt')}
  }
  if(o.integrity>0){if(typeof policeRadioEvent==='function')policeRadioEvent('unitDamage',{unit:o});return true}
  o.wreck=true;o.patrol=false;o.traffic=false;o.knows=false;o.wreckAt=now;o.boosting=false;o.braking=false;o.memory=0;o.stuck=0;
@@ -774,6 +799,7 @@ function moveWrecks(dt){
  }
  if(simulationTick%120===0)cleanupWrecks();
 }
+const PLAYER_FIRMNESS=1.35,PLAYER_POLICE_DAMAGE=.72;
 // A single mass-weighted body contact per pair per step. Overlapping
 // capsule samples are gathered before applying an impulse, preventing
 // four separate pushes or double damage from the same physical collision.
@@ -801,7 +827,9 @@ function vehicleContact(a,b){
  if(a.truck||b.truck)return truckVehicleContact(a,b);
  if(abs(a.y-b.y)>1.55||dist2(a,b)>5.8)return null;
  const shape=v=>v.bodyRadius?{r:v.bodyRadius,l:v.bodyReach}:v.heavyPolice?{r:1.10,l:1.38}:{r:clamp(vehicleShape(v.id,v.tune||standard(v.id)).width-.05,.78,1.19),l:models[v.id].base*.43};
- const A=shape(a),B=shape(b),m=a.spec?.mass||1400,n=b.spec?.mass||1400;let hit=null;
+ // Against police cars the player's own car stands firmer than its weight.
+ const firm=(v,w)=>typeof player!=='undefined'&&v===player&&w.police?PLAYER_FIRMNESS:1;
+ const A=shape(a),B=shape(b),m=(a.spec?.mass||1400)*firm(a,b),n=(b.spec?.mass||1400)*firm(b,a);let hit=null;
  for(const i of [-A.l,0,A.l])for(const j of [-B.l,0,B.l]){
    const x=a.x+sin(a.a)*i-b.x-sin(b.a)*j,z=a.z-cos(a.a)*i-b.z+cos(b.a)*j,d=hypot(x,z),depth=A.r+B.r-d;
    if(depth<=0||hit&&depth<=hit.depth)continue;
@@ -841,10 +869,16 @@ function damageCivilian(o,impact,nx=0,nz=0){
 }
 function collidePlayerCars(v){
  for(const o of opponents)if(!o.finished&&(o.truck||abs(o.y-v.y)<1.65)&&dist2(o,v)<(o.truck?16:5.7)){
-   const strongest=vehicleContact(v,o);
+   const own=[v.vx,v.vz],his=[o.vx,o.vz],strongest=vehicleContact(v,o);
    if(!strongest||strongest.impact<.1)continue;
    const civilian=o.traffic&&!o.police;
-   registerPlayerImpact(strongest.impact,strongest.nx,strongest.nz,!civilian);
+   if(o.police){
+     // Who drove into whom: speed of each car towards the other one.
+     const {nx,nz}=strongest,a=max(0,-own[0]*nx-own[1]*nz),b=max(0,his[0]*nx+his[1]*nz);
+     strongest.blame=a/max(.01,a+b)*(o.pursuitRole==='front'||o.pursuitRole==='front2'||o.incomingAttack?.commit?.35:1);
+     policeNudge(v,o,strongest)
+   }
+   registerPlayerImpact(strongest.impact*(o.police&&!o.roadblock&&!o.incomingAttack?PLAYER_POLICE_DAMAGE:1),strongest.nx,strongest.nz,!civilian);
    if(civilian){
      if(damageCivilian(o,strongest.impact,-strongest.nx,-strongest.nz))addBounty(o.crashed?1200:250,o.crashed?'Schwerer Unfall':'Unfall');
      // A direct player/traffic contact is distinct from hitting an obstacle
@@ -1143,71 +1177,110 @@ function containmentRoom(b,v){
  right=right&&clear(0,2.7)&&clear(min(8,b.speed*.35),2.7);
  return {left,right,front:clear(6+min(6,b.speed*.14),0),rear:clear(-4.4,0)}
 }
+// Light, fast cars overtake and stop the player from the front. Heavy ones
+// close the back; only they may push.
+const fastPolice=o=>!o.heavyPolice&&o.spec.limit>62;
+const policeTop=o=>o.highwayPolice&&onHighway(o)?HIGHWAY_POLICE_SPEED:onHighway(o)?o.spec.limit*.985:min(o.spec.limit*.985,o.heavyPolice?66:74);
+const boxBraking=[0,1.4,2.0,2.6,3.3,4.1,4.8];
+// The plan has one of these forms, the driving is shared:
+//  follow   level 1: everybody keeps a lane and a gap behind the player
+//  stop     one car overtakes and brakes in front, the others keep back
+//  box      front, rear and both flanks close in, then all slow down together
+//  rolling  two cars side by side ahead on a wide, fast road, slowing together
+//  pit      single push at the rear corner if none of this works for a while
 function containmentPlan(r,cops,v,seen){
  const k=r.lastSeen,heat=r.wanted||1;
- if(!seen||!k||heat<2||v.air>.6){releaseContainment(r,cops);return null}
+ if(!seen||!k||v.air>.6){releaseContainment(r,cops);return null}
  const b=containmentBasis(k),prev=r.containment,now=elapsedSim;
  // Cheap live basis each tick; plan geometry/assignment only a few times
  // per second. Reset immediately on sharp heading reversals / jumps.
  if(prev&&abs(angle(prev.heading-b.a))<.85&&now-prev.at<.27&&prev.valid.every(o=>policeReady(o)&&!(o.memory>0))){prev.b=b;return prev}
- const room=containmentRoom(b,v),near=cops.filter(o=>policeReady(o)&&!o.incomingAttack&&!o.roadblock&&!(o.memory>0)&&abs(o.y-b.y)<4.0&&dist2(o,b)<88);
- const slots={},used=new Set(),old=prev?.slots||{},frontF=5.8+min(6,b.speed*.13),sideS=heat>=5?1.87:heat>=4?2.05:2.38;
- const shape={front:{f:frontF,s:0},rear:{f:heat>=5?-3.35:heat>=3?-3.9:-4.65,s:0},left:{f:-.3,s:-sideS},right:{f:-.3,s:sideS}};
- // Stay with assigned units instead of changing role every tick.
+ const room=containmentRoom(b,v),near=cops.filter(o=>policeReady(o)&&!o.incomingAttack&&!o.roadblock&&!o.runUp&&!(o.memory>0)&&abs(o.y-b.y)<4.0&&dist2(o,b)<118);
+ const slots={},used=new Set(),old=prev?.slots||{},frontF=5.8+min(6,b.speed*.13),sideS=heat>=5?1.95:heat>=4?2.1:2.38;
+ const road=nearest(b.x,b.z),wide=!!road.r&&road.r.width>=7.2&&road.d<road.r.width&&room.left&&room.right,narrow=!!road.r&&road.r.width<6.2,clear=now<(r.clearFront||0);
+ const rolling=heat>=4&&wide&&b.speed>(prev?.form==='rolling'?24:33);
+ const shape={front:{f:frontF,s:0},front2:{f:frontF,s:1.09},rear:{f:-5.4,s:0},left:{f:-.3,s:-sideS},right:{f:-.3,s:sideS}};
+ // Stay with assigned units instead of changing role every tick. Battered
+ // cars hand over to a fresh colleague.
  function pick(role,valid,penalty=()=>0){
    const target=shape[role];let best=null,bestCost=Infinity;
    for(const o of near){
      if(used.has(o))continue;
      const rel=localAt(b,o.x,o.z),turn=abs(angle(o.a-b.a));
      if(!valid(rel,turn,o))continue;
-     const cost=hypot((rel.f-target.f)*.8,(rel.s-target.s)*2.8)+turn*9+penalty(rel,o)-(old[role]?.car===o?11:0);
+     const cost=hypot((rel.f-target.f)*.8,(rel.s-target.s)*2.8)+turn*9+max(0,(o.damage||0)-.55)*40+penalty(rel,o)-(old[role]?.car===o?13:0);
      if(cost<bestCost){bestCost=cost;best=o}
    }
    if(best){used.add(best);slots[role]={...target,role,car:best};return best}
    return null
  }
- // Ahead cars can cut speed; cars still behind may first overtake using an
+ // Ahead cars can cut speed; fast cars still behind first overtake using an
  // open side. Do not send a unit through a closed guardrail or tunnel wall.
  let passSide=0;
- if(near.length>=2&&room.front&&b.speed>4){
-   const front=pick('front',(q,turn)=>q.f>2&&q.f<62&&turn<1.8||heat>=4&&q.f>-27&&q.f<=2&&turn<.72&&(room.left||room.right),
-     q=>q.f<2?18:0);
-   if(front){const rel=localAt(b,front.x,front.z);if(rel.f<frontF+1.8&&abs(rel.s)>1.7||rel.f<2){
-     passSide=old.front?.car===front&&old.front?.passSide||((room.right&&(!room.left||rel.s>=0))?1:-1);
-     if(passSide>0&&!room.right||passSide<0&&!room.left)passSide=0;
-     slots.front.passSide=passSide
-   }}
+ const ahead=(q,turn,o)=>q.f>2&&q.f<84&&turn<1.25||fastPolice(o)&&q.f>-72&&q.f<=2&&turn<.8&&(room.left||room.right)&&policeTop(o)>b.speed+1.5;
+ const lead=(q,o)=>(q.f<2?10:0)+(fastPolice(o)?0:q.f>2?16:60)-(o.highwayPolice?8:o.copClass===1?4:0);
+ const overtaking=(slot,name,taken)=>{
+   const rel=localAt(b,slot.car.x,slot.car.z);if(!(rel.f<max(6.2,frontF-2.5)&&abs(rel.s-slot.s)>2.5||rel.f<2))return 0;
+   let side=old[name]?.car===slot.car&&old[name].passSide||((room.right&&(!room.left||rel.s>=0))?1:-1);
+   if(side===taken&&(side>0?room.left:room.right))side=-side;
+   return side>0&&!room.right||side<0&&!room.left?0:side
+ };
+ if(heat>=2&&near.length&&room.front&&b.speed>4&&!clear){
+   if(pick('front',ahead,lead))passSide=slots.front.passSide=overtaking(slots.front,'front',0);
+   // On a wide fast road a second car joins it and both lanes are closed.
+   if(rolling&&slots.front&&near.length>=3&&pick('front2',ahead,lead)){
+     const a=localAt(b,slots.front.car.x,slots.front.car.z).s,c=localAt(b,slots.front2.car.x,slots.front2.car.z).s,keep=old.front2&&old.front?.car===slots.front.car?sign(old.front2.s):a>c?-1:1;
+     slots.front2.s=1.09*keep;slots.front.s=-1.09*keep;
+     passSide=slots.front.passSide=overtaking(slots.front,'front',0);slots.front2.passSide=overtaking(slots.front2,'front2',passSide)
+   }
  }
- if(room.rear)pick('rear',(q,turn)=>q.f<2&&q.f>-83&&turn<2.35,q=>q.f>-.5?8:0);
- if(heat>=3){
+ if(heat>=2&&room.rear)pick('rear',(q,turn)=>q.f<2&&q.f>-83&&turn<2.35,(q,o)=>(q.f>-.5?8:0)+(heat>=5&&o.heavyPolice?-7:0));
+ if(heat>=3&&(!rolling||near.length>=5||!slots.front2)){
    // Lower wanted levels may use one flank. At four or more, independent
    // left/right slots are possible. Reserve an overtake lane for the lead car.
-   const sides=[['left',-1],['right',1]].filter(([role,side])=>room[role]&&passSide!==side);
-   if(heat===3)sides.sort((a,b)=>{
+   const sides=[['left',-1],['right',1]].filter(([role,side])=>room[role]&&passSide!==side&&slots.front2?.passSide!==side);
+   if(heat===3||narrow)sides.sort((a,b)=>{
      const cost=side=>min(999,...near.filter(o=>!used.has(o)).map(o=>{const q=localAt(b,o.x,o.z);return abs(q.s-side*sideS)*2+abs(q.f)*.45}));
      return cost(a[1])-cost(b[1])
    });
    for(const [role,side] of sides){
      const car=pick(role,(q,turn)=>q.f>-49&&q.f<22&&turn<1.55,q=>q.s*side<-.65?13:0);
-     if(car&&heat===3)break
+     if(car&&(heat===3||narrow))break
    }
  }
+ // Nobody gets past for a while: one car pushes at the rear corner.
+ const place=slot=>slot&&localAt(b,slot.car.x,slot.car.z),F=place(slots.front),G=place(slots.front2),H=place(slots.rear),L=place(slots.left),R=place(slots.right);
+ const frontSet=!!F&&!slots.front.passSide&&F.f>3.4&&F.f<frontF+7&&abs(F.s-slots.front.s)<2.5,pairSet=frontSet&&!!G&&!slots.front2.passSide&&abs(G.f-F.f)<7,rearSet=!!H&&H.f<-2.6&&H.f>-13&&abs(H.s)<2.6,
+   leftSet=!room.left||!!L&&abs(L.f)<3.6&&L.s>-3.7,rightSet=!room.right||!!R&&abs(R.f)<3.6&&R.s<3.7;
+ // All in place: the whole formation slows down at the same rate. A short
+ // swerve does not dissolve it, and nobody waits forever for a late colleague.
+ const setAt=frontSet?now:prev?.setAt??-99,kept=!!slots.front&&!slots.front.passSide&&now-setAt<.9,formed=frontSet||kept?prev?.formed??now:null,since=formed==null?0:now-formed;
+ const closed=formed!=null&&(rolling?pairSet||since>4:heat<=2?since>.8:rearSet&&(heat===3||narrow?leftSet||rightSet:leftSet&&rightSet)||since>3.5);
+ const squeeze=closed?{...(prev?.squeeze??{at:now,from:b.speed}),ok:now}:prev?.squeeze&&now-prev.squeeze.ok<1.3?prev.squeeze:null;
+ const idle=frontSet||b.speed<9?now:prev?.idle??now;
+ let pit=prev?.pit||null;
+ if(pit&&(now-pit.at>5||!policeReady(pit.car)||frontSet||pit.done))pit=null;
+ if(!pit&&heat>=4&&now-idle>(heat>=6?7:11)&&now-(r.pitAt??-99)>(heat>=6?11:17)&&b.speed>13&&b.speed<56){
+   const side=room.left&&(!room.right||(H?.s??0)<0)?-1:room.right?1:0,car=side&&near.filter(o=>!used.has(o)||o.pursuitRole!=='front'&&o!==slots.front?.car&&o!==slots.front2?.car).find(o=>{const q=localAt(b,o.x,o.z);return !o.heavyPolice&&q.f<-1&&q.f>-17&&abs(angle(o.a-b.a))<.5});
+   if(car){for(const n in slots)if(slots[n].car===car)delete slots[n];used.add(car);pit={car,side,at:now};r.pitAt=now}
+ }
+ if(pit){for(const n in slots)if(slots[n].car===pit.car)delete slots[n];used.add(pit.car);slots.pit={role:'pit',car:pit.car,f:-2.3,s:pit.side*2.05,side:pit.side}}
  if(prev)for(const o of prev.valid)o.pursuitRole=null;
  for(const o of cops)o.pursuitRole=null;
  for(const slot of Object.values(slots))slot.car.pursuitRole=slot.role;
- // Spare units queue behind a working formation instead of all aiming
- // at the player's centre. Cache reserve targets with the role plan.
- const reserves=new Map();
- if(heat>=4&&slots.front&&slots.rear&&(slots.left||slots.right)){
-   for(const o of near){
-     if(used.has(o))continue;
-     const q=localAt(b,o.x,o.z);
-     if(q.f>=-8||q.f<=-46||abs(q.s)>=11||abs(angle(o.a-b.a))>=.85)continue;
-     const side=q.s<0?-1:1,open=side<0?room.left:room.right;
-     reserves.set(o,{role:'reserve',car:o,f:-14-reserves.size*5,s:open?side*2.6:0})
-   }
+ // Everyone else keeps formation too: two staggered lanes behind, or a
+ // column ahead, instead of all aiming at the player's centre.
+ const reserves=new Map(),spare=near.filter(o=>!used.has(o)).map(o=>({o,q:localAt(b,o.x,o.z)})).filter(({o,q})=>abs(q.s)<13&&q.f>-95&&q.f<95&&abs(angle(o.a-b.a))<.85).sort((a,b)=>abs(a.q.f)-abs(b.q.f));
+ const taken=new Set(),keep=new Map();
+ for(const {o,q} of spare){const was=prev?.reserves.get(o),key=(q.f>6?'v':'h')+was?.i;if(was&&was.front===q.f>6&&!taken.has(key)){taken.add(key);keep.set(o,was.i)}}
+ for(const {o,q} of spare){
+   const front=q.f>6,tag=front?'v':'h';let i=keep.get(o)??0;if(!keep.has(o)){while(taken.has(tag+i))i++;taken.add(tag+i)}
+   // Close the ranks when the place in front has become free.
+   else while(i>0&&!taken.has(tag+(i-1))){taken.delete(tag+i);i--;taken.add(tag+i)}
+   const side=i%2?1:-1,open=side<0?room.left:room.right;
+   reserves.set(o,{role:'reserve',car:o,i,front,f:front?clear?70:frontF+13+i*6.5:-(heat<=1?8.5:15)-i*(narrow?7.2:5.4),s:open?side*(narrow?.5:front?2.3:1.9):0})
  }
- const plan=r.containment={b,at:now,heading:b.a,slots,room,reserves,valid:[...used]};
+ const plan=r.containment={b,at:now,heading:b.a,slots,room,reserves,valid:[...used],form:pit?'pit':rolling&&slots.front2?'rolling':heat<=1?'follow':heat===2?'stop':'box',formed,setAt,squeeze,idle,pit};
  // Dispatch describes an order, not a guaranteed completed box.
  if(heat>=3&&slots.front&&slots.rear&&(slots.left||slots.right)&&!r.containmentCalled){
    r.containmentCalled=now||.001;
@@ -1216,14 +1289,89 @@ function containmentPlan(r,cops,v,seen){
  if(r.containmentCalled&&now-r.containmentCalled>24)r.containmentCalled=0;
  return plan
 }
+// Colleagues keep clear of each other: match the speed of the car ahead and
+// give way sideways. Returns the allowed speed and a steering correction.
+// Evasive steering never leads off the road or into the barrier.
+function roadKeeping(o,steer){
+ const k=o.roadEdge;
+ if(!k||elapsedSim-k.at>.12){const n=mainRoad(o),p=n.r&&n.d<n.r.width+6?n.r.at(n.s):null;o.roadEdge={at:elapsedSim,p,width:n.r?.width||0}}
+ const {p,width}=o.roadEdge;if(!p||(o.offroadPolice&&race?.lastSeen?.ground!==0))return steer;
+ const along=cos(angle(o.a-p.a));if(abs(along)<.8)return steer;
+ const lat=((o.x-p.x)*cos(p.a)+(o.z-p.z)*sin(p.a))*sign(along),drift=(o.vx*cos(o.a)+o.vz*sin(o.a))+sin(angle(o.a-p.a-(along<0?PI:0)))*o.speed,then=lat+drift*.45,edge=width-1.55;
+ if(abs(then)>edge-1.2&&steer*then>0)steer*=clamp((edge-abs(then))/1.2);
+ if(abs(then)>edge)steer-=sign(then)*clamp((abs(then)-edge)*.16,0,.45);
+ return steer
+}
+const policeRank={front:5,front2:5,pit:4,left:3,right:3,rear:2,reserve:1};
+function policeSpacing(o,desired){
+ const fx=sin(o.a),fz=-cos(o.a),sx=cos(o.a),sz=sin(o.a),rank=policeRank[o.pursuitRole]||0;let steer=0;
+ for(const p of opponents){
+   if(p===o||!p.police||p.finished)continue;
+   const dx=p.x-o.x,dz=p.z-o.z;if(abs(dx)>92||abs(dz)>92||abs(p.y-o.y)>4)continue;
+   const f=dx*fx+dz*fz,s=dx*sx+dz*sz,along=p.vx*fx+p.vz*fz,across=(p.vx-o.vx)*sx+(p.vz-o.vz)*sz,reach=(o.bodyReach?1.9:0)+(p.bodyReach?1.9:0),closing=o.speed-along;
+   if(f>1.4&&f<90){
+     // Lateral distance at the moment of arrival, not only now.
+     const t=closing>.5?min(1.4,max(0,f-4.8)/closing):0,then=s+across*t,gap=f-5.0-reach;
+     if(min(abs(s),abs(then))<2.25+reach*.12){
+       const stay=abs(then)<2.25?1:.55;
+       desired=min(desired,mix(desired,max(0,along)+(gap>0?sqrt(2*7.5*max(0,gap-.6))*.8:gap*2),stay));
+       if(closing>1.5&&gap<closing*1.5)steer-=(sign(then)||(o.uidSide??=Math.random()<.5?-1:1))*clamp((2.6-abs(then))*.13)*clamp(1-gap/max(28,closing*1.7))
+     }
+   }
+   if(abs(f)<5.4+reach&&abs(s)<3.0){
+     const pair=o.pursuitRole?.startsWith('front')&&p.pursuitRole?.startsWith('front'),push=clamp(((pair?2.12:2.75)+reach*.12-abs(s))*.28+max(0,-across*(sign(s)||1))*.05,0,.34);
+     steer-=(sign(s)||1)*push*(policeRank[p.pursuitRole]>rank?1:.6);
+     // Side by side in the same lane: the lower role drops back.
+     if(!pair&&abs(s)<2.3&&((policeRank[p.pursuitRole]||0)>rank||(policeRank[p.pursuitRole]||0)===rank&&f>0))desired=min(desired,max(0,along-2.5))
+   }
+ }
+ return {desired,steer:roadKeeping(o,clamp(steer,-.5,.5))}
+}
+// Pursuers know their own roadblocks: they slow down in time and take the
+// widest opening between the parked cars.
+function blockOpening(block){
+ if(block.opening&&elapsedSim-block.opening.at<.5)return block.opening;
+ const p=block.point,edge=block.width+.6,cars=block.members.filter(o=>!o.finished).map(o=>({q:localAt(p,o.x,o.z),turn:angle(o.a-p.a)})).filter(({q})=>abs(q.f)<14&&abs(q.s)<edge+3).map(({q,turn})=>{const w=.25+2.4*abs(sin(turn))+.98*abs(cos(turn));return [q.s-w,q.s+w]}).sort((a,b)=>a[0]-b[0]);
+ let from=-edge,best={at:elapsedSim,s:0,room:0};
+ for(const [a,b] of [...cars,[edge,edge]]){if(a-from>best.room)best={at:elapsedSim,s:(a+from)/2,room:a-from};from=max(from,b)}
+ return block.opening=best
+}
+function ownBlockAhead(o){
+ let hit=null;
+ for(const block of race?.roadblocks||[]){
+   if(abs(block.y-o.y)>4)continue;
+   const p=block.point,d=hypot(p.x-o.x,p.z-o.z);if(d>230||hit&&d>hit.d)continue;
+   const q=localAt(p,o.x,o.z),dir=sign(-q.f),flow=(o.vx*sin(p.a)-o.vz*cos(p.a))*dir;
+   if(abs(q.f)<1.5||flow<2&&d>25||abs(q.s)>block.width+d*.8+3)continue;
+   hit={d,f:abs(q.f),dir,block,straight:abs(q.s)<block.width+4}
+ }
+ if(!hit)return null;
+ const gap=blockOpening(hit.block),p=hit.block.point,edge=max(0,gap.room-2.1)*.4,own=localAt(p,o.x,o.z).s,s=clamp(own,gap.s-edge,gap.s+edge),near=max(0,hit.d-10),pass=gap.room>7?44:gap.room>4?32:gap.room>2.7?17:6;
+ // Straighten up a little before the opening, then drive through it.
+ const lead=hit.f>16?-8:6;
+ return {limit:sqrt(pass*pass+2*7.5*near),near:hit.straight&&(hit.f<70||hit.f<o.speed*1.8),x:p.x+cos(p.a)*s+sin(p.a)*hit.dir*lead,z:p.z+sin(p.a)*s-cos(p.a)*hit.dir*lead}
+}
+// Push at the rear corner: turns the tail a little, never a full spin.
+function policeNudge(v,o,h){
+ const plan=race?.containment,pit=plan?.pit;if(pit?.car!==o||pit.done||h.impact<.4)return;
+ const q=localAt(v,o.x,o.z);if(q.f>-.6||abs(q.s)<.35)return;
+ pit.done=true;v.rot=clamp((v.rot||0)+sign(q.s)*clamp(.42+h.impact*.05,.42,.85),-1.5,1.5);
+ if(typeof policeRadioEvent==='function')policeRadioEvent('impact')
+}
 function driveContainment(o,slot,plan,r,dt){
- const b=plan.b,q=localAt(b,o.x,o.z),heat=r.wanted,role=slot.role,front=role==='front',rear=role==='rear',side=role==='left'||role==='right';
+ const b=plan.b,q=localAt(b,o.x,o.z),heat=r.wanted,role=slot.role,front=role==='front'||role==='front2',rear=role==='rear',side=role==='left'||role==='right',pit=role==='pit',frontF=5.8+min(6,b.speed*.13);
  let wantF=slot.f,wantS=slot.s;
+ const held=!!plan.squeeze,ready=held||plan.formed!=null;
  // Front unit passes beside the player's car, then moves into the front
  // position. It cannot skip across the player if it has not yet overtaken.
- if(front&&slot.passSide&&q.f<slot.f+1.2){wantF=slot.f+5.5;wantS=slot.passSide*3.15}
- else if(front){wantF=5.8+min(6,b.speed*.13);wantS=0}
- if(side){const lateral=abs(q.f)>9?max(abs(wantS),2.65):abs(wantS);wantS=sign(wantS)*lateral}
+ const passing=front&&!!slot.passSide;
+ if(passing){wantF=frontF+7;wantS=slot.passSide*3.35}
+ else if(front)wantF=frontF;
+ // Flanks and rear wait until a car is in front, then close in.
+ if(side){// Come alongside first, then close in sideways: no push from behind.
+   const lateral=abs(q.f)>2.6?max(abs(wantS),2.95):ready?abs(wantS):max(3.0,abs(wantS));wantS=sign(wantS)*lateral;if(!ready)wantF=-5.6}
+ if(rear&&!ready)wantF=-8.2-min(4,b.speed*.06);
+ if(pit&&abs(q.f-slot.f)<1.5&&abs(q.s)<2.9)wantS=slot.side*.5;
  const longError=wantF-q.f,latError=wantS-q.s,align=abs(angle(o.a-b.a)),aligned=align<1.1,
    moving=b.speed>3.2,far=hypot(longError,latError)>35;
  let target=containmentPoint(b,wantF,wantS);
@@ -1231,30 +1379,40 @@ function driveContainment(o,slot,plan,r,dt){
  // beside/behind the bumper: this avoids spinning while side by side.
  if(aligned&&moving&&!far){
    const look=clamp(5+o.speed*.31+max(0,longError)*.24,5,22);
-   target=containmentPoint(b,q.f+look,q.s+clamp(latError,-8,8))
+   target=containmentPoint(b,q.f+look,q.s+clamp(latError,-8,8));
+   // Cars further away follow the bend of the road, not the player's tangent.
+   if(abs(q.f)>16){
+     if(!slot.path||elapsedSim-slot.path.at>.2){const n=mainRoad(o),m=n.r?nearestRoadPoint(n.r,b):null;slot.path=n.r&&n.d<n.r.width+3&&m&&dist2(m,b)<n.r.width+3?{at:elapsedSim,r:n.r,s:n.s,dir:cos(angle(b.a-n.r.at(n.s).a))>=0?1:-1,lat:(b.x-m.x)*cos(m.a)+(b.z-m.z)*sin(m.a)}:{at:elapsedSim}}
+     const w=slot.path;if(w.r){const edge=w.r.width-1.3,p=w.r.at(w.s+w.dir*(look+o.speed*(elapsedSim-w.at)),clamp(w.lat+w.dir*wantS,-edge,edge));target={x:p.x,z:p.z}}
+   }
  }else if(far){
    const roadAim=pursuitRoadAim(o,target,dist2(o,target));if(roadAim)target=roadAim
  }
+ const block=ownBlockAhead(o);if(block?.near)target=block;
  const dx=target.x-o.x,dz=target.z-o.z,dir=angle(atan2(dx,-dz)-o.a),turn=abs(dir);
- let desired=b.speed+clamp(longError*.73,-16,28);
- if(front&&aligned&&q.f>3.6&&q.f<24&&abs(q.s)<2.0&&!slot.passSide){
-   // A real brake input reduces the speed of the front car; no direct
-   // reduction of player velocity. Stronger pursuit levels brake harder.
-   desired=min(desired,b.speed-(heat>=5?7.8:heat>=4?5.0:3.0)+clamp((6-q.f)*.55,-3,2))
+ let desired=b.speed+clamp(longError*.73,-16,passing?34:28);
+ if(front&&aligned&&q.f>2.4&&q.f<26&&abs(q.s-slot.s)<2.4&&!slot.passSide){
+   // Real brakes in the front car; the player's velocity is never changed.
+   // Gentle until the formation is complete, then everybody slows together.
+   const paced=held?min(b.speed+1,plan.squeeze.from-boxBraking[heat]*(elapsedSim-plan.squeeze.at)):b.speed;
+   desired=min(desired,max(0,min(paced,b.speed-(held?heat>=5?7.0:heat>=4?5.0:3.2:heat>=5?3.4:2.0)))+(held&&q.f<7?-1:clamp((wantF-q.f)*.55,-3,2.4)))
  }
- if(rear&&aligned&&abs(q.s)<2.1&&q.f<-2.6&&q.f>-12&&heat>=3){
-   // A controlled low-speed nudge; continue using the normal collision
-   // solver rather than welding to the player or forcing its movement.
-   desired=max(desired,b.speed+(heat>=5?3.8:2.2))
- }
+ if(rear&&held&&aligned&&abs(q.s)<2.1&&q.f<-2.6&&q.f>-12&&(o.heavyPolice&&heat>=5)){
+   // Heavy vehicles push slowly from behind once the box is closed; continue
+   // using the normal collision solver rather than welding to the player.
+   desired=max(desired,b.speed+2.6)
+ }else if((rear||role==='reserve')&&q.f<0&&q.f>-34&&abs(q.s)<2.6)desired=min(desired,b.speed+sqrt(9*max(0,-q.f-5.0)));
+ if(pit)desired=min(desired,b.speed+(abs(q.f-slot.f)<1.5?1.2:9));
  if(!aligned||!moving)desired=max(0,min(26,max(desired,sqrt(14*max(0,hypot(longError,latError)-1.6)))));
  if(turn>1.12)desired=min(desired,10);else if(turn>.52)desired=min(desired,24);else if(turn>.34)desired=min(desired,38);
- desired=clamp(desired,0,o.highwayPolice&&onHighway(o)?HIGHWAY_POLICE_SPEED:min(o.spec.limit*.99,heat>=4?72:61));
+ if(block)desired=min(desired,block.limit);
+ const space=policeSpacing(o,desired);
+ desired=clamp(space.desired,0,policeTop(o));
  // Proportional throttle and brake prevents stuttering in close formation.
  const e=desired-o.speed,gas=clamp(.15+e*.18),brake=e<-.75&&o.u>.65?clamp(-e*.18,.12,1):0;
  // Stop instead of going into reverse while holding a slot; existing
  // recovery remains available to the general pursuit AI on losing the slot.
- const stop=desired<.6&&o.speed<1.3,steer=clamp(dir*2.3,-1,1);
+ const stop=desired<.6&&o.speed<1.3,steer=clamp(dir*2.3+space.steer,-1,1);
  o.stuck=o.speed<1.45&&desired>5&&hypot(longError,latError)>7?(o.stuck||0)+dt:0;
  if(o.stuck>2.2){o.memory=1.12;o.stuck=0}
  drive(o,{gas:stop||brake?0:gas,brake:stop?0:brake,steer,hand:!aligned&&turn>1.2&&o.speed>11&&o.speed<21},dt,weights()[3]);
@@ -1322,7 +1480,7 @@ function updateCops(dt){
        locate=o.searchPoint
      }else locate={...ahead,vx:known.vx*.25,vz:known.vz*.25}
    }
-   const slot=formation?.slots[o.pursuitRole]||formation?.reserves.get(o);
+   const slot=formation?(o.pursuitRole&&formation.slots[o.pursuitRole]||formation.reserves.get(o)):null;
    if(slot&&slot.car===o&&o.memory<=0){
      driveContainment(o,slot,formation,r,dt);
    }else{
@@ -1336,20 +1494,23 @@ function updateCops(dt){
      const pace=max(12,o.speed,targetPace(v)+3);let t=d/pace;for(let k=0;k<3;k++){meet=predictPlayer(v,min(t,reach),meet||{});t=hypot(meet.x-o.x,meet.z-o.z)/pace}
    }
    const lead=seen?min(reach,d/50):0;
-   const flank=seen&&heat>=4&&i%3!==0&&d>11?min(heat===6?4.2:2.8,d*.16)*(i%2?-1:1):0;
+   const flank=seen&&d>11?min(heat===6?4.2:2.8,d*.16)*(i%2?-1:1):0;
    const offroad=o.offroadPolice&&seen&&known.ground!==0;
    let direct=offroad;
    if(offroad&&d>10){const f=min(1,18/d),x=mix(o.x,locate.x,f),z=mix(o.z,locate.z,f),y=driveHeight(x,z,o.y);
      direct=abs(y-o.y)<max(2,d*f*.43)&&!solidPointBlocked(x,y+1,z,1.3)}
    const roadAim=direct?null:pursuitRoadAim(o,locate,d);
    const dx=(roadAim?roadAim.x:(meet?meet.x:locate.x+lead*locate.vx)+cos(known.a||0)*flank)-o.x,dz=(roadAim?roadAim.z:(meet?meet.z:locate.z+lead*locate.vz)+sin(known.a||0)*flank)-o.z;
-   let dir=angle(atan2(dx,-dz)-o.a);o.memory=max(0,o.memory-dt);
+   const block=ownBlockAhead(o);let dir=angle((block?.near?atan2(block.x-o.x,o.z-block.z):atan2(dx,-dz))-o.a);o.memory=max(0,o.memory-dt);
    const rev=o.memory>0,targetSpeed=hypot(locate.vx,locate.vz);
-   const rapid=o.highwayPolice&&onHighway(o);
-   const cap=rapid?(abs(dir)>1?13:abs(dir)>.42?30:abs(dir)>.24?58:seen||r.searchAge<9?HIGHWAY_POLICE_SPEED:45):(abs(dir)>1?13:abs(dir)>.42?27:seen?min(heat>=4?76:64,47+i*2.4+r.wanted*2.95):29)*(policeClasses[o.copClass||0]?.cap||1);
-   const desired=min(cap,targetSpeed*(heat>=4?1.08:.98)+sqrt((heat>=4?25:20)*max(0,d-3.8))),stop=seen&&d<6.5&&targetSpeed<3.8;
+   const rapid=!o.heavyPolice&&onHighway(o);
+   const cap=rapid?(abs(dir)>1?13:abs(dir)>.42?30:abs(dir)>.24?58:seen||r.searchAge<9?policeTop(o):45):(abs(dir)>1?13:abs(dir)>.42?27:seen?min(heat>=4?76:64,47+i*2.4+r.wanted*2.95):29)*(policeClasses[o.copClass||0]?.cap||1);
+   // Fast cars do not ram from behind: they keep a gap until they can pass.
+   const behind=seen&&!o.heavyPolice&&d<40&&cos(angle(o.a-known.a))>.5&&localAt(known,o.x,o.z).f<0,hold=behind?6.2+min(4,targetSpeed*.08):3.8;
+   const space=policeSpacing(o,min(cap,block?block.limit:cap,targetSpeed*(heat>=4&&!behind?1.08:.98)+sqrt((heat>=4?25:20)*max(0,d-hold))));
+   const desired=space.desired,stop=seen&&d<6.5&&targetSpeed<3.8;
    const slow=o.speed>desired+1.6||stop;
-   drive(o,{gas:!rev&&!slow,steer:rev?(dir>0?-1:1):clamp(dir*2.4,-1,1),brake:rev||slow&&o.u>.8,hand:!rev&&abs(dir)>1.19&&o.speed>11&&o.speed<23},dt,weights()[3]);
+   drive(o,{gas:!rev&&!slow,steer:rev?(dir>0?-1:1):clamp(dir*2.4+space.steer,-1,1),brake:rev||slow&&o.u>.8,hand:!rev&&abs(dir)>1.19&&o.speed>11&&o.speed<23},dt,weights()[3]);
    }
  }
  const active=cops.filter(policeReady);const gap=active.length?min(...active.map(o=>hypot(dist2(o,v),(o.y-v.y)*2.4))):999;r.gap=gap;
@@ -2020,7 +2181,7 @@ function addPatrol(path,s,travel,strict=true,recycle=null){
  if(tunnelAt(pt.x,pt.z)>.1||roundaboutAt(pt.x,pt.z,10)||!policeSpawnHidden(pt,player,undefined,strict))return false;
  if(opponents.some(o=>o.patrol&&!o.wreck&&dist2(o,pt)<62))return false;
  const rural=!path.highway&&districtAt(pt.x,pt.z).speed>=30;
- const o=makeCop(pt,rural&&(path.id+floor(s/100))%3!==0?4:0),speed=13.5;
+ const o=makeCop(pt,path.highway?2:rural&&(path.id+floor(s/100))%3!==0?4:0),speed=13.5;
  Object.assign(o,{patrol:true,route:path,s:pt.s,travel,pace:19,goal:19,speed,u:speed,vx:sin(pt.a)*speed,vz:-cos(pt.a)*speed,knows:false});
  if(recycle)opponents[opponents.indexOf(recycle)]=o;else opponents.push(o);
  return true
@@ -2096,9 +2257,15 @@ function spawnIncomingSUV(r,v,active){
  }
  return false
 }
+// A car is already braking in front of the player, or about to.
+function frontBusy(r){
+ const b=r.containment?.b;if(elapsedSim<(r.clearFront||0))return false;
+ if(opponents.some(o=>o.runUp&&policeReady(o)&&dist2(o,player)<320))return true;
+ return !!b&&['front','front2'].some(k=>{const c=r.containment.slots[k]?.car;return c&&policeReady(c)&&localAt(b,c.x,c.z).f>-6})
+}
 // Pursuers that already come towards the player use the chance as well.
 function assignHeadOn(r,v,cops){
- const rule=incomingRules(r.wanted);if(!rule||simulationTick%12||v.speed<13)return;
+ const rule=incomingRules(r.wanted);if(!rule||simulationTick%12||v.speed<13||frontBusy(r))return;
  let count=cops.filter(o=>o.incomingAttack).length;if(count>=rule.limit)return;
  const rd=mainRoad(v);if(!rd.r||rd.d>rd.r.width+4)return;
  for(const o of cops){
@@ -2114,6 +2281,7 @@ function updateIncomingSUV(o,v,r,dt){
  const a=o.incomingAttack,rule=incomingRules(r.wanted),d=dist2(o,v);
  if(!a||!rule||elapsedSim-a.started>24||o.wreck){o.incomingAttack=null;return false}
  const q=localAt(o,v.x,v.z);a.closest=min(a.closest,d);
+ if(!a.commit&&d<150&&simulationTick%10===0&&frontBusy(r)){o.incomingAttack=null;return false}
  if(a.closest<17&&(q.f<-3||d>a.closest+12)||a.commit&&elapsedSim-a.commit.at>1.5){o.incomingAttack=null;return false}
  const dx=v.x-o.x,dz=v.z-o.z,closing=max(6,-(dx*(v.vx-o.vx)+dz*(v.vz-o.vz))/max(.1,d)),time=d/closing;
  const engaged=!a.commit&&o.knows&&abs(v.y-o.y)<4&&q.f>0&&(time<1.9||d<62);
@@ -2158,12 +2326,12 @@ function updateRunUp(o,v,dt){
    const n=nearest(o.x,o.z),s=n.r===a.route?n.s:nearestRoadPoint(a.route,o).s,c=a.route.at(s),f={x:sin(c.a)*a.dir,z:-cos(c.a)*a.dir};
    a.gap=(o.x-v.x)*f.x+(o.z-v.z)*f.z;a.pace=v.vx*f.x+v.vz*f.z;a.aim=trafficPoint(a.route,s+a.dir*clamp(o.speed*.72+14,17,74),a.dir)
  }
- if(a.gap<20||a.gap>700||a.pace<14||elapsedSim-a.at>30||o.stuck>1){o.runUp=null;return false}
- const turn=angle(atan2(a.aim.x-o.x,o.z-a.aim.z)-o.a),goal=clamp(a.pace-max(4,(a.gap-20)*.10),24,HIGHWAY_POLICE_SPEED);
+ if(a.gap<30||a.gap>700||a.pace<(o.highwayPolice?14:8)||elapsedSim-a.at>30||o.stuck>1){o.runUp=null;return false}
+ const block=ownBlockAhead(o),aim=block?.near?block:a.aim,turn=angle(atan2(aim.x-o.x,o.z-aim.z)-o.a),goal=policeSpacing(o,clamp(a.pace-max(o.highwayPolice?4:2.5,(a.gap-20)*.10),o.highwayPolice?24:9,min(policeTop(o),block?block.limit:999))).desired;
  o.stuck=o.speed<2?(o.stuck||0)+dt:0;
  drive(o,{gas:o.speed<goal,brake:o.speed>goal+3,steer:clamp(turn*2.4,-1,1),hand:false},dt,weights()[3]);return true
 }
-const highwayUnitCap=level=>[0,0,0,2,2,3,4][clamp(level,0,6)];
+const highwayUnitCap=level=>[0,0,0,0,2,3,4][clamp(level,0,6)];
 function spawnHighwayUnit(r,v,active){
  const known=r.lastSeen,rd=known&&mainRoad(known);
  if(r.wanted<policeClassLevel[HIGHWAY_POLICE]||!rd?.r?.highway||rd.r.slip||rd.r.ground||rd.d>rd.r.width+6)return false;
@@ -2193,11 +2361,17 @@ function reinforcements(){
  const needArmor=r.wanted>=5&&pursuing.filter(o=>o.copClass===5).length<(r.wanted>=6?2:1);
  const needCarrier=r.wanted>=6&&!pursuing.some(o=>o.carrier);
  const needOffroad=r.wanted>=3&&(known.ground!==0||districtAt(known.x,known.z).speed>=30)&&pursuing.filter(o=>o.offroadPolice).length<(r.wanted>=5?3:2);
- const kindFor=p=>needOffroad?6:needCarrier?POLICE_CARRIER:needArmor?5:needHeavy?3:r.wanted>=6?(pursuing.length%3===0?7:1):r.wanted>=5?(pursuing.length%3===0?3:1):r.wanted>=3?1:districtAt(p.x,p.z).speed>=30&&r.wanted<=2?4:0;
+ const highway=!!mainRoad(known).r?.highway;
+ // Levels 1 and 2: local patrol or pickup. Cruisers come on motorways and
+ // expressways at once, elsewhere from level 2, and stay in the mix at 3.
+ const lightKind=p=>r.wanted>=(highway?1:2)&&pursuing.filter(o=>o.copClass===2).length*(highway?1:2)<=pursuing.length?2:districtAt(p.x,p.z).speed>=30?4:0;
+ const kindFor=p=>needOffroad?6:needCarrier?POLICE_CARRIER:needArmor?5:needHeavy?3:r.wanted>=6?(pursuing.length%3===0?7:1):r.wanted>=5?(pursuing.length%3===0?3:1):r.wanted>=3?(r.wanted===3&&pursuing.length%3===2?2:1):lightKind(p);
  const add=(p)=>{const o=makeCop(p,kindFor(p));opponents.push(o);if(o.carrier)note('Radpanzer im Einsatz','langsam, aber sehr schwer',2);if(o.offroadPolice&&r.wanted>=3&&typeof policeRadioEvent==='function')policeRadioEvent('offroadUnit',{unit:o});return o};
  if(pursuing.length>=heatCopCap(r.wanted))return;
  const ram=incomingRules(r.wanted);
- if(ram&&active.filter(o=>o.incomingAttack).length<ram.limit&&elapsedSim-(r.incomingAt??-99)>ram.every&&spawnIncomingSUV(r,v,active))return;
+ // Overdue head-on attack: the cars in front are told to clear the road.
+ if(ram&&v.speed>16&&elapsedSim-(r.incomingAt??r.t)>ram.every*3.2&&frontBusy(r)){r.clearFront=elapsedSim+11;for(const o of active)o.runUp=null}
+ if(ram&&active.filter(o=>o.incomingAttack).length<ram.limit&&elapsedSim-(r.incomingAt??-99)>ram.every&&!frontBusy(r)&&spawnIncomingSUV(r,v,active))return;
  if(spawnHighwayUnit(r,v,active))return;
  const rd=nearest(known.x,known.z,-1,true);
  if(!rd.r)return;
@@ -2205,11 +2379,18 @@ function reinforcements(){
    const travel=j%2?-1:1,s=rd.s+travel*(108+floor(j/2)*39);if(!rd.r.closed&&(s<8||s>rd.r.length-8))continue;const p=rd.r.at(s,-travel*min(2.6,rd.r.width*.44));
    if(dist2(p,known)<76||dist2(p,known)>365||!policeSpawnHidden(p,v,undefined,true))continue;
    if(active.some(o=>dist2(o,p)<20))continue;
-   p.a=angle(p.a+(travel<0?PI:0));
-   add(p);return
+   // Units ahead do not turn round into the player: they drive on in the
+   // same direction, let the player come up and are then already in front.
+   const at=rd.r.at(rd.s),along=sin(known.a)*sin(at.a)+cos(known.a)*cos(at.a),flow=along>=0?1:-1,same=r.wanted>=2&&travel===flow&&v.speed>10&&!active.some(o=>o.incomingAttack)&&active.filter(o=>o.runUp).length<2;
+   // Never set one down as unannounced oncoming traffic for the cars in front.
+   if(!same&&r.wanted>=2&&travel===flow&&v.speed>10)continue;
+   if(same){const lane=trafficPoint(rd.r,s,flow);if(policeSpawnHidden(lane,v,undefined,true)&&!active.some(o=>dist2(o,lane)<20))Object.assign(p,lane)}
+   else p.a=angle(p.a+(travel<0?PI:0));
+   const o=add(p);if(same){const u=clamp(v.speed*.55,8,24);o.speed=o.u=u;o.vx=sin(o.a)*u;o.vz=-cos(o.a)*u;o.runUp={route:rd.r,dir:flow,at:elapsedSim}}
+   return
  }
  for(const route of roads){
-   if(route.ground||route.airport||route.circuit)continue;
+   if(route.ground||route.airport||route.circuit||route===rd.r&&v.speed>10)continue;
    const at=nearestRoadPoint(route,known);
    for(const off of [-185,185,-285,285]){
      const s=at.s+off;if(!route.closed&&(s<8||s>route.length-8))continue;
@@ -2223,7 +2404,7 @@ function reinforcements(){
 function clearWanted(sprayed=false,busted=false){
  const r=race,level=r.wanted,summary=finishPursuit();
  if(level&&typeof policeRadioEvent==='function')policeRadioEvent('end',{sprayed,busted});
- releaseContainment(r,opponents.filter(o=>o.police));r.containmentCalled=0;helicopter=null;r.blockClock=0;r.roadblocks=[];r.wanted=0;r.suspicion=0;r.escapeClock=0;r.held=0;r.seen=false;r.amnesty=15;r.paintProgress=0;r.heatTime=0;r.lastSeen=null;r.searchAge=0;r.incomingAt=-99;
+ releaseContainment(r,opponents.filter(o=>o.police));r.containmentCalled=0;helicopter=null;r.blockClock=0;r.roadblocks=[];r.wanted=0;r.suspicion=0;r.escapeClock=0;r.held=0;r.seen=false;r.amnesty=15;r.paintProgress=0;r.heat=0;r.heatShare={};r.levelTime=0;r.fleeTime=0;r.lastSeen=null;r.searchAge=0;r.incomingAt=-99;r.clearFront=0;
  opponents=opponents.filter(o=>!o.police||o.patrol||o.wreck);
  if(r.index===0){
    const pay=level*180;if(level>0&&!busted){const kit=level>=3&&addRepairKit();profile.credits+=pay;note(sprayed?'Neue Identität':'Polizei abgehängt','+'+money(pay)+' CR'+(kit?' · Notfall-Kit +1':'')+(summary?'\n'+summary:''),summary?5:2.2);saveGame()}
@@ -2346,11 +2527,8 @@ function wantedTick(dt){
  }
  if(!r.wanted)return;
  pursuitTick(dt);updateCops(dt);
- if(r.seen){r.escapeClock=0;r.heatTime+=dt}
- else r.escapeClock+=dt;
- if(r.heatTime>=([0,12,15,17,19,21,25][r.wanted]||17)&&r.wanted<HEAT_MAX){
-   r.wanted++;r.heatTime=0;addBounty(r.wanted*1000,'Fahndungsstufe '+r.wanted);if(r.wanted>=4)reinforcements();note('Fahndungsstufe '+r.wanted,r.wanted===6?'Maximale Fahndung':'Verstärkung · '+(r.lastSeen?.district||zone(v.x,v.z)),1.65)
- }
+ if(r.seen)r.escapeClock=0;else r.escapeClock+=dt;
+ heatTick(dt);
  if(simulationTick%(r.wanted>=6?130:r.wanted>=4?165:300)===0&&r.searchAge<8)reinforcements();
  roadblockTick(dt);
  if(r.escapeClock>searchDuration(r.wanted)&&(r.gap>36||!r.seen&&r.gap>5.5&&concealmentAt(v.x,v.z,v.y))){clearWanted();return}

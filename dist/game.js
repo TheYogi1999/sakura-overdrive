@@ -481,7 +481,7 @@ function updateHUD(){
    const paintNav=$('shopDistance');paintNav.innerHTML=icon('wrench')+'<i style="transform:rotate('+rel+'rad)"></i>';
    paintNav.title=nearestShop.name+' · '+round(dist2(nearestShop,v))+' m';
    paintNav.setAttribute('aria-label',paintNav.title);
-   const progress=state==='paint'?r.paintProgress/2.2:state==='capture'?r.held/4:state==='seen'?0:r.index===4?r.away/6:r.escapeClock/searchDuration(r.wanted);
+   const progress=state==='paint'?r.paintProgress/2.2:state==='capture'?r.held/4:state==='seen'?(r.index===0?heatProgress(r):0):r.index===4?r.away/6:r.escapeClock/searchDuration(r.wanted);
    $('wantedBar').firstElementChild.style.transform='scaleX('+clamp(progress)+')';
    updatePursuitHUD()
  }

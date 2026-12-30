@@ -11,10 +11,10 @@ const car=makeCop(ringway.at(5000,-5.9),HIGHWAY_POLICE);assert(!car.heavyPolice&
 for(let i=0;i<120*20&&!at295;i++){drive(car,{gas:car.speed<83.4,steer:clamp(follow(car,ringway,-5.9)*2.4,-1,1),brake:false},STEP,0);if(!at200&&car.speed*3.6>200)at200=i/120;if(car.speed*3.6>295)at295=i/120}
 assert(at200>3&&at295>7&&at295<16,'accelerates '+at200+' '+at295);assert(car.speed*3.6<305);
 console.log('PASS highway police: 0-200 in '+at200.toFixed(1)+' s, 0-295 in '+at295.toFixed(1)+' s, top speed 300 km/h');
-// Spawn rules: level 3 and motorway only, rolling at traffic speed.
+// Spawn rules: level 4 and motorway only, rolling at traffic speed.
 const cruise=(road,s,lat,v)=>{player=spawn(road.at(s,lat));Object.assign(player,{speed:v,u:v,vx:sin(player.a)*v,vz:-cos(player.a)*v,tune:profile.cars[0]});markSeen(race,player)};
-opponents=[];race.wanted=2;cruise(ringway,3000,-5.9,60);assert(!spawnHighwayUnit(race,player,[]));
-race.wanted=3;const unit=spawnHighwayUnit(race,player,[]);assert(unit&&unit.highwayPolice&&unit.speed<25);assert(spawnHighwayUnit(race,player,[unit]));assert(!spawnHighwayUnit(race,player,[unit,{...unit}]));
+opponents=[];race.wanted=3;cruise(ringway,3000,-5.9,60);assert(!spawnHighwayUnit(race,player,[]));
+race.wanted=4;const unit=spawnHighwayUnit(race,player,[]);assert(unit&&unit.highwayPolice&&unit.speed<25);assert(spawnHighwayUnit(race,player,[unit]));assert(!spawnHighwayUnit(race,player,[unit,{...unit}]));
 cruise(boulevard,145,-2.6,30);assert(!spawnHighwayUnit(race,player,[]));
 // Motorway roadblocks.
 const formations=new Set(),counts=new Set(),mixes=new Set();
