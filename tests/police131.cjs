@@ -38,7 +38,7 @@ assert.equal(plan.form,'rolling');assert(plan.slots.front.s*plan.slots.front2.s<
 // Spare units queue in stable, separate places.
 setup(ringway,3000,-5.9,30,4);for(let i=0;i<8;i++)cop(-9-i*6,i%2?2:-2,30,i%3?1:2);plan=containmentPlan(race,opponents,player,true);const spots=[...plan.reserves.values()];assert(spots.length>=3);for(const a of spots)for(const b of spots)if(a!==b)assert(hypot(a.f-b.f,a.s-b.s)>4.9,'places too close');
 // Colleagues brake for each other instead of shoving.
-setup(ringway,3000,5.9,30,1);opponents=[];const slow=cop(40,0,12,0),quick=cop(0,3,45,0);assert(policeSpacing(quick,45).desired<45);quick.x=slow.x+cos(slow.a)*2.1;quick.z=slow.z+sin(slow.a)*2.1;quick.speed=slow.speed;assert(policeSpacing(quick,12).steer>0,'gives way sideways');
+setup(ringway,3000,5.9,30,1);opponents=[];const slow=cop(40,0,12,0),quick=cop(0,1,45,0);assert(policeSpacing(quick,45).desired<45);quick.x=slow.x+cos(slow.a)*2.1;quick.z=slow.z+sin(slow.a)*2.1;quick.speed=slow.speed;quick.vx=slow.vx;quick.vz=slow.vz;assert(policeSpacing(quick,12).steer>0,'gives way sideways');
 console.log('PASS rolling block, separate places in the queue, spacing between police cars');
 // Own roadblock: slow down in time and use the opening.
 const at=ringway.at(3300),wall=[-8,-3,8].map(l=>{const p=ringway.at(3300,l);p.a+=PI/2;return Object.assign(makeCop(p,1),{roadblock:true,blockAt:elapsedSim})});
