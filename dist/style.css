@@ -867,6 +867,8 @@ body.liveSettings #popup header{
 }
 body.liveSettings #popup h2{font-size:clamp(1.4rem,2.4vw,1.9rem)}
 .settingsPreviewMeta{display:flex;gap:9px;align-items:center;margin:0 0 14px;color:#b7d4d9;font-size:13px}
+.settingsPreviewMeta{position:sticky;top:66px;z-index:1;padding:8px 10px;border-radius:8px;background:#111b26}
+#previewFps{margin-left:auto;font:700 14px/1.2 Inter,sans-serif;font-variant-numeric:tabular-nums;color:#d2dbec}#previewFps.good{color:#7bffb8}#previewFps.mid{color:#ffd67b}#previewFps.low{color:#ffa4a6}
 .previewDot{width:8px;height:8px;border-radius:50%;background:#7fe7ad;box-shadow:0 0 8px #7fe7ad55;flex-shrink:0}
 body.liveSettings .settingsGrid{grid-template-columns:minmax(0,1fr);gap:9px;align-items:start}
 body.liveSettings .settingGroup{grid-column:auto;order:0;border-radius:7px;overflow:hidden}

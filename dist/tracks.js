@@ -12,7 +12,7 @@ function clearTrackMeshes(){
  traces=null;trackBatches=[];trackGpu=null;renderedTrackRevision=-1
 }
 function resetTracks(keep=false){
- clearTrackMeshes();if(!keep){skids=[];trackSerial=0}
+ clearTrackMeshes();if(!keep){skids=[];trackSerial=0;if(typeof pressReset==='function')pressReset()}
  trackStates=new WeakMap();trackPending=skids.slice();trackPruneClock=0;trackSnowLevel=null;trackRevision++;
 }
 function trackHeight(x,z,y){
@@ -54,6 +54,7 @@ function appendTrack(mark){
  mark.serial=++trackSerial;skids.push(mark);trackPending.push(mark);trackRevision++
 }
 function sampleTracks(v,ambient=false){
+ if(typeof pressGrass==='function')pressGrass(v);
  if(!v||v.flip||v.air>0||v.speed<1.6&&!(v.burnout>.12)){if(v&&trackStates.has(v)){trackStates.delete(v);trackRevision++}return}
  const winter=winterWeight(),wetSnow=winter>.52||winter>.10&&biomeWeight(snowBasin,v.x,v.z)>.06,brake=v.brakeForce||(v.braking?.66:0),hand=!!v.handbrake,slide=v.drift||0,slip=v.slip||0;
  const burn=v.burnout>.12,active=brake>.29&&v.speed>5||hand&&v.speed>4||slide>.09||burn;

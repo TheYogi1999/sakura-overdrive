@@ -106,6 +106,69 @@ function meadowStream(eye,radius,limitMs=.7){
  if(meadowBlocks.size>MEADOW_CACHE)for(const [key,b] of meadowBlocks)if(hypot(b.x-eye[0],b.z-eye[2])>radius+40)meadowBlocks.delete(key);
  return true
 }
+// Pressed grass. A 128 m window around the camera with 25 cm cells remembers
+// when and in which direction a wheel went over; the vertex shader lays the
+// blades down and lets them rise again. World tiles outside the window stay in
+// memory until they have recovered, so a trail is still there on the way back.
+const PRESS_CELL=.25,PRESS_TILE=64,PRESS_SIDE=8,PRESS_METRES=PRESS_CELL*PRESS_TILE,PRESS_HOLD=75,PRESS_RISE=105,PRESS_LIFE=PRESS_HOLD+PRESS_RISE+25,PRESS_WRAP=3276.8,PRESS_UNIT=9,PRESS_MAX=600;
+const pressTiles=new Map(),pressLast=new WeakMap();
+let pressTexture=null,pressOwner=null,pressSlots=[],pressPruned=0;
+const pressEmpty=new Uint8Array(PRESS_TILE*PRESS_TILE*4);
+const pressReady=gl=>!!gl.getParameter&&gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS)>0&&gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS)>PRESS_UNIT;
+function pressReset(){for(const t of pressTiles.values())t.data.fill(0),t.dirty=true;pressTiles.clear();pressSlots=pressSlots.map(()=>null)}
+// One wheel from a to b: a capsule of cells, direction in two bytes, time in two.
+function pressLine(ax,az,bx,bz,r,dx,dz,force=1){
+ const now=round((elapsedSim%PRESS_WRAP)*20)%65536,R=clamp(round(dx*force*127+128),1,255),G=clamp(round(dz*force*127+128),1,255),lx=bx-ax,lz=bz-az,ll=lx*lx+lz*lz||1;
+ const i0=floor((min(ax,bx)-r)/PRESS_CELL),i1=floor((max(ax,bx)+r)/PRESS_CELL),j0=floor((min(az,bz)-r)/PRESS_CELL),j1=floor((max(az,bz)+r)/PRESS_CELL);
+ for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
+   const x=(i+.5)*PRESS_CELL,z=(j+.5)*PRESS_CELL,k=clamp(((x-ax)*lx+(z-az)*lz)/ll);
+   if(hypot(x-ax-lx*k,z-az-lz*k)>r)continue;
+   const tx=floor(i/PRESS_TILE),tz=floor(j/PRESS_TILE),key=tx+','+tz;let t=pressTiles.get(key);
+   if(!t){if(pressTiles.size>=PRESS_MAX)pressTiles.delete(pressTiles.keys().next().value);pressTiles.set(key,t={data:new Uint8Array(PRESS_TILE*PRESS_TILE*4)})}
+   const o=((j-tz*PRESS_TILE)*PRESS_TILE+i-tx*PRESS_TILE)*4,d=t.data;
+   // The underbody only brushes the tips; fresh wheel marks stay as they are.
+   if(force<.9&&d[o]+d[o+1]>0&&((now-d[o+2]-d[o+3]*256)&65535)<100&&hypot(d[o]-128,d[o+1]-128)>120)continue;
+   d[o]=R;d[o+1]=G;d[o+2]=now&255;d[o+3]=now>>8;t.last=elapsedSim;t.dirty=true
+ }
+}
+function pressGrass(v){
+ if(!v)return;
+ if(v.flip||v.air>0){pressLast.delete(v);return}
+ let last=pressLast.get(v);
+ if(last&&hypot(last.x-v.x,last.z-v.z)<.16)return;
+ if(last&&hypot(last.x-v.x,last.z-v.z)>9)last=null;
+ const shape=vehicleShape(v.id,v.tune||profile.cars[v.id]||standard(v.id)),sa=sin(v.a),ca=cos(v.a),wheels=[];
+ for(let i=0;i<4;i++){
+   const front=i<2,side=(i%2===0?-1:1)*(front?shape.frontHalf:shape.rearHalf),zoff=(front?-1:1)*v.spec.base*.5,x=v.x+ca*side-sa*zoff,z=v.z+sa*side+ca*zoff,w=surface(x,z)===2?[x,z]:null;
+   wheels.push(w);const p=last?.wheels[i];if(!w||!p)continue;
+   const l=hypot(x-p[0],z-p[1])||1;pressLine(p[0],p[1],x,z,.13*(front?shape.frontTyreScale:shape.rearTyreScale)+.19,(x-p[0])/l,(z-p[1])/l)
+ }
+ if(last&&wheels[2]&&wheels[3]){const l=hypot(v.x-last.x,v.z-last.z)||1;pressLine(last.x,last.z,v.x,v.z,max(.2,shape.rearHalf-.30),(v.x-last.x)/l,(v.z-last.z)/l,.52)}
+ pressLast.set(v,{x:v.x,z:v.z,wheels})
+}
+// Keeps the window centred; only changed tiles are uploaded.
+function pressUpload(eye){
+ const g=gpu.gl;if(!gpu.grassPress)return false;
+ if(!pressTiles.size&&!pressTexture)return false;
+ g.activeTexture(g.TEXTURE0+PRESS_UNIT);
+ if(pressOwner!==gpu||!pressTexture){
+   pressOwner=gpu;pressTexture=g.createTexture();g.bindTexture(g.TEXTURE_2D,pressTexture);const n=PRESS_TILE*PRESS_SIDE;
+   g.texImage2D(g.TEXTURE_2D,0,g.RGBA,n,n,0,g.RGBA,g.UNSIGNED_BYTE,new Uint8Array(n*n*4));
+   for(const k of [g.TEXTURE_MIN_FILTER,g.TEXTURE_MAG_FILTER])g.texParameteri(g.TEXTURE_2D,k,g.NEAREST);
+   for(const k of [g.TEXTURE_WRAP_S,g.TEXTURE_WRAP_T])g.texParameteri(g.TEXTURE_2D,k,g.REPEAT);
+   pressSlots=new Array(PRESS_SIDE*PRESS_SIDE).fill(null)
+ }else g.bindTexture(g.TEXTURE_2D,pressTexture);
+ if(elapsedSim-pressPruned>4||elapsedSim<pressPruned){pressPruned=elapsedSim;for(const [key,t] of pressTiles)if(elapsedSim-t.last>PRESS_LIFE)pressTiles.delete(key)}
+ g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL,false);g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
+ const x0=round(eye[0]/PRESS_METRES)-PRESS_SIDE/2,z0=round(eye[2]/PRESS_METRES)-PRESS_SIDE/2;
+ for(let j=0;j<PRESS_SIDE;j++)for(let i=0;i<PRESS_SIDE;i++){
+   const tx=x0+i,tz=z0+j,u=((tx%PRESS_SIDE)+PRESS_SIDE)%PRESS_SIDE,v=((tz%PRESS_SIDE)+PRESS_SIDE)%PRESS_SIDE,s=v*PRESS_SIDE+u,t=pressTiles.get(tx+','+tz)||null;
+   if(pressSlots[s]===t&&!t?.dirty)continue;
+   g.texSubImage2D(g.TEXTURE_2D,0,u*PRESS_TILE,v*PRESS_TILE,PRESS_TILE,PRESS_TILE,g.RGBA,g.UNSIGNED_BYTE,t?t.data:pressEmpty);
+   pressSlots[s]=t;if(t)t.dirty=false
+ }
+ g.activeTexture(g.TEXTURE0);return true
+}
 function meadowActive(){return !!(gpu&&!gpu.fallback&&gpu.programs?.meadow&&gpu.inst&&gfxLevel('plantLevel')>0)}
 function drawMeadow(){
  meadowDrawn=0;if(!meadowActive()||!gpu.cam||!gpu.sceneUniforms)return;
@@ -142,6 +205,9 @@ uniform mat4 uModel,uVP,uLight;
 uniform vec3 uEye,uCar;
 uniform float uTime;
 uniform vec4 uMeadow,uState;
+#ifdef GRASS_PRESS
+uniform sampler2D uPress;uniform float uPressTime;
+#endif
 varying highp vec3 vWorld,vMaterial,vLight;
 varying mediump vec3 vCol;
 varying highp vec3 vNormal,vPanel,vPanelNormal;
@@ -165,10 +231,24 @@ void main(){
  float sway=tip*tip*uMeadow.z*(.045+.19*gust+.028*flutter);
  bend+=vec2(.82,.57)*sway*y*1.5;y*=1.-sway*sway*.4;
  // Tyres and bodywork press the plants down.
+ float pressedDown=0.;vec3 tone=vec3(1.);
  vec2 car=at-uCar.xz;float press=(1.-smoothstep(1.05,1.95,length(car)))*step(abs(uCar.y-aInstance.y),1.8);
  y*=1.-.82*press;bend+=normalize(car+vec2(.001))*press*.16*tip;
+#ifdef GRASS_PRESS
+ if(uPressTime>.5&&d<55.){
+   // Every blade keeps its own pace, so a trail closes unevenly.
+   vec4 t=texture2D(uPress,(at+(vec2(fract(aMat.z*17.3),fract(aMat.z*31.7))-.5)*.14)/128.);
+   if(t.r+t.g>0.){
+     float age=mod(uPressTime-1.-floor(t.b*255.+.5)*.05-floor(t.a*255.+.5)*12.8+3276.8,3276.8);
+     float lay=(1.-smoothstep(75.,180.,age+(fract(aMat.z*9.7+hash)-.5)*45.))*(.86+.14*fract(aMat.z*5.3));
+     vec2 way=(t.rg*255.-128.)/127.;
+     lay*=min(1.,length(way));way=normalize(way+vec2(-way.y,way.x)*(fract(aMat.z*23.1)-.5)*.9+vec2(.0001));
+     bend=mix(bend,bend*.6+way*y*.92,lay);y=mix(y,.018+y*.07,lay);pressedDown=lay;tone=mix(vec3(1.),vec3(.52,.50,.34),lay);
+   }
+ }
+#endif
  vec3 p=vec3(at.x+bend.x,aInstance.y+gx*root.x+gz*root.y+y,at.y+bend.y);
- vCol=aColor;vMaterial=vec3(aMat.x,tip,fract(aMat.z*13.7+hash));vWorld=p;
+ vCol=aColor*tone;vMaterial=vec3(aMat.x,tip*(1.-.55*pressedDown),fract(aMat.z*13.7+hash));vWorld=p;
  vNormal=normalize(vec3(-gx+bend.x*1.6,1.,-gz+bend.y*1.6));vPanel=vec3(at,y);vPanelNormal=vNormal;
  vLight=(uLight*vec4(p,1.)).xyz*.5+.5;
  gl_Position=keep*(1.-press*.0)>.0?uVP*uModel*vec4(p,1.):vec4(2.,2.,2.,1.);

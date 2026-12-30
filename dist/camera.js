@@ -93,7 +93,7 @@ function exportPhoto(){
  photoCapture=false;
  try{
    let canvas=typeof gpuPostState!=='undefined'&&gpuPostState&&!gpuPostState.canvas.hidden?gpuPostState.canvas:$('world');
-   if(profile.visualFilter){const copy=document.createElement('canvas');copy.width=canvas.width;copy.height=canvas.height;const ctx=copy.getContext('2d');ctx.filter=visualFilterCSS[profile.visualFilter]||'none';ctx.drawImage(canvas,0,0);canvas=copy}
+   if(profile.visualFilter&&!filmLookActive()){const copy=document.createElement('canvas');copy.width=canvas.width;copy.height=canvas.height;const ctx=copy.getContext('2d');ctx.filter=visualFilterCSS[profile.visualFilter]||'none';ctx.drawImage(canvas,0,0);canvas=copy}
    canvas.toBlob(blob=>{if(!blob){tip('Foto konnte nicht gespeichert werden.');return}const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Sakura-Overdrive-'+Date.now()+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);tip('Foto gespeichert')},'image/png');
  }catch{tip('Foto konnte nicht gespeichert werden.')}
 }

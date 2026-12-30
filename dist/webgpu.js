@@ -62,7 +62,7 @@ function gpuPostSettings(hdr){
 }
 function hdrDisplay(){return typeof matchMedia==='function'&&(hdrMediaQuery??=matchMedia('(dynamic-range: high)')).matches}
 function hdrOutputAllowed(){return typeof matchMedia!=='function'||hdrDisplay()}
-function hdrStatus(){return profile.hdr?(gpuPostState?.hdr?(gpuPostState.frameActive===false?(gpuPostState.suppressReason==='display'?'SDR · HDR-Display fehlt':'HDR · Lastpause'):hdrDisplay()?'Aktiv':'Canvas aktiv · Display prüfen'):'Startet …'):'Aus'}
+function hdrStatus(){return profile.hdr?(gpuPostState?.hdr?(gpuPostState.frameActive===false?(gpuPostState.suppressReason==='display'?'SDR · HDR-Display fehlt':'HDR · Gerät antwortet nicht'):hdrDisplay()?'Aktiv':'Canvas aktiv · Display prüfen'):'Startet …'):'Aus'}
 async function configureHDR(context,device){
  let configured=null,error=null,scoped=false;
  try{
@@ -110,8 +110,9 @@ async function setWebGPU(on){
  finally{if(ticket===gpuPostTicket&&typeof dialogs!=='undefined'&&dialogs.at(-1)==='settings')settingsPanel()}
 }
 // The hybrid path has a cross-API image copy and can be slower than native
-// WebGL. Bound outstanding work; overload falls back to WebGL with at most
-// two automatic returns instead of cycling visibly between the two renderers every 750 ms.
+// WebGL. Under load the game waits for the graphics card instead of changing
+// the output: HDR and WebGPU stay on until the player switches them off.
+const GPU_POST_QUEUE=3,GPU_POST_DEAD_MS=5000;
 const gpuPostNote=text=>{if(typeof gfxNote==='function')gfxNote('WebGPU',text,true)};
 function webgpuFrameActive(){const s=gpuPostState;return !!(s&&profile.webgpu&&s.frameActive!==false&&!gpu?.fallback)}
 function prepareWebGPUFrame(time){
@@ -120,28 +121,27 @@ function prepareWebGPUFrame(time){
  if(!s.suppressed&&s.hdr&&!hdrOutputAllowed()){
    s.suppressed=true;s.suppressReason='display';s.restMs=0;gpuPostNote('HDR-Display meldet sich ab');tip('HDR-Display nicht mehr aktiv · Stabiles SDR.')
  }
- // A single hitch holds the presented image for a moment. The output changes
- // only after .45 s without progress or when most frames of about 2 s wait.
- s.skipFrame=s.pending>=2;
+ // Too many pictures on the way: this one is left out completely.
+ s.skipFrame=s.pending>=GPU_POST_QUEUE;
  s.stallMs=s.skipFrame?s.stallMs+step:0;
- s.skipShare+=((s.skipFrame?1:0)-s.skipShare)*(1-Math.exp(-step/2000));
- if(!s.suppressed&&(s.stallMs>=450||s.skipShare>.6)){
-   s.overloads++;s.suppressed=true;s.suppressReason='load';s.restMs=0;
-   gpuPostNote('Lastpause '+s.overloads+(s.hdr?' · HDR aus':'')+' · '+(s.stallMs>=450?'Stillstand '+Math.round(s.stallMs)+' ms':'zu viele wartende Bilder'));
-   tip(s.overloads>2?'WebGPU-Lastpause · WebGL bis zum erneuten Aktivieren.':'WebGPU-Lastpause · kommt von selbst zurück.')
+ // No picture finished for five seconds: the device no longer answers. This
+ // is the only switch caused by load, and it happens once.
+ if(!s.suppressed&&s.stallMs>=GPU_POST_DEAD_MS){
+   s.overloads++;s.suppressed=true;s.suppressReason='load';
+   gpuPostNote('antwortet nicht mehr'+(s.hdr?' · HDR aus':'')+' · bleibt aus bis zum erneuten Einschalten');tip('WebGPU antwortet nicht mehr · WebGL übernimmt.')
  }
- // Bounded return: twice after overload, and whenever the HDR display is back.
- if(s.suppressed){
-   const ready=!s.skipFrame&&(s.suppressReason==='display'?hdrOutputAllowed():s.overloads<=2);
-   s.restMs=ready?s.restMs+step:0;
-   if(ready&&s.restMs>=(s.suppressReason==='display'?1500:s.overloads===1?15000:60000)){s.suppressed=false;s.suppressReason='';s.stallMs=s.skipShare=0;gpuPostNote('wieder aktiv'+(s.hdr?' · HDR an':''))}
+ if(s.suppressed&&s.suppressReason==='display'){
+   s.restMs=hdrOutputAllowed()?s.restMs+step:0;
+   if(s.restMs>=1500){s.suppressed=false;s.suppressReason='';s.stallMs=0;gpuPostNote('wieder aktiv'+(s.hdr?' · HDR an':''))}
  }
- s.frameActive=!s.suppressed;
+ s.frameActive=!s.suppressed&&!(typeof graphicsTrial!=='undefined'&&graphicsTrial?.noGpuPost);
  if(!s.frameActive)s.canvas.hidden=true
 }
+// True while the graphics card still works on earlier pictures.
+function webgpuMustWait(){const s=gpuPostState;return !!(s&&s.skipFrame&&webgpuFrameActive())}
 function presentWebGPU(){
  const s=gpuPostState;
- if(!s||!webgpuFrameActive()||s.skipFrame||s.pending>=2)return;
+ if(!s||!webgpuFrameActive()||s.pending>=GPU_POST_QUEUE)return;
  const source=$('world'),w=source.width,h=source.height;if(!w||!h)return;
  try{
    if(!s.texture||s.w!==w||s.h!==h){

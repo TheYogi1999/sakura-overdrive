@@ -227,10 +227,20 @@ for(const type of ['pointerup','pointercancel','lostpointercapture'])steeringPad
  $('steerKnob').style.transform='translate(-50%,-50%)';steeringPad.classList.remove('held')
 });
 steeringPad.addEventListener('contextmenu',e=>e.preventDefault());
-const visualFilterOptions=['Aus','Film Warm','Kühles Blau','Neon Tokio','Vintage','Schwarzweiß','Kontrast'];
-const visualFilterCSS=['none','sepia(.18) saturate(1.16) contrast(1.06)','sepia(.07) hue-rotate(13deg) saturate(.79) contrast(1.08)','saturate(1.38) contrast(1.13) hue-rotate(-8deg)','sepia(.36) saturate(.67) contrast(.93) brightness(1.06)','grayscale(1) contrast(1.13)','contrast(1.23) saturate(1.09)'];
+const visualFilterOptions=['Aus','Film Warm','Kühles Blau','Neon Tokio','Vintage','Schwarzweiß','Kontrast','Asphaltgold · Tag und Nacht','Herbstgold','Kalte Stadtnacht'];
+const visualFilterCSS=['none','sepia(.18) saturate(1.16) contrast(1.06)','sepia(.07) hue-rotate(13deg) saturate(.79) contrast(1.08)','saturate(1.38) contrast(1.13) hue-rotate(-8deg)','sepia(.36) saturate(.67) contrast(.93) brightness(1.06)','grayscale(1) contrast(1.13)','contrast(1.23) saturate(1.09)','sepia(.55) saturate(1.25) contrast(1.18) brightness(.93)','sepia(.62) saturate(1.35) contrast(1.18) brightness(.93)','saturate(.62) contrast(1.24) brightness(.90) hue-rotate(6deg)'];
+// The last three are graded in the 3D picture itself; the CSS version is only
+// for devices where that pass is missing.
+const FILM_LOOKS=7;
+const filmLookActive=()=>(profile.visualFilter||0)>=FILM_LOOKS&&!!gpu&&!gpu.fallback&&!gpu.aaUnavailable&&!graphicsSafety;
+function filmLookValues(night,garage,tunnel=0){
+ const k=profile.visualFilter||0;if(k<FILM_LOOKS||!filmLookActive())return [0,0,0,0];
+ const dark=k===9?1:k===8?0:garage?0:clamp(night*1.15),gold=k===9?0:1-dark;
+ // Colours in the garage stay close to the real paint.
+ const s=garage?.38:1;return [gold*s,dark*s,gold*(garage?0:.34)*(1-clamp(tunnel)),garage?.16:.44]
+}
 function applyVisualFilter(){
- const filter=visualFilterCSS[profile.visualFilter||0]||'none';
+ const filter=filmLookActive()?'none':visualFilterCSS[profile.visualFilter||0]||'none';
  for(const id of ['world','gpuPost']){const c=$(id);if(c)c.style.filter=filter}
 }
 // Losses that happen while playing count; three of them keep the protection on.
@@ -494,10 +504,18 @@ function updateHUD(){
  if(!highRefresh()||wall-(lastMapUpdate||0)>.085){renderMap(mini);lastMapUpdate=wall}
 }
 let settingsPreviewAt=-1;
+// Frame rate shown in the settings while the preview runs at full speed.
+const previewRate={text:'– FPS',level:'',frames:0,since:0};
+function samplePreviewRate(time){
+ const p=previewRate;if(!p.since){p.since=time;p.frames=0;return}p.frames++;const span=time-p.since;if(span<500)return;
+ const fps=round(1000*p.frames/span);p.text=fps+' FPS · '+(span/p.frames).toFixed(1)+' ms';p.level=fps>=refreshHint*.87?'good':fps>=refreshHint*.60?'mid':'low';p.since=time;p.frames=0;
+ const out=$('previewFps');if(out){out.textContent=p.text;out.className=p.level}
+}
+const held={dt:0,fx:0,real:0};
 function frame(time){
  frameId=requestAnimationFrame(frame);
  if(typeof policeRadioFrame==='function')policeRadioFrame();
- if(document.hidden){if(gameBenchmark)gameBenchmark.last=null;return}
+ if(document.hidden){if(gameBenchmark)gameBenchmark.last=null;prevFrame=0;return}
  if(gameBenchmark&&(!menuBox.hidden||!['drive','count','garage'].includes(stage)))gameBenchmark.last=null;
  const realDt=prevFrame?(time-prevFrame)/1000:0;let dt=clamp(realDt,0,.105);prevFrame=time;
  if(stage!=='photo')wall+=dt;
@@ -508,7 +526,7 @@ function frame(time){
  if(rendering)return;
  const input=readInput(),live=liveSettingsActive();
  if(live&&!gpu){withRenderer(()=>{forceTiles=true;settingsPreviewAt=-1});return}
- if(!live)settingsPreviewAt=-1;
+ if(!live){settingsPreviewAt=-1;previewRate.since=0}
  const fps=$('fpsHud');fps.hidden=profile.fps===false||!(isPlaying()||stage==='garage');
  const timings=$('gpuTimingHud');timings.hidden=!(profile.gpuTiming===true&&(isPlaying()||stage==='garage')&&menuBox.hidden);
  if(!timings.hidden&&(time-(timingsAt||0)>250||!timings.textContent)){timingsAt=time;timings.textContent=gpu?.gpuTimingText?.()||'GPU-Profil · WebGL benötigt'}
@@ -533,7 +551,7 @@ function frame(time){
    if(stage==='drive')effectsDt=dt*timeScale
  }
  if(!live&&(!menuBox.hidden||stage==='paused'||stage==='result'))return;
- if(live){if(settingsPreviewAt>=0&&time-settingsPreviewAt<15.8)return;settingsPreviewAt=time}
+ if(live)settingsPreviewAt=time;
  if(!live&&(stage==='events'||stage==='home')){
    if(time-lastUi<32)return;
    let step=clamp((time-lastUi)/1000,0,.09);lastUi=time;brush.clearRect(0,0,width,heightPx);
@@ -542,6 +560,11 @@ function frame(time){
  }
  if(!gpu)return;
  if(typeof prepareWebGPUFrame==='function')prepareWebGPUFrame(time);
+ if(typeof webgpuMustWait==='function'&&webgpuMustWait()){
+   // Driving goes on, only this picture is skipped; its time is handed on.
+   held.dt+=dt;held.fx+=effectsDt;held.real+=realDt;if(!fps.hidden&&fpsFrames>0)fpsFrames--;return
+ }
+ dt=min(.105,dt+held.dt);effectsDt=min(.105,effectsDt+held.fx);const pictureDt=realDt+held.real;held.dt=held.fx=held.real=0;
  const shop=stage==='garage',restorePhotoCondition=stage==='photo'?applyPhotoCondition(player):null;
  const restorePose=!gpu.fallback&&isPlaying()?smoothRenderPose(player,accumulator/STEP):null;
  try{
@@ -549,12 +572,13 @@ function frame(time){
    if(gpu.fallback){gpu.render(live?0:dt,live?{}:input,shop);if(stage==='photo'||live){brush.clearRect(0,0,width,heightPx)}}
    else {let cam=render3D(live?0:dt,live?{}:input,stage==='drive'?effectsDt:dt);if(stage==='photo'||live){brush.clearRect(0,0,width,heightPx)}else if(!highRefresh()||overlayAt<0||wall-overlayAt>=1/60-.001){overlays(cam,dt,shop);overlayAt=wall}}
    if(typeof presentWebGPU==='function')presentWebGPU();
+   if(live)samplePreviewRate(time);
    // Only start saved WebGPU/HDR effects after stable WebGL frames, not during initialization.
    if(!gpu.fallback&&!graphicsSafety&&profile.webgpu&&!webGPUAutoTried&&++webGPUWarmup>=30){webGPUAutoTried=true;if(typeof setWebGPU==='function'&&(typeof gpuPostState==='undefined'||!gpuPostState))setWebGPU(true)}
    if(stage==='photo'&&photoCapture)exportPhoto();
    if(!live&&shop&&time-lastUi>80){lastUi=time;audioMix(input)}
    const spent=clockMs()-submitted;if(spent>=0)submitMs=submitMs*.88+spent*.12;sampleGameBenchmark(time,spent);
-   const measured=!live&&menuBox.hidden&&(isPlaying()||shop);relieveGraphicsSafety(measured?dt:0);if(typeof gfxFrame==='function')gfxFrame(realDt,spent,measured)
+   const measured=!live&&menuBox.hidden&&(isPlaying()||shop);relieveGraphicsSafety(measured?dt:0);if(typeof gfxFrame==='function')gfxFrame(pictureDt,spent,measured)
  }catch(e){
    if(!gpu.fallback){const lost=gpu.gl?.isContextLost?.();if(!lost)console.warn('3D',e);gfxNote('Fehler','3D-Bild'+(lost?' (Kontext verloren)':'')+': '+(e?.message||e)+' · '+String(e?.stack||'').split('\n').slice(1,4).map(s=>s.trim().replace(/https?:\S*\//g,'')).join(' < '),true);useFallback(lost?$('world'):null);tip('Kompatibilitätsmodus aktiv.')}
    else {console.error(e);home();tip('Die Strecke konnte nicht angezeigt werden.')}

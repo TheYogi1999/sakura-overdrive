@@ -1684,7 +1684,7 @@ try {
   profile.repairKits=clamp(round(Number(profile.repairKits??1)||0),0,REPAIR_KIT_MAX);
   profile.normalDetail=clamp(round(Number(profile.normalDetail??1)||0),0,3);profile.sharpen=clamp(round(Number(profile.sharpen??1)||0),0,2);profile.autoExposure=profile.autoExposure!==false;profile.headlightShadows=profile.headlightShadows!==false;profile.headlightTerrainShadows=false;profile.farShadows=profile.farShadows!==false;profile.gpuTiming=profile.gpuTiming===true;
   profile.textureFilter=clamp(round(Number(profile.textureFilter)||0),0,6);
-  profile.visualFilter=clamp(round(Number(profile.visualFilter)||0),0,6);
+  profile.visualFilter=clamp(round(Number(profile.visualFilter)||0),0,9);
   profile.postExposure=clamp(round(Number(profile.postExposure)||0),-2,2);
   profile.autoSeason=profile.autoSeason!==false;profile.autoClock=profile.autoClock!==false;
   profile.fixedHour=wrap(Number.isFinite(Number(profile.fixedHour))?Number(profile.fixedHour):16.8,24);profile.fixedSeason=wrap(round(Number(profile.fixedSeason)||0),4);

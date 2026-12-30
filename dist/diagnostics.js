@@ -24,8 +24,10 @@ function gfxState(){
  const c=$('world');
  return 'Skala '+round(renderScale*100)+' % · Stufe '+effectiveBudget()+(graphicsSafety?' · SCHUTZMODUS':'')+(gpu?.fallback?' · 2D-ERSATZ':'')+(profile.webgpu?' · WebGPU '+(typeof gpuPostState==='undefined'||!gpuPostState?'inaktiv':gpuPostState.suppressed?'PAUSIERT':gpuPostState.hdr?'HDR':'SDR'):'')+' · '+(c?.width||0)+'×'+(c?.height||0)+(gpu?.sceneSize&&!gpu.fallback&&gpu.sceneSize()[1]<(c?.height||0)?' aus '+gpu.sceneSize().join('×'):'')
 }
+let gfxWasHidden=false;
 function gfxFrame(dt,cpu,active){
- if(!active||!(dt>0)||dt>5)return;
+ if(active&&dt>5&&!gfxWasHidden)gfxLog('Stillstand',dt.toFixed(1)+' s ohne Bild · '+stage,true);
+ gfxWasHidden=false;if(!active||!(dt>0)||dt>5)return;
  const ms=dt*1000;gfxFrames.push(ms);gfxCpu.push(max(0,cpu||0));gfxElapsed+=dt;
  if(ms>180&&wall-gfxLongAt>5){gfxLongAt=wall;gfxLog('Ruckler',round(ms)+' ms · CPU '+round(cpu||0)+' ms · '+stage)}
  if(gfxElapsed<10)return;
@@ -46,7 +48,7 @@ function gfxHeader(){
   'Browser: '+(n.userAgent||'?'),
   'Bildschirm: '+innerWidth+'×'+innerHeight+' · Pixeldichte '+(devicePixelRatio||1)+' · Takt '+(measuredCadence||'?')+' Hz · Touch-Gerät '+(mobilePerf?'ja':'nein')+' · Kerne '+(n.hardwareConcurrency||'?')+' · RAM '+(n.deviceMemory||'?')+' GB',
   'GPU: '+gfxGpuName(),
-  'Einstellung: '+['Schnell','Ausgewogen','Hoch','Ultra'][p.quality]+' · Automatik '+AUTO_QUALITY[p.autoQuality??0]+' · Auflösung '+['dynamisch','720p','900p','1080p','1440p','2160p'][p.resolution||0]+' · 120-FPS '+o('fast120')+' · Turbo '+(p.turbo120?'an':'aus')+' · AA '+(p.antialias??1)+' · Schatten '+gfxLevel('shadowLevel')+' · Spiegelung '+(p.reflections===false?0:gfxLevel('reflectLevel'))+' · Pflanzen '+gfxLevel('plantLevel')+' · Raytracing '+(p.rayTracing?'an':'aus')+' · WebGPU '+(p.webgpu?'an':'aus')+' · HDR '+(p.hdr?'an':'aus'),
+  'Einstellung: '+['Schnell','Ausgewogen','Hoch','Ultra'][p.quality]+' · Automatik '+AUTO_QUALITY[p.autoQuality??0]+' · Auflösung '+['dynamisch','720p','900p','1080p','1440p','2160p'][p.resolution||0]+' · 120-FPS '+o('fast120')+' · Turbo '+(p.turbo120?'an':'aus')+' · AA '+(p.antialias??1)+' · Schatten '+gfxLevel('shadowLevel')+' · Spiegelung '+(p.reflections===false?0:gfxLevel('reflectLevel'))+' · Pflanzen '+gfxLevel('plantLevel')+' · Filter '+(p.visualFilter||0)+' · Raytracing '+(p.rayTracing?'an':'aus')+' · WebGPU '+(p.webgpu?'an':'aus')+' · HDR '+(p.hdr?'an':'aus'),
   'Jetzt: '+gfxState()]
 }
 // Plain statement of what the log shows; the first match is the likely cause.
@@ -59,7 +61,8 @@ function gfxFindings(){
  if(graphicsSafety)out.push('Der Schutzmodus ist gerade aktiv');
  if(down)out.push(down+'× automatisch heruntergestuft, '+up+'× wieder hoch');
  if(useless)out.push(useless+'× half das Herunterstufen nicht, die Grenze liegt nicht bei der Grafikkarte');
- const paused=count('WebGPU',/Lastpause|meldet sich ab|abgeschaltet/);if(paused)out.push(paused+'× wurde der HDR- und WebGPU-Bildpass pausiert');
+ const still=count('Stillstand',/./);if(still)out.push(still+'× stand das Bild länger als 5 Sekunden');
+ const paused=count('WebGPU',/Lastpause|antwortet nicht|meldet sich ab|abgeschaltet/);if(paused)out.push(paused+'× wurde der HDR- und WebGPU-Bildpass pausiert');
  if(memory)out.push(memory+'× Gelände wegen Speichergrenze reduziert');
  if(long)out.push(long+'× ein langer Ruckler');
  return out
@@ -91,5 +94,5 @@ function initDiagnostics(){
  addEventListener('error',e=>gfxLog('Fehler',(e.message||'?')+' @ '+String(e.filename||'').split('/').pop()+':'+(e.lineno||0),true));
  addEventListener('unhandledrejection',e=>gfxLog('Fehler','Promise: '+(e.reason?.message||e.reason||'?'),true));
  addEventListener('pagehide',gfxCleanExit);
- document.addEventListener('visibilitychange',()=>{gfxLog('Seite',document.hidden?'im Hintergrund':'wieder sichtbar');if(document.hidden)gfxCleanExit()})
+ document.addEventListener('visibilitychange',()=>{gfxWasHidden=true;gfxLog('Seite',document.hidden?'im Hintergrund':'wieder sichtbar');if(document.hidden)gfxCleanExit()})
 }
