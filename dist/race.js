@@ -801,7 +801,7 @@ function moveWrecks(dt){
  }
  if(simulationTick%120===0)cleanupWrecks();
 }
-const PLAYER_FIRMNESS=1.35,POLICE_FIRMNESS=1.7,PLAYER_POLICE_DAMAGE=.72;
+const PLAYER_FIRMNESS=1.35,POLICE_FIRMNESS=2.4,PLAYER_POLICE_DAMAGE=.72;
 // A single mass-weighted body contact per pair per step. Overlapping
 // capsule samples are gathered before applying an impulse, preventing
 // four separate pushes or double damage from the same physical collision.
