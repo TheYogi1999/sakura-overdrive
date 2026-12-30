@@ -2773,7 +2773,7 @@ function stopLandscapeWorker(){
 function startLandscapeWorker(){
  if(landscapeWorker||landscapeWorkerDisabled||typeof Worker==='undefined')return;
  try{
-   const worker=new Worker('terrain-worker.js?v=125');
+   const worker=new Worker('terrain-worker.js?v=126');
    landscapeWorker=worker;landscapeWorkerStart=typeof performance!=='undefined'?performance.now():0;
    const failed=()=>{
      if(landscapeWorker!==worker)return;
@@ -2954,7 +2954,7 @@ function drawTerrain(shadow,shadowView=null){
  const budget=effectiveBudget(),cam=gpu.cam,eye=cam?.eye||[player.x,player.y,player.z],dir=cam?norm(vsub(cam.target,eye)):[0,0,-1];
  const tall=budget>=3?47:budget===2?65:budget===1?87:profile.quality===0?73:profile.quality===1?116:profile.quality===3?194:162;
  const short=budget>=3?23:budget===2?39:budget===1?59:profile.quality===0?45:profile.quality===1?88:profile.quality===3?166:143;
- const far=shadow==='far';
+ const far=shadow==='far',plants=!shadow&&typeof meadowActive==='function'&&meadowActive()?meadowRadius[gfxLevel('plantLevel')]:0;
  const planes=shadow?null:frustumPlanes(gpu.vp);
  if(!shadow){landscapeCullCount=0;for(const list of treeDrawGroups)list.length=0}
  const visible=m=>{const off=outsideFrustum(m?.bounds,planes);if(off)landscapeCullCount++;return !off};
@@ -2979,7 +2979,7 @@ function drawTerrain(shadow,shadowView=null){
        const dx=c.x-eye[0],dz=c.z-eye[2],d=hypot(dx,dz),forward=dx*dir[0]+dz*dir[2];
        if(d>tall+33||d>40&&forward<d*.20-28)continue;
        drawVisible(c.flora);
-       if(d<short+29)drawVisible(c.meadow)
+       if(d<short+29&&!(plants&&d<plants-26))drawVisible(c.meadow)
      }
    }
    if(shadow){gpu.draw(tile.geom);drawBreakables(tile)}else{drawVisible(tile.geom);drawBreakables(tile,visible)}

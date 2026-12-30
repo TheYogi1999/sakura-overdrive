@@ -240,6 +240,7 @@ function render3D(dt,input,effectsDt=dt){
    }else {
      drawTerrain(shadow);
      if(!shadow){
+       if(typeof drawMeadow==='function')drawMeadow();
        streetLightPass();
        drawMarks();
        if(profile.line!==false&&race?.targets?.length)drawRacingLine(hero);

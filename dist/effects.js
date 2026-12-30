@@ -4,7 +4,7 @@ let width=0,heightPx=0,ratio=1,debris=[],glints=[],crashFragments=[],roadsidePie
 let waterDrops=[],waterRemainder=0,waterDropMesh=null,waterDropGPU=null;
 let tyreDustPrev=null,tyreDustSide=0;
 let exhaustFlashes=[],exhaustHistory=new WeakMap(),headlightDust=[],dustRandom=rng(71289);
-let renderScale=1,refreshHint=60,perfElapsed=0,perfFrames=0,perfSlow=0,perfStable=0;
+let sceneHeight=0,renderScale=1,refreshHint=60,perfElapsed=0,perfFrames=0,perfSlow=0,perfStable=0;
 let idleCadence=[],idleCadenceTick=0,measuredCadence=0,lastProbeFps=0,perfProbe=null,submitMs=0,overlayAt=-1;
 const highRefresh=()=>profile.fast120!==false;
 const clockMs=()=>typeof performance!=='undefined'?performance.now():0;
@@ -60,7 +60,7 @@ function tuneFrameRate(dt,active){
  }
  if(graphicsSafety||!highRefresh()||gpu?.fallback){perfElapsed=perfFrames=perfSlow=perfStable=0;return}
  const goal=refreshHint,ideal=1/goal;
- const mode=profile.turbo120?2:profile.autoQuality??1;
+ const mode=profile.turbo120?2:profile.autoQuality??0;
  if(!mode){perfElapsed=perfFrames=perfSlow=0;return}
  perfElapsed+=dt;perfFrames++;if(dt>(mode===1?1/min(60,goal):ideal)*1.17)perfSlow++;
  if(perfElapsed<.96)return;
@@ -159,7 +159,13 @@ function resizeGame(){
  let pixels=profile.turbo120&&highRefresh()?(mobilePerf?480000:730000):(highRefresh()?(mobilePerf?[520000,900000,1650000,2450000]:[720000,1250000,2450000,4200000]):[925000,2090000,3900000,6100000])[profile.quality];
  let worldDpr=min(dpr,sqrt(pixels/(w*h)))*(highRefresh()?renderScale:1);
  const fixed=[0,720,900,1080,1440,2160][profile.resolution||0];
- if(fixed)worldDpr=min(fixed/h,4096/w,4096/h);
+ sceneHeight=0;
+ if(fixed){
+   // Below the screen resolution only the scene is smaller. The picture is
+   // scaled up edge by edge to the full screen in the last pass.
+   const screenDpr=min(devicePixelRatio||1,4096/w,4096/h);worldDpr=min(fixed/h,4096/w,4096/h);
+   if(!mobilePerf&&!graphicsSafety&&worldDpr<screenDpr*.97){sceneHeight=fixed;worldDpr=screenDpr}
+ }
  if(graphicsSafety){worldDpr=min(worldDpr,1280/w,720/h);fxDpr=min(fxDpr,1)}
  const canvas=$('world');
  const cw=max(1,round(w*worldDpr)),ch=max(1,round(h*worldDpr));
@@ -1612,7 +1618,7 @@ function requestEngineBank(family){
  const ctx=soundCtx,record={buffer:null,failed:false};engineBankCache.set(family,record);
  // Single asset request per selected family; failures keep the proven old
  // sound for this session and do not trigger a request on every audio frame.
- record.promise=Promise.resolve().then(()=>fetch('assets/engine-banks/'+family+'.wav?v=125')).then(res=>{
+ record.promise=Promise.resolve().then(()=>fetch('assets/engine-banks/'+family+'.wav?v=126')).then(res=>{
    if(!res.ok)throw Error('Engine bank unavailable');return res.arrayBuffer()
  }).then(bytes=>ctx.decodeAudioData(bytes)).then(buffer=>{
    if(!buffer||!Number.isFinite(buffer.duration)||buffer.duration+.001<playerEngineBanks[family][3]/engineBankRate)throw Error('Engine bank incomplete');

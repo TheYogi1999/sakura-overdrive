@@ -382,6 +382,7 @@ uniform highp vec3 uHeadEyeA,uHeadEyeB;
 uniform highp float uHeadMode,uVehicleHeadReceive;
 uniform highp vec4 uDamageZones;
 uniform highp float uDamage,uBudget,uTime,uShadow,uBrake,uVehicle,uGhost,uLivery,uFinish,uAccentFinish,uTrimFinish,uReflect,uSiren,uRoadOn,uRoadPass,uHDRScene,uTraceMask;
+uniform highp vec4 uSoftNear,uSoftVehicle,uSoftFar;
 uniform sampler2D uNoise,uMap,uSigns,uRoadMirror,uSurface,uPhotoAtlas,uFreePaint;
 uniform highp vec4 uPaintSize,uBrushPreview,uWindowColor,uBrushStyle,uBrushColor;uniform float uFreePaintOn;
 uniform float uAtlasReady,uAtlasPacked,uNormalStrength,uStudio;
@@ -537,18 +538,41 @@ float stableShadowPCF(vec3 uv,vec4 region,float bias,vec2 origin){
  float d=lightPass(base+vec2(1.,1.),uv.z,bias,region,origin);
  return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);
 }
+// Soft shadows with distance: a first search finds how far away the caster is,
+// the filter then widens with that distance. soft = on, spread, limit, slope.
+float softShadowPCF(vec3 uv,vec4 region,float bias,vec2 origin,vec4 soft,vec3 n){
+ float turn=6.2831853*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+ float cs=cos(turn),sn=sin(turn);mat2 spin=mat2(cs,sn,-sn,cs);
+ float ndl=max(.12,dot(n,uSun)),slope=min(2.2,sqrt(max(0.,1.-ndl*ndl))/ndl)*soft.w;
+ float blockers=0.,depthSum=0.,search=soft.z*.62;
+ for(int i=0;i<10;i++){
+   float k=float(i)+.5,q=sqrt(k*.1),a=k*2.3999632;vec2 o=spin*vec2(cos(a),sin(a))*q*search;
+   vec2 at=clamp(uv.xy+o,vec2(.5/region.x),vec2(1.-.5/region.x));
+   float z=dot(texture2D(uMap,at*region.yz+origin).rg,vec2(1.,1./255.));
+   if(z<uv.z-bias-q*search*slope){blockers+=1.;depthSum+=z;}
+ }
+ if(blockers<.5)return 1.;
+ float radius=clamp((uv.z-depthSum/blockers)*soft.y,1.15/region.x,soft.z);
+ float lit=0.;
+ for(int i=0;i<16;i++){
+   float k=float(i)+.5,q=sqrt(k*.0625),a=k*2.3999632;vec2 o=spin*vec2(cos(a),sin(a))*q*radius;
+   lit+=stableShadowPCF(vec3(uv.xy+o,uv.z),region,bias+q*radius*slope,origin);
+ }
+ return lit*.0625;
+}
 float nearStaticShadow(vec3 n){
  vec2 t=abs(vLight.xy-.5);
  float edge=max(t.x,t.y);
  if(edge>=.499||vLight.z<0.||vLight.z>1.)return 1.;
  float bias=mix(.00073,.00078,uStudio)+mix(.00125,.00190,uStudio)*(1.-max(0.,dot(n,uSun)));
+ if(uSoftNear.x>.5)return softShadowPCF(vLight,vec4(uShadow,uShadowLayout.xy,0.),bias,vec2(0.),uSoftNear,n);
  return stableShadowPCF(vLight,vec4(uShadow,uShadowLayout.xy,0.),bias,vec2(0.));
 }
 // Every secondary region uses the same fixed filter and guarded rectangle.
-float regionalShadow(vec3 uv,vec4 region,float bias){
+float regionalShadow(vec3 uv,vec4 region,float bias,vec4 soft,vec3 n){
  float edge=max(abs(uv.x-.5),abs(uv.y-.5));
  if(edge>=.499||uv.z<=0.||uv.z>=1.)return 1.;
- float l=stableShadowPCF(uv,region,bias,vec2(region.w,uShadowLayout.y));
+ float l=soft.x>.5?softShadowPCF(uv,region,bias,vec2(region.w,uShadowLayout.y),soft,n):stableShadowPCF(uv,region,bias,vec2(region.w,uShadowLayout.y));
  return mix(l,1.,smoothstep(.405,.49,edge));
 }
 float shadow(vec3 n){
@@ -559,13 +583,13 @@ float shadow(vec3 n){
  if(uFarShadow.x>0.&&blendFar>.001){
    vec3 vFar=(uFarLight*vec4(vWorld,1.)).xyz*.5+.5;
    float bias=.0011+.0014*(1.-max(0.,dot(n,uSun)));
-   farLit=regionalShadow(vFar,uFarShadow,bias);
+   farLit=regionalShadow(vFar,uFarShadow,bias,uSoftFar,n);
  }
  float staticLit=mix(nearStaticShadow(n),farLit,blendFar);
  if(uVehicleShadow.x>0.){
    vec3 local=vec3(vLight.xy*uVehicleShadowUV.x+uVehicleShadowUV.yz,vLight.z);
    float bias=mix(.00034,.00060,uStudio)+mix(.00058,.00170,uStudio)*(1.-max(0.,dot(n,uSun)));
-   staticLit=min(staticLit,regionalShadow(local,uVehicleShadow,bias));
+   staticLit=min(staticLit,regionalShadow(local,uVehicleShadow,bias,uSoftVehicle,n));
  }
  return staticLit;
 }
@@ -585,7 +609,9 @@ vec3 reflection(vec3 r,float day,float dusk,float rough){
    fallback+=vec3(.52,.47,.36)*panel*(1.-rough*.52);
  }
  if(uReflect<.5)return fallback;
- vec3 captured=textureCube(uEnv,r,rough*4.).rgb;
+ // Traffic takes a softer, cheaper level of the same picture.
+ float traffic=uVehicle>.5?smoothstep(3.0,4.2,distance(vWorld,uCar)):0.;
+ vec3 captured=textureCube(uEnv,r,rough*uReflect+traffic*2.5).rgb;
  return mix(fallback,captured,uStudio>.5?.74:.92);
 }
 // Local coordinates keep decals fixed to the shell as the suspension moves.
@@ -1133,7 +1159,9 @@ void main(){
      sky+=vec3(1.,.82,.63)*pow(max(0.,dot(R,uSun)),52.)*(.21+.6*day);
      float fresnel=.036+.77*pow(1.-sat(dot(N,V)),4.);
      float puddle=smoothstep(.40,.76,macro*.62+shoulders*.23+surface.a*.15);
-     float polish=wet*(.09+fresnel*.80)*(.22+puddle*.78);
+     // Standing water collects in the hollows once the road is really wet.
+     puddle=max(puddle*.80,smoothstep(.50,.63,macro*.58+shoulders*.30+surface.a*.12)*smoothstep(.30,.80,uWeather.x));
+     float polish=wet*(.09+fresnel*.80)*(.22+puddle*.92);
      base*=1.-wet*(.16+puddle*.15);
      base+=sky*polish*.26;
      if(uRoadOn>.5){
@@ -1148,6 +1176,12 @@ void main(){
          vec3 a=texture2D(uRoadMirror,clamp(suv+blur,.002,.998)).rgb;
          vec3 b=uBudget>.5?a:texture2D(uRoadMirror,clamp(suv-blur,.002,.998)).rgb;
          vec3 refl=(a+b)*.5;
+         if(uParams.z>1.5){
+           // Rough asphalt stretches the picture, puddles keep it clear.
+           float smear=(.020+.012*surface.r)*(1.-puddle*.92);
+           for(int k=0;k<4;k++){float o=(float(k)-1.5)*.5;refl+=texture2D(uRoadMirror,clamp(suv+vec2(blur.x*o*1.6,smear*o),.002,.998)).rgb;}
+           refl*=.2;
+         }
          float f=polish*edgeFade*planeFade*normalFade*locality;
          // Reflection is additive with Fresnel and local surface roughness.
          glow+=refl*f*(.62+night*.34);
@@ -1256,7 +1290,7 @@ void main(){
      vec3 herb=mix(vec3(.20,.36,.18),vec3(.48,.56,.24),plant.g);
      if(mat==69.)herb=mix(vec3(.13,.29,.15),vec3(.37,.53,.22),plant.g);
      if(mat==70.)herb=mix(vec3(.19,.33,.22),vec3(.42,.57,.33),plant.g);
-     if(mat==71.)herb=mix(uGrass*.74,uGrass*vec3(1.19,1.08,.75),plant.g);
+     if(mat==71.)herb=mix(uGrass*vec3(.50,.70,.40),uGrass*vec3(1.02,1.20,.60),plant.g);
      if(mat==72.)herb=mix(vec3(.16,.30,.17),vec3(.41,.49,.23),plant.g);
      tint=bush?mix(darkLeaf,uGrass*.85,.28):herb;
      tint=mix(tint,vec3(.48,.33,.16),uSeasons.z*(mat==71.?.64:.36));
@@ -1266,7 +1300,7 @@ void main(){
        tint=mix(tint,petals,smoothstep(.80,.90,plant.b));
        tint=mix(tint,vec3(.94,.72,.22),smoothstep(.67,.78,plant.b)*(1.-smoothstep(.80,.87,plant.b)));
      }
-     if(mat==71.)tint=mix(tint,vec3(.66,.54,.30),smoothstep(.65,.78,plant.b));
+     if(mat==71.)tint=mix(tint,vec3(.62,.60,.34),smoothstep(.65,.78,plant.b)*.6);
      tint=mix(tint,vec3(.78,.82,.84),winter*.63);
    }
    // Baked leaf shading and veins vary between leaves but stay stable in LOD.
@@ -1362,7 +1396,9 @@ void main(){
      clearCoat=finish==1.||finish==4.?0.:finish==3.?.10:.68;
      vec3 fresnel=specF0+(1.-specF0)*f;
      base=paint*base*(.92+.055*N.y)*(1.-metal)*(finish==1.?1.1:1.);
-     glow+=reflectTint*(fresnel*(1.-rough*.52)+vec3(.045+.26*f)*clearCoat);
+     // A smooth clear coat above the paint: sharp picture, strong at the edge.
+     vec3 coatTint=uParams.z>1.5&&uVehicle>.5&&clearCoat>.3&&distance(p,uCar)<4.2?reflection(R,day,dusk,.03):reflectTint;
+     glow+=reflectTint*fresnel*(1.-rough*.52)+coatTint*(vec3(.045+.26*f)+(uParams.z>1.5?.035+.16*f:0.))*clearCoat;
      glow+=paint*(.025+.040*night)*(1.-metal);
      shine=mix(.61,1.08,metal)*(1.-.65*rough);specPower=mix(190.,25.,rough);
      if(uVehicle>.5&&finish!=1.&&finish!=4.){
@@ -1624,7 +1660,7 @@ void main(){
    float foam=smoothstep(.58,.84,wave)*(.19+rapid*.80)+bank*.20*smoothstep(.52,.75,wave);
    base=mix(vec3(.045,.19,.20),vec3(.24,.32,.23),bank*.70);
    base*=.82+.24*wave;
-   glow+=env(reflect(-V,N),day,dusk)*fresnel*.78;
+   glow+=mix(env(reflect(-V,N),day,dusk),reflection(reflect(-V,N),day,dusk,.12),.70)*fresnel*.86;
    base=mix(base,vec3(.78,.88,.89),foam*.74);
    base=mix(base,vec3(.67,.79,.85),winter*.23);
    shine=.37;specPower=70.;
@@ -1644,10 +1680,10 @@ void main(){
    float shallows=smoothstep(.61,1.06,bank);
    float f=.065+.83*pow(1.-sat(dot(N,V)),4.);
    float foam=smoothstep(.86,.99,bank)*smoothstep(.35,.82,rip.a+.12*a)*(.20+.22*rain);
-   vec3 reflection=env(reflect(-V,N),day,dusk);
+   vec3 mirrorSky=mix(env(reflect(-V,N),day,dusk),reflection(reflect(-V,N),day,dusk,.10),.72);
    base=mix(vec3(.029,.13,.155),vec3(.16,.31,.28),shallows)*(.96+.037*a+.021*c);
    base=mix(base,vec3(.63,.82,.83),foam);
-   glow+=reflection*f*(.91-.18*rain)+vec3(.12,.22,.25)*day*smoothstep(.86,1.,a*.5+.5)*shallows*.16;
+   glow+=mirrorSky*f*(1.04-.18*rain)+vec3(.12,.22,.25)*day*smoothstep(.86,1.,a*.5+.5)*shallows*.16;
    shine=.59;specPower=105.;
  }else if(mat==62.){
    if(winter<.72)discard;
@@ -1871,7 +1907,7 @@ void main(){
      glow+=light*glint*point*snowCover*sh*day*2.6*(1.-smoothstep(9.,26.,dist));
    }
  }
- vec3 color=base*(ambient*(.69+.31*sh)+light*(direct+transmit)*sh)+glow;
+ vec3 color=base*(ambient*(uStudio>.5?.69+.31*sh:.84+.16*sh)+light*(direct+transmit)*sh)+glow;
  // Leaf translucency: thin-surface approximation of subsurface scattering.
  // Leaf normals are bent upwards for stable shading, so dot(-N,sun) alone is
  // almost always zero. Use the view towards the light and leaf thickness.
@@ -2441,7 +2477,7 @@ function activeAA(){
  if(graphicsSafety)return 0;
  const mode=profile.antialias??1;
  const budget=effectiveBudget();
- if(mode===4)return budget>=3?1:budget>=2||gpu&&!gpu.sceneDepthExtension||(gpu?.gl?.drawingBufferWidth||0)*(gpu?.gl?.drawingBufferHeight||0)>4200000||
+ if(mode===4)return budget>=3?1:budget>=2||gpu&&!gpu.sceneDepthExtension||(gpu?.sceneSize?gpu.sceneSize():[gpu?.gl?.drawingBufferWidth||0,gpu?.gl?.drawingBufferHeight||0]).reduce((a,b)=>a*b)>4200000||
    (typeof webgpuFrameActive==='function'&&webgpuFrameActive()&&gpuPostState?.hdr)?2:3;
  if(mode!==1)return mode===2?1:mode===3?2:0;
  if(budget>=3)return 0;
@@ -2482,6 +2518,39 @@ attribute vec2 aPos;
 varying vec2 vUV;
 void main(){gl_Position=vec4(aPos,0.,1.);vUV=aPos*.5+.5;}
 `;
+// Scales the finished picture to the screen. Sixteen samples are weighted
+// along the local edge, so lines stay thin and do not turn into steps.
+const upscaleFragment=`
+precision highp float;
+uniform sampler2D uScene;
+uniform vec2 uPixel;
+uniform float uSharpen;
+varying vec2 vUV;
+float luma(vec3 c){return dot(c,vec3(.299,.587,.114));}
+void main(){
+ vec2 pos=vUV/uPixel-.5,base=floor(pos),f=pos-base,at=(base+.5)*uPixel;
+ float l=luma(texture2D(uScene,vUV+vec2(-1.,0.)*uPixel).rgb),r=luma(texture2D(uScene,vUV+vec2(1.,0.)*uPixel).rgb);
+ float u=luma(texture2D(uScene,vUV+vec2(0.,1.)*uPixel).rgb),d=luma(texture2D(uScene,vUV+vec2(0.,-1.)*uPixel).rgb);
+ float a=luma(texture2D(uScene,vUV+vec2(-1.,1.)*uPixel).rgb),b=luma(texture2D(uScene,vUV+vec2(1.,1.)*uPixel).rgb);
+ float c=luma(texture2D(uScene,vUV+vec2(-1.,-1.)*uPixel).rgb),e=luma(texture2D(uScene,vUV+vec2(1.,-1.)*uPixel).rgb);
+ vec2 grad=vec2((b+2.*r+e)-(a+2.*l+c),(a+2.*u+b)-(c+2.*d+e));
+ float power=length(grad),edge=smoothstep(.06,.55,power);vec2 n=power>.001?grad/power:vec2(1.,0.);
+ vec3 sum=vec3(0.),lo=vec3(9.),hi=vec3(-9.);float total=0.;
+ for(int y=-1;y<=2;y++)for(int x=-1;x<=2;x++){
+   vec2 cell=vec2(float(x),float(y)),o=cell-f;vec3 s=texture2D(uScene,at+cell*uPixel).rgb;
+   float across=dot(o,n),along=dot(o,vec2(-n.y,n.x));
+   float q=min(4.,mix(dot(o,o),across*across*1.22+along*along*.52,edge));
+   // Windowed polynomial close to Lanczos 2, slightly negative outside.
+   float k=.4*q-1.,w=.25*q-1.,weight=(1.5625*k*k-.5625)*w*w;
+   sum+=s*weight;total+=weight;
+   if(x>=0&&x<=1&&y>=0&&y<=1){lo=min(lo,s);hi=max(hi,s);}
+ }
+ vec3 color=sum/max(.001,total);
+ vec3 blur=(texture2D(uScene,vUV+vec2(.75,.25)*uPixel).rgb+texture2D(uScene,vUV+vec2(-.25,.75)*uPixel).rgb+texture2D(uScene,vUV+vec2(-.75,-.25)*uPixel).rgb+texture2D(uScene,vUV+vec2(.25,-.75)*uPixel).rgb)*.25;
+ vec3 room=(hi-lo)*.12*uSharpen;
+ color=clamp(color+(color-blur)*uSharpen,lo-room,hi+room);
+ gl_FragColor=vec4(clamp(color,0.,1.),1.);
+}`;
 // Quarter-resolution highlight extraction and separable Gaussian bloom.
 const bloomFragment=`
 precision mediump float;
@@ -2832,10 +2901,10 @@ function headShadowPlan(dark,quality,budget,enabled=true,studio=false){
  const size=[256,384,512,768][clamp(quality,0,3)]||384;
  return {mode:budget>=3?0:quality===0||budget>=2||quality===1&&budget===1?1:2,size}
 }
-function sunShadowPlan(quality,budget,studio,mobile,enabled,farEnabled=true){
+function sunShadowPlan(quality,budget,studio,mobile,enabled,farEnabled=true,fine=false){
  if(!enabled)return {vehicle:0,far:0,reach:24};
- const vehicle=budget===1?384:studio?768:[0,512,768,1024][quality]||0;
- const far=farEnabled&&!studio&&!mobile&&quality===3&&budget===0?768:0;
+ const vehicle=budget===1?384:studio?(fine?1536:768):fine?2048:[0,512,768,1024][quality]||0;
+ const far=farEnabled&&!studio&&!mobile&&quality===3&&budget===0?(fine?1536:768):0;
  return {vehicle,far,reach:studio?8.5:budget===1?19:quality===3?27:24}
 }
 function shadowAtlasLayout(limit,requested,headRequested=0,withSun=true,vehicleRequested=0,farRequested=0){
@@ -3038,6 +3107,8 @@ class Graphics {
    try{this.programs.aa=this.program(aaVertex,aaFragment)}catch(e){this.aaUnavailable=true}
    try{this.programs.bloom=this.program(aaVertex,bloomFragment)}catch(e){this.bloomUnavailable=true}
    try{this.programs.shaft=this.program(aaVertex,shaftFragment)}catch(e){}
+   try{this.programs.up=this.program(aaVertex,upscaleFragment)}catch(e){}
+   if(typeof meadowFragment==='function')try{this.programs.meadow=this.program(meadowVertex,meadowFragment())}catch(e){console.warn('Wiese',e)}
    this.skyBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,this.skyBuffer);
    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
    unit(0);
@@ -3052,7 +3123,7 @@ class Graphics {
      if(gpu!==this)return;
      unit(2);const old=this.signs;this.signs=this.signAtlas();gl.deleteTexture(old);unit(0)
    }).catch(()=>{});
-   this.shadowLimit=min(gl.getParameter(gl.MAX_TEXTURE_SIZE),gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),4096);
+   this.shadowLimit=min(gl.getParameter(gl.MAX_TEXTURE_SIZE),gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),8192);
    this.fbo=gl.createFramebuffer();this.shadowSize=0;this.resizeShadow(min(graphicsSafety?512:1536,this.shadowLimit));
    this.initReflection();this.initRoadMirror();unit(0);
    gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
@@ -3188,10 +3259,28 @@ class Graphics {
      g.bindRenderbuffer(g.RENDERBUFFER,null)
    }
  }
+ // Size of the scene picture; smaller than the canvas while scaling up.
+ sceneSize(){
+   const g=this.gl,W=g.drawingBufferWidth,H=g.drawingBufferHeight,want=typeof sceneHeight==='number'?sceneHeight:0;
+   if(!want||want>=H*.97||graphicsSafety||!this.programs?.up||this.aaUnavailable||this.upFailed)return [W,H];
+   return [max(1,round(W*want/H)),want]
+ }
+ beginUpscale(w,h){
+   const g=this.gl;if(this.upTex&&this.upWidth===w&&this.upHeight===h)return true;
+   this.releaseUpscale();this.upFbo=g.createFramebuffer();g.activeTexture(g.TEXTURE0+6);this.upTex=this.texture(w,h,null,false);
+   g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,g.LINEAR);
+   g.bindFramebuffer(g.FRAMEBUFFER,this.upFbo);g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,this.upTex,0);
+   const ok=g.checkFramebufferStatus(g.FRAMEBUFFER)===g.FRAMEBUFFER_COMPLETE;this.upWidth=w;this.upHeight=h;
+   g.bindTexture(g.TEXTURE_2D,null);g.bindFramebuffer(g.FRAMEBUFFER,null);g.activeTexture(g.TEXTURE0);
+   if(!ok){this.releaseUpscale();this.upFailed=true}return ok
+ }
+ releaseUpscale(){const g=this.gl;if(this.upTex)g.deleteTexture(this.upTex);if(this.upFbo)g.deleteFramebuffer(this.upFbo);this.upTex=this.upFbo=null;this.upWidth=this.upHeight=0}
  finishAA(mode,w,h,fx=[0,0,0,0],focus=[.5,.5,7,0],ao=0,post={}){
    const g=this.gl,{p,uniforms}=this.programs.aa;
    const bloom=this.renderBloom(w,h,fx[3]>0?post.bloomQuality||0:0,post.shaft);
-   g.bindFramebuffer(g.FRAMEBUFFER,null);g.viewport(0,0,w,h);
+   const scale=!!post.upscale&&this.beginUpscale(w,h);
+   if(!post.upscale&&this.upTex)this.releaseUpscale();
+   g.bindFramebuffer(g.FRAMEBUFFER,scale?this.upFbo:null);g.viewport(0,0,w,h);
    g.disable(g.DEPTH_TEST);g.disable(g.BLEND);g.useProgram(p);
    g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,this.aaTex);
    g.uniform1i(uniforms.uScene,6);g.uniform2f(uniforms.uPixel,1/w,1/h);if(uniforms.uDepthRange!=null)g.uniform2f(uniforms.uDepthRange,...(post.depthRange||[.19,750]));g.uniform1f(uniforms.uQuality,mode);g.uniform1f(uniforms.uAO,ao);g.uniform1f(uniforms.uTraceStrength,this.aaDepthTex?post.trace||0:0);
@@ -3205,6 +3294,11 @@ class Graphics {
    for(let i=1;i<=4;i++)g.disableVertexAttribArray(i);
    g.bindBuffer(g.ARRAY_BUFFER,this.skyBuffer);g.enableVertexAttribArray(0);g.vertexAttribPointer(0,2,g.FLOAT,false,0,0);
    g.drawArrays(g.TRIANGLES,0,3);
+   if(scale){
+     const up=this.programs.up;g.bindFramebuffer(g.FRAMEBUFFER,null);g.viewport(0,0,g.drawingBufferWidth,g.drawingBufferHeight);g.useProgram(up.p);
+     g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,this.upTex);g.uniform1i(up.uniforms.uScene,6);g.uniform2f(up.uniforms.uPixel,1/w,1/h);
+     g.uniform1f(up.uniforms.uSharpen,[0,.55,1.0][profile.sharpen??1]??.55);g.drawArrays(g.TRIANGLES,0,3)
+   }
    g.activeTexture(g.TEXTURE0+3);g.bindTexture(g.TEXTURE_2D,null);g.activeTexture(g.TEXTURE0+4);g.bindTexture(g.TEXTURE_2D,this.roadTex||null);
    g.activeTexture(g.TEXTURE0+7);g.bindTexture(g.TEXTURE_2D,null);g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,null);g.activeTexture(g.TEXTURE0+5);g.bindTexture(g.TEXTURE_2D,this.surface||null);g.activeTexture(g.TEXTURE0);
    g.enable(g.DEPTH_TEST);this.last=null;this.current=null
@@ -3341,7 +3435,7 @@ class Graphics {
  }
  initReflection(){
    const g=this.gl;
-   this.envSize=128;this.envFrame=0;this.envFace=0;this.envReady=false;this.envOrigin=null;this.envShop=null;
+   this.envSize=this.envSize||128;this.envFrame=0;this.envFace=0;this.envReady=false;this.envOrigin=null;this.envShop=null;
    g.activeTexture(g.TEXTURE0+3);
    const makeCube=size=>{
      const t=g.createTexture();g.bindTexture(g.TEXTURE_CUBE_MAP,t);
@@ -3362,21 +3456,35 @@ class Graphics {
  }
  initRoadMirror(){
    const g=this.gl;
-   this.roadWidth=512;this.roadHeight=256;this.roadFrame=0;this.roadReady=false;this.roadVP=ID;this.roadPlane=[0,1,0,0];
+   this.roadWidth=this.roadWidth||512;this.roadHeight=this.roadWidth/2;this.roadFrame=0;this.roadReady=false;this.roadVP=ID;this.roadPlane=[0,1,0,0];
    g.activeTexture(g.TEXTURE0+4);
    this.roadDummy=this.texture(1,1,new Uint8Array([0,0,0,255]),false);
    this.roadTex=this.texture(this.roadWidth,this.roadHeight,null,false);
    g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,g.LINEAR);
    this.roadFbo=g.createFramebuffer();g.bindFramebuffer(g.FRAMEBUFFER,this.roadFbo);
-   const dep=g.createRenderbuffer();g.bindRenderbuffer(g.RENDERBUFFER,dep);
+   const dep=this.roadDepth=g.createRenderbuffer();g.bindRenderbuffer(g.RENDERBUFFER,dep);
    g.renderbufferStorage(g.RENDERBUFFER,g.DEPTH_COMPONENT16,this.roadWidth,this.roadHeight);
    g.framebufferRenderbuffer(g.FRAMEBUFFER,g.DEPTH_ATTACHMENT,g.RENDERBUFFER,dep);
    g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,this.roadTex,0);
    this.canRoadMirror=g.checkFramebufferStatus(g.FRAMEBUFFER)===g.FRAMEBUFFER_COMPLETE;
    g.bindFramebuffer(g.FRAMEBUFFER,null);g.activeTexture(g.TEXTURE0)
  }
+ // Reflection levels: size of the car picture and of the wet road picture.
+ resizeReflections(){
+   if(!this.envCube||!this.roadTex)return;
+   const level=gfxLevel('reflectLevel'),fine=!mobilePerf&&effectiveBudget()===0,limit=this.shadowLimit||2048;
+   const env=fine?[128,128,256,512][level]:128,road=min(limit,fine?[512,512,1024,2048][level]:512),g=this.gl;
+   if(env!==this.envSize){
+     for(const t of [this.envCube,this.envDummy])if(t)g.deleteTexture(t);
+     if(this.envFbo)g.deleteFramebuffer(this.envFbo);this.envSize=env;this.initReflection();g.activeTexture(g.TEXTURE0)
+   }
+   if(road!==this.roadWidth){
+     for(const t of [this.roadTex,this.roadDummy])if(t)g.deleteTexture(t);
+     if(this.roadFbo)g.deleteFramebuffer(this.roadFbo);if(this.roadDepth)g.deleteRenderbuffer(this.roadDepth);this.roadWidth=road;this.initRoadMirror()
+   }
+ }
  refreshRoadMirror(cam,hero,uniforms,projection){
-   if(graphicsSafety||!this.canRoadMirror||profile.quality===0||profile.reflections===false||hero.showroom||tunnelAt(hero.x,hero.z)>.10||parkingAt(hero.x,hero.z)||effectiveBudget()>=3){this.roadReady=false;return false}
+   if(graphicsSafety||!this.canRoadMirror||gfxLevel('reflectLevel')===0||profile.reflections===false||hero.showroom||tunnelAt(hero.x,hero.z)>.10||parkingAt(hero.x,hero.z)||effectiveBudget()>=3){this.roadReady=false;return false}
    const nroad=nearest(hero.x,hero.z),pad=inPlaza(hero.x,hero.z),airfield=airportPavementOffset(hero.x,hero.z);
    if(!pad&&airfield==null&&(!nroad.r||nroad.d>22||nroad.r.ground)){this.roadReady=false;return false}
    const p=pad||airfield!=null?hero:nroad.r.at(nroad.s),x=p.x,z=p.z;
@@ -3386,7 +3494,9 @@ class Graphics {
    if(heightOver<.35){this.roadReady=false;return false}
    const origin=this.roadOrigin,hard=!this.roadReady||!origin||hypot(x-origin.x,z-origin.z)>13;
    const fast=profile.fast120!==false,eyeWas=this.roadEye;
-   if(!hard&&eyeWas&&hypot(...vsub(cam.eye,eyeWas))<4&&wall-(this.roadLast??-1)<(effectiveBudget()>=2?.13:effectiveBudget()===1?.115:fast?(profile.quality>=2?.066:.090):.018))return true;
+   if(!hard&&eyeWas&&hypot(...vsub(cam.eye,eyeWas))<4&&wall-(this.roadLast??-1)<(effectiveBudget()>=2?.13:effectiveBudget()===1?.115:gfxLevel('reflectLevel')===3&&!mobilePerf?.0155:gfxLevel('reflectLevel')===2?.033:fast?.075:.018))return true;
+   // Car and road picture take turns, so no frame has to draw both.
+   if(!hard&&eyeWas&&this.envLast===wall&&wall-(this.roadLast??-1)<.03)return true;
    const flip=(xyz,dir=false)=>{const d=2*(vdot(normal,xyz)-(dir?0:plane[3]));return xyz.map((v,i)=>v-normal[i]*d)};
    const eye=flip(cam.eye),target=flip(cam.target),vertical=flip([0,1,0],true);
    const view=look(eye,target,vertical),vp=mul(projection,view),g=this.gl;
@@ -3396,7 +3506,7 @@ class Graphics {
    const values={...uniforms,uVP:vp,uEye:eye,uRoadPlane:plane,uRoadVP:vp,uRoadOn:0,uRoadPass:1,uShadow:0,uReflect:0,uBrake:0,uGlow:[0,0,0],uSpot:[0,0,0]};
    this.skyPass(values,view,projection);this.use('solid',values);
    drawRoadMirrorWorld(hero,cam);
-   if(profile.quality>=2&&effectiveBudget()===0){
+   if(gfxLevel('reflectLevel')>=2&&effectiveBudget()===0){
      for(const o of opponents)if(!o.finished&&dist2(o,hero)<65)renderVehicle(o,false);
      renderVehicle(hero,false)
    }
@@ -3413,11 +3523,11 @@ class Graphics {
    g.disable(g.DEPTH_TEST);g.drawArrays(g.TRIANGLES,0,3);g.enable(g.DEPTH_TEST)
  }
  refreshReflection(hero,uniforms){
-   if(!this.canReflect||profile.quality===0||profile.reflections===false||effectiveBudget()>=2)return false;
+   if(!this.canReflect||gfxLevel('reflectLevel')===0||profile.reflections===false||effectiveBudget()>=2)return false;
    const g=this.gl,shop=!!hero.showroom,eye=[hero.x,hero.y+1.45,hero.z];
    const origin=this.envOrigin;
    const hard=!this.envReady||shop!==this.envShop||!origin||hypot(eye[0]-origin[0],eye[2]-origin[2])>88;
-   const interval=effectiveBudget()===1?.35:shop?.14:profile.fast120!==false?(profile.quality>=2?.10:.15):.03;
+   const interval=effectiveBudget()===1?.35:shop?.14:gfxLevel('reflectLevel')===3&&!mobilePerf?.0155:gfxLevel('reflectLevel')===2?.05:profile.fast120!==false?.13:.03;
    if(!hard&&wall-(this.envLast??-1)<interval)return this.envReady;
    const dirs=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
    const ups=[[0,-1,0],[0,-1,0],[0,0,1],[0,0,-1],[0,-1,0],[0,-1,0]];
@@ -3430,7 +3540,11 @@ class Graphics {
      g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_CUBE_MAP_POSITIVE_X+face,this.envCube,0);
      g.viewport(0,0,this.envSize,this.envSize);g.clearColor(.08,.11,.18,1);g.clear(g.DEPTH_BUFFER_BIT|g.COLOR_BUFFER_BIT);
      this.skyPass(capture,view,proj);this.use('solid',capture);
-     if(shop){gpu.draw(showFloor);if(typeof studioCeiling!=='undefined')gpu.draw(studioCeiling)}else drawReflectionWorld(hero,dir)
+     if(shop){gpu.draw(showFloor);if(typeof studioCeiling!=='undefined')gpu.draw(studioCeiling)}else{
+       drawReflectionWorld(hero,dir);
+       // Other cars pass by in the paint of the own car.
+       if(gfxLevel('reflectLevel')===3&&effectiveBudget()===0)for(const o of opponents)if(!o.finished&&!o.ghost&&o!==hero&&dist2(o,hero)<42&&(o.x-hero.x)*dir[0]+(o.z-hero.z)*dir[2]>-4)renderVehicle(o,false)
+     }
    }
    g.bindFramebuffer(g.FRAMEBUFFER,null);g.activeTexture(g.TEXTURE0+3);g.bindTexture(g.TEXTURE_CUBE_MAP,this.envCube);
    g.generateMipmap(g.TEXTURE_CUBE_MAP);g.activeTexture(g.TEXTURE0);
@@ -3692,7 +3806,7 @@ class Graphics {
    // Off-axis showroom framing leaves the garage workbench unobstructed.
    projection[8]=-(cam.shift||0);projection[9]=-(cam.shiftY||0);
    const baseProjection=new Float32Array(projection);
-   const temporalKey=g.drawingBufferWidth+'x'+g.drawingBufferHeight;
+   const size=this.sceneSize(),upscale=size[1]<g.drawingBufferHeight,temporalKey=size[0]+'x'+size[1];
    const temporal=activeAA()===3&&!!this.sceneDepthExtension&&this.temporalFailed!==temporalKey&&
      (hero.showroom||stage==='photo'||(hero.speed||0)<.22);
    // History reprojection and FXAA use a stable pixel grid. Previously the
@@ -3713,13 +3827,14 @@ class Graphics {
    const budget=effectiveBudget(),quality=profile.quality;
    const tunnelFog=hero.showroom?0:tunnelAt(hero.x,hero.z),dark=max(night+.38*dusk,tunnelFog);
    const plan=headShadowPlan(dark,quality,budget,profile.headlightShadows!==false&&!graphicsSafety,!!hero.showroom);
-   const sunWanted=quality>0&&budget<2&&night<.90;
-   const sunPlan=sunShadowPlan(quality,budget,!!hero.showroom,mobilePerf,sunWanted,profile.farShadows!==false);
+   const shade=gfxLevel('shadowLevel'),fine=shade===3&&budget===0&&!mobilePerf&&this.shadowLimit>=8192;
+   const sunWanted=shade>0&&budget<2&&night<.90;
+   const sunPlan=sunShadowPlan(shade,budget,!!hero.showroom,mobilePerf,sunWanted,profile.farShadows!==false,fine);
    if(this.shadowLimit){
-     const resolution=graphicsSafety?512:quality===0||budget>=2?1024:budget===1?1536:quality===3?(mobilePerf?2048:3072):quality===2?2048:1536;
+     const resolution=graphicsSafety?512:shade===0||budget>=2?1024:budget===1?1536:fine?4096:shade===3?(mobilePerf?2048:3072):shade===2?2048:1536;
      this.resizeShadow(resolution,plan.size,sunWanted||!plan.size,sunPlan.vehicle,sunPlan.far)
    }
-   const shadowReach=hero.showroom?15.0:budget===0&&quality>=2?44:budget<=1?56:64;
+   const shadowReach=hero.showroom?15.0:budget===0&&shade>=2?44:budget<=1?56:64;
    const lightVP=this.shadowVP||directionalShadowVP(target,lightDir,shadowReach,lightDistance,this.shadowSize||1);
    let shadow=this.canShadow&&sunWanted&&this.shadowSize>0;
    const nearby=[],distances=[];
@@ -3745,26 +3860,34 @@ class Graphics {
    const policeLights=policeBeaconSelection(hero,cam,budget,dark);
    const beacon=(i,k)=>policeLights[i]?.[k]||[0,0,0,0];
    const atlas=this.shadowAtlas,shadowLayout=atlas?[atlas.sun/atlas.w,atlas.sun/atlas.h,1/atlas.w,1/atlas.h]:[1,1,1/max(1,this.shadowSize||1),1/max(1,this.shadowSize||1)];
-   const uniforms={uShadowLayout:shadowLayout,uVehicleShadow:[0,0,0,0],uVehicleShadowUV:[1,0,0,0],uFarShadow:[0,0,0,0],uFarLight:ID,uDepthLinear:0,uHeadGroundBatch:0,uHeadMode:0,uVehicleHeadReceive:0,uHeadAtlas:[0,0,0,0],uHeadVPA:ID,uHeadVPB:ID,uHeadEyeA:[0,0,0],uHeadEyeB:[0,0,0],uFreePaint:7,uFreePaintOn:0,uBrushPreview:[0,0,0,0],uBrushStyle:[0,0,0,0],uBrushColor:[1,1,1,1],uWindowColor:[.16,.23,.29,.35],uPaintSize:[1,-2.2,2.2,1.4],uNpcA:npcSrc(0),uNpcB:npcSrc(1),uNpcC:npcSrc(2),uNpcDirA:npcDir(0),uNpcDirB:npcDir(1),uNpcDirC:npcDir(2),uNpcRearA:npcData(0,"rear"),uNpcRearB:npcData(1,"rear"),uNpcRearC:npcData(2,"rear"),uNpcSpreadA:npcData(0,"spread"),uNpcSpreadB:npcData(1,"spread"),uNpcSpreadC:npcData(2,"spread"),uNpcRearDirA:npcData(0,"rearDir"),uNpcRearDirB:npcData(1,"rearDir"),uNpcRearDirC:npcData(2,"rearDir"),uAtmosphere:hero.showroom?[.12,0,0,0]:[weatherState.cloud??.18,weatherState.wind||0,weatherState.snow||0,weatherState.extreme||0],uHeadA:lightSource(0),uHeadB:lightSource(1),uTailA:lightSource(0,true),uTailB:lightSource(1,true),uLampDir:sourceLights?.direction||[sin(hero.a),-.05,-cos(hero.a)],uHDRScene:0,uTraceMask:0,uDamage:0,uDamageZones:[0,0,0,0],uWear:[0,0,0,0],uBudget:budget,uVP:vp,uModel:ID,uVehicle:0,uGhost:0,uLivery:0,uFinish:0,uSiren:0,uReflect:0,uEnv:3,uRoadMirror:4,uRoadPass:0,uRoadOn:0,uRoadPlane:[0,1,0,0],uRoadVP:ID,uEye:cam.eye,uLight:lightVP,uTime:wall,uMeteor:meteorSkyState(wall,night,weatherState,!!hero.showroom),uNoise:0,uMap:1,uSigns:2,uSurface:5,uPhotoAtlas:6,uAtlasReady:this.atlasReady?1:0,uAtlasPacked:this.normalAtlasReady?1:0,uNormalStrength:[0,.95,1.43,2.0][profile.normalDetail??1]*(budget>=2?.58:1),uStudio:hero.showroom?1:0,
+   const uniforms={uSoftNear:[0,0,0,0],uSoftVehicle:[0,0,0,0],uSoftFar:[0,0,0,0],uShadowLayout:shadowLayout,uVehicleShadow:[0,0,0,0],uVehicleShadowUV:[1,0,0,0],uFarShadow:[0,0,0,0],uFarLight:ID,uDepthLinear:0,uHeadGroundBatch:0,uHeadMode:0,uVehicleHeadReceive:0,uHeadAtlas:[0,0,0,0],uHeadVPA:ID,uHeadVPB:ID,uHeadEyeA:[0,0,0],uHeadEyeB:[0,0,0],uFreePaint:7,uFreePaintOn:0,uBrushPreview:[0,0,0,0],uBrushStyle:[0,0,0,0],uBrushColor:[1,1,1,1],uWindowColor:[.16,.23,.29,.35],uPaintSize:[1,-2.2,2.2,1.4],uNpcA:npcSrc(0),uNpcB:npcSrc(1),uNpcC:npcSrc(2),uNpcDirA:npcDir(0),uNpcDirB:npcDir(1),uNpcDirC:npcDir(2),uNpcRearA:npcData(0,"rear"),uNpcRearB:npcData(1,"rear"),uNpcRearC:npcData(2,"rear"),uNpcSpreadA:npcData(0,"spread"),uNpcSpreadB:npcData(1,"spread"),uNpcSpreadC:npcData(2,"spread"),uNpcRearDirA:npcData(0,"rearDir"),uNpcRearDirB:npcData(1,"rearDir"),uNpcRearDirC:npcData(2,"rearDir"),uAtmosphere:hero.showroom?[.12,0,0,0]:[weatherState.cloud??.18,weatherState.wind||0,weatherState.snow||0,weatherState.extreme||0],uHeadA:lightSource(0),uHeadB:lightSource(1),uTailA:lightSource(0,true),uTailB:lightSource(1,true),uLampDir:sourceLights?.direction||[sin(hero.a),-.05,-cos(hero.a)],uHDRScene:0,uTraceMask:0,uDamage:0,uDamageZones:[0,0,0,0],uWear:[0,0,0,0],uBudget:budget,uVP:vp,uModel:ID,uVehicle:0,uGhost:0,uLivery:0,uFinish:0,uSiren:0,uReflect:0,uEnv:3,uRoadMirror:4,uRoadPass:0,uRoadOn:0,uRoadPlane:[0,1,0,0],uRoadVP:ID,uEye:cam.eye,uLight:lightVP,uTime:wall,uMeteor:meteorSkyState(wall,night,weatherState,!!hero.showroom),uNoise:0,uMap:1,uSigns:2,uSurface:5,uPhotoAtlas:6,uAtlasReady:this.atlasReady?1:0,uAtlasPacked:this.normalAtlasReady?1:0,uNormalStrength:[0,.95,1.43,2.0][profile.normalDetail??1]*(budget>=2?.58:1),uStudio:hero.showroom?1:0,
     uAirLamp:(!hero.showroom&&stage!=='garage'&&typeof helicopter!=='undefined'&&helicopter?.aim)?[helicopter.aim.x,helicopter.aim.y,helicopter.aim.z,(helicopter.lampPower||0)*(.08+night*1.55+dusk*.55)]:[0,0,0,0],uAirSource:(!hero.showroom&&typeof helicopter!=='undefined'&&helicopter?.aim)?[helicopter.x,helicopter.y-1.0,helicopter.z,helicopter.covered?0:1]:[0,0,0,0],uPoliceBlueA:beacon(0,"blue"),uPoliceRedA:beacon(0,"red"),uPoliceBlueB:beacon(1,"blue"),uPoliceRedB:beacon(1,"red"),uLampA:lamp(0),uLampB:lamp(1),uLampC:lamp(2),uLampColorA:tint(0),uLampColorB:tint(1),uLampColorC:tint(2),
-    uHeroLamp:lampColor(hero.tune),uParams:[quality,hero.showroom?0:groundMistLevel(weatherState)*[0,1,1.7][profile.groundMist??1],0,0],uWeather:hero.showroom?[0,0,0,0]:[max(weatherState.wet||0,weatherState.rain||0),weatherState.fog||0,weatherState.flash||0,tunnelFog],uLampTune:[0,0,0,0],uWrapScale:1,uState:[day,dusk,night,winter],uSeasons:w,uSky:mood.sky,uMist:mood.mist,uKeyLight:mood.key,uFillLight:mood.fill,uAmbientAdjust:ambientScale-1,uScenePixelAngle:2*Math.tan(cam.fov*.5)/max(1,g.drawingBufferHeight),uMood:mood.mood,
+    uHeroLamp:lampColor(hero.tune),uParams:[quality,hero.showroom?0:groundMistLevel(weatherState)*[0,1,1.7][profile.groundMist??1],!mobilePerf&&budget===0?gfxLevel('reflectLevel'):0,0],uWeather:hero.showroom?[0,0,0,0]:[max(weatherState.wet||0,weatherState.rain||0),weatherState.fog||0,weatherState.flash||0,tunnelFog],uLampTune:[0,0,0,0],uWrapScale:1,uState:[day,dusk,night,winter],uSeasons:w,uSky:mood.sky,uMist:mood.mist,uKeyLight:mood.key,uFillLight:mood.fill,uAmbientAdjust:ambientScale-1,uScenePixelAngle:2*Math.tan(cam.fov*.5)/max(1,size[1]),uMood:mood.mood,
     uSun:lightDir,uDisc:disc,uSunsetTint:mood.sunsetTint,uGrass:palette(['799260','608052','a28a59','dce6ed'],groundWeights),
     uLeaf:palette(['59865c','427752','a96135','959895']),uPetal:palette(['f2c0d1','9bb67a','e3a957','e1e8ed']),
     uCar:[hero.x,hero.y,hero.z],uSpot:[sin(hero.a),-cos(hero.a),abs(hero.body?.lampAnchors?.[0]?.[0]??.62)],
     uGlow:rgb(neonHex(hero.tune)||'000000'),uPaint:rgb(paintHex(hero.tune)),uAccent:rgb(paintHex(hero.tune,1)),uTrimPaint:rgb(paintHex(hero.tune,2)),uAccentFinish:finishZone(hero.tune,1),uTrimFinish:finishZone(hero.tune,2),uBrake:hero.braking?1:0,uShadow:shadow?this.shadowSize:0};
    this.refreshHeadlightShadows(hero,sourceLights,uniforms,plan.mode);
    this.vehicleHeadlightContext.enabled=uniforms.uHeadMode>0;
-   uniforms.uReflect=this.refreshReflection(hero,uniforms)?1:0;
+   this.resizeReflections();
+   uniforms.uReflect=this.refreshReflection(hero,uniforms)?4+Math.log2(this.envSize/128):0;
    uniforms.uRoadOn=this.refreshRoadMirror(cam,hero,uniforms,baseProjection)?1:0;
    if(uniforms.uRoadOn){uniforms.uRoadPlane=this.roadPlane;uniforms.uRoadVP=this.roadVP}
-   if(shadow)this.refreshSunShadows(hero,uniforms,drawObjects,lightDir,target,lightDistance,shadowReach,sunPlan,budget,quality);
+   if(shadow&&shade>=2&&budget===0){
+     // Spread per metre of distance to the caster, longest radius in metres.
+     const soft=(range,reach,spread,longest)=>[1,range*spread/(2*reach),longest/(2*reach),2*reach/range*.55],shop=!!hero.showroom;
+     uniforms.uSoftNear=soft(2*lightDistance,shadowReach,shop?.055:.040,shop?.30:.62);
+     uniforms.uSoftVehicle=soft(2*lightDistance,sunPlan.reach,shop?.075:.060,shop?.26:.34);
+     uniforms.uSoftFar=soft(500,124,.040,.9)
+   }
+   if(shadow)this.refreshSunShadows(hero,uniforms,drawObjects,lightDir,target,lightDistance,shadowReach,sunPlan,budget,shade);
    // HDR highlights are extended in the WebGPU finishing pass only. The
    // WebGL base, exposure, reflection captures and compositing remain SDR,
    // so a dropped HDR frame can never change the tone curve of the scene.
    uniforms.uHDRScene=0;
    const hybrid=typeof webgpuFrameActive==='function'&&webgpuFrameActive();
    const hdrActive=hybrid&&!!gpuPostState?.hdr,hybridSDR=hybrid&&!hdrActive;
-   const aa=activeAA(),width=g.drawingBufferWidth,height=g.drawingBufferHeight;
+   const aa=activeAA();let [width,height]=size;
    // Keep the costly lens effects off when the adaptive performance budget is strained.
    const photo=stage==='photo',{motion,dof}=lensBlurValues(hero,cam,photo,budget,width,height);
    // Tone controls are cheap; keep them independent of adaptive load tiers.
@@ -3782,7 +3905,7 @@ class Graphics {
    const sun=project(vp,cam.eye.map((v,i)=>v+disc[i]*600));
    const flare=budget<2&&!hero.showroom&&sun&&sun[0]>-.035&&sun[0]<1.035&&sun[1]>-.035&&sun[1]<1.035?(profile.postFlare??1)*.91*(day+dusk*.5)*(1-(weatherState.fog||0)*.84)*(1-(weatherState.rain||0)*.90)*(1-tunnelFog):0;
    const trace=profile.rayTracing&&this.sceneDepthExtension&&budget<2?(budget===1?.72:1):0;
-   const post={trace,sharpen,depthRange:[depthNear,depthFar],traceProjection:[projection[0],projection[5],projection[8],projection[9]],bloomQuality:budget===0?2:1,lens:[vignette,grain,chromatic,flare],optics:[sun?.[0]??.5,1-(sun?.[1]??.5),exposure,floor(wall*24)%4096]};
+   const post={upscale,trace,sharpen,depthRange:[depthNear,depthFar],traceProjection:[projection[0],projection[5],projection[8],projection[9]],bloomQuality:budget===0?2:1,lens:[vignette,grain,chromatic,flare],optics:[sun?.[0]??.5,1-(sun?.[1]??.5),exposure,floor(wall*24)%4096]};
    // Shafts fade before the sun leaves the screen and with cloud, rain and tunnels.
    if(sun&&budget<2&&!hero.showroom&&!graphicsSafety&&bloom>0&&(profile.lightShafts??1)>0){
      const sx=sun[0],sy=1-sun[1],edge=clamp((.32-max(-sx,sx-1,-sy,sy-1,0))/.32),low=1-smooth(.35,.95,sky.el);
@@ -3803,7 +3926,8 @@ class Graphics {
    const [px,py,pz]=focusPoint,cw=vp[3]*px+vp[7]*py+vp[11]*pz+vp[15],hp=transform(vp,focusPoint),focus=[clamp(hp[0]/max(.01,cw)*.5+.5,.15,.85),clamp(hp[1]/max(.01,cw)*.5+.5,.15,.85),distance];
    const ao=profile.contactAO!==false&&budget===0&&(quality>=2||hero.showroom||photo)?(quality===3?.72:.52):0;
    const depthBufferNeeded=!graphicsSafety&&!mobilePerf&&this.defaultDepthBits<24&&!!this.sceneDepthExtension;
-   const filtered=this.beginAA(aa,width,height,!graphicsSafety&&(depthBufferNeeded||trace>0||ao>0||fx.some(x=>x>0)||post.lens.some(x=>x>0)||exposure!==0||sharpen>0||hasHeat),!graphicsSafety&&(depthBufferNeeded||trace>0||dof>0||ao>0||flare>0||hasHeat||(!mobilePerf&&budget<3)));
+   const filtered=this.beginAA(aa,width,height,!graphicsSafety&&(upscale||depthBufferNeeded||trace>0||ao>0||fx.some(x=>x>0)||post.lens.some(x=>x>0)||exposure!==0||sharpen>0||hasHeat),!graphicsSafety&&(depthBufferNeeded||trace>0||dof>0||ao>0||flare>0||hasHeat||(!mobilePerf&&budget<3)));
+   if(!filtered&&upscale){width=g.drawingBufferWidth;height=g.drawingBufferHeight}
    const meta=filtered&&temporal?temporalCameraMeta(cam,hero,ratio,quality,budget):null;
    const stable=!!(meta&&temporalCameraStable(this.temporalCandidateMeta,meta));
    this.temporalCandidateMeta=meta;
@@ -3817,7 +3941,7 @@ class Graphics {
    g.viewport(0,0,width,height);
    g.clearColor(.13,.14,.21,1);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);
    this.skyPass(uniforms,view,projection);
-   this.measureGpuPass('scene',()=>{this.use('solid',uniforms);drawObjects(false)});
+   this.measureGpuPass('scene',()=>{this.sceneUniforms=uniforms;this.use('solid',uniforms);drawObjects(false)});
    if(filtered)this.finishAA(aa===3?2:aa,width,height,fx,focus,ao,post);
    if(historyReady)this.rememberTemporal(width,height,meta)
  }

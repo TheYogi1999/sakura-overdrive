@@ -1182,3 +1182,9 @@ body.paintWide #workbench .freePaint{grid-template-columns:minmax(0,1fr) 262px;g
 .eventCard{background:var(--hud-glass);border:1px solid var(--hud-line);border-radius:11px;backdrop-filter:blur(14px)}
 body.liveSettings #modal{background:linear-gradient(108deg,#101923d9,#16232cc2);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-left-color:var(--hud-line)}
 body.liveSettings #popup{background:none;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+/* v126: graphics presets and headings in the settings. */
+.settingsHead{margin:14px 2px 8px;font:700 1.15rem Track;text-transform:uppercase;color:#ff9fb8}.settingsHead:first-of-type{margin-top:2px}
+.presetRow{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:6px}
+.presetRow button{display:grid;gap:3px;padding:9px 6px;border-radius:8px;border:1px solid var(--tile-line);background:var(--tile);color:#e6eff5;text-align:center}
+.presetRow b{font-size:.86rem}.presetRow small{font-size:.68rem;color:#b2c1cd}
+.presetRow button:hover{background:#ffffff1c}.presetRow button.selected{background:#f2557c40;border-color:#ff8ead}.presetRow button.selected small{color:#ffd9e3}

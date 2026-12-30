@@ -46,7 +46,7 @@ function gfxHeader(){
   'Browser: '+(n.userAgent||'?'),
   'Bildschirm: '+innerWidth+'×'+innerHeight+' · Pixeldichte '+(devicePixelRatio||1)+' · Takt '+(measuredCadence||'?')+' Hz · Touch-Gerät '+(mobilePerf?'ja':'nein')+' · Kerne '+(n.hardwareConcurrency||'?')+' · RAM '+(n.deviceMemory||'?')+' GB',
   'GPU: '+gfxGpuName(),
-  'Einstellung: '+['Schnell','Ausgewogen','Hoch','Ultra'][p.quality]+' · Automatik '+AUTO_QUALITY[p.autoQuality??1]+' · Auflösung '+['dynamisch','720p','900p','1080p','1440p','2160p'][p.resolution||0]+' · 120-FPS '+o('fast120')+' · Turbo '+(p.turbo120?'an':'aus')+' · AA '+(p.antialias??1)+' · Spiegelung '+o('reflections')+' · Raytracing '+(p.rayTracing?'an':'aus')+' · WebGPU '+(p.webgpu?'an':'aus')+' · HDR '+(p.hdr?'an':'aus'),
+  'Einstellung: '+['Schnell','Ausgewogen','Hoch','Ultra'][p.quality]+' · Automatik '+AUTO_QUALITY[p.autoQuality??0]+' · Auflösung '+['dynamisch','720p','900p','1080p','1440p','2160p'][p.resolution||0]+' · 120-FPS '+o('fast120')+' · Turbo '+(p.turbo120?'an':'aus')+' · AA '+(p.antialias??1)+' · Spiegelung '+o('reflections')+' · Raytracing '+(p.rayTracing?'an':'aus')+' · WebGPU '+(p.webgpu?'an':'aus')+' · HDR '+(p.hdr?'an':'aus'),
   'Jetzt: '+gfxState()]
 }
 // Plain statement of what the log shows; the first match is the likely cause.
