@@ -36,6 +36,17 @@ assert(notes.filter(x=>/ FPS · /.test(x)).length>=4,'results before the end');v
 vm.runInContext('menuBox.hidden=false;sampleGraphicsTest(now+=16,3)',t);assert(!t.running());assert(/abgebrochen bei Schritt \d+ von \d+ · Menü/.test(notes.at(-1)));
 assert.deepEqual({...t.profile},{quality:2,antialias:3,visualFilter:7,rayTracing:true});assert.equal(t.graphicsTrial,null);
 vm.runInContext('menuBox.hidden=true;startGraphicsTest();for(let i=0;i<6000&&running();i++)sampleGraphicsTest(now+=16,3)',t);assert(!t.running());assert(/^fertig · 12 Ergebnisse/.test(notes.at(-1)),notes.at(-1));assert.deepEqual({...t.profile},{quality:2,antialias:3,visualFilter:7,rayTracing:true});
+// Shader versions are fetched in the background; until one is ready the
+// nearest finished one keeps drawing, and no call waits for the driver.
+vm.runInContext(`{
+ let ready=false,link=true,made=0;const notes=[];gfxNote=undefined;
+ const gl={getExtension:n=>n==='KHR_parallel_shader_compile'?{COMPLETION_STATUS_KHR:99}:null,createProgram:()=>({n:++made}),createShader:()=>({}),shaderSource(){},compileShader(){},attachShader(){},deleteShader(){},deleteProgram(){},bindAttribLocation(){},linkProgram(){},getUniformLocation:(p,n)=>n,
+  getProgramParameter:(p,k)=>{if(k===99)return ready;assert(ready,'the link status is only asked for when finished');return link}};
+ const G=Object.create(Graphics.prototype);Object.assign(G,{gl,programs:{solid:{p:'SM'}},solidPrograms:{SM:{p:'SM'}},solidHeader:'',grassPress:true,solidKey:'SM'});
+ assert.equal(G.solidProgram().p,'SM');G.solidKey='M';assert.equal(G.solidProgram().p,'SM');assert.equal(G.solidProgram().p,'SM');assert.equal(made,1,'started once');
+ ready=true;const m=G.solidProgram();assert.equal(m.p.n,1);assert.equal(m.uniforms.uPress,'uPress');assert.equal(G.solidProgram(),m);
+ ready=false;G.solidKey='GSM';assert.equal(G.solidProgram(),G.programs.solid);link=false;ready=true;assert.equal(G.solidProgram(),G.programs.solid,'a version that does not link falls back');assert.equal(made,2);
+}`.replace('gfxNote=undefined;',''),env);
 // Frame rate in the settings.
 const out={},rate=vm.createContext({round:Math.round,refreshHint:120,$:()=>out});vm.runInContext(game.match(/const previewRate=[\s\S]*?\n}\n/)[0]+'for(let t=1;t<2000;t+=10)samplePreviewRate(t)',rate);
 assert.equal(out.textContent,'100 FPS · 10.0 ms');assert.equal(out.className,'mid');
