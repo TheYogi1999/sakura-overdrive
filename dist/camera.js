@@ -253,7 +253,15 @@ function render3D(dt,input,effectsDt=dt){
        }
      }
      if(!shadow&&ghost?.visible&&dist2(hero,ghost)<205)renderVehicle(ghost,false);
-     for(let v of opponents)if(!v.finished&&(v===cinematic?.target||dist2(v,hero)<(shadow?78:v.traffic?164:226)))renderVehicle(v,shadow)
+     const planes=shadow?null:frustumPlanes(gpu.vp);
+     for(let v of opponents)if(!v.finished&&(v===cinematic?.target||dist2(v,hero)<(shadow?78:v.traffic?164:226))){
+       if(planes&&vehicleOutside(v,planes)){
+         // Outside the picture: only its lamps may still reach into the view.
+         if(!v.truck&&v.body&&dist2(v,hero)<120)v.frame=vehicleBodyFrame(v);
+         continue
+       }
+       renderVehicle(v,shadow)
+     }
    }
    renderVehicle(hero,shadow,!!cam.hide);
    if(cam.inside&&!shadow)renderCockpit(hero);

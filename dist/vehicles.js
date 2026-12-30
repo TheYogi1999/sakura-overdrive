@@ -2204,12 +2204,99 @@ function buildPoliceSUV(t,kind=3){
 function carAssets(v,low=false){
  const t=v.tune,id=bodyId(v),tag=[id,!!t.rareLivery,v.heavyPolice?'utility'+v.copClass:'car',t.kit,t.wing,t.rim,t.rimFinish||0,rimColorHex(t)||0,t.rimLipColor||0,t.headlight||0,t.taillight||0,t.rallyLights||0,t.roofLights||0,t.popupMode||0,t.lampHousing||0,t.lampTint||0,t.wingMaterial||0,t.susp,t.hood,t.exhaust,t.splitter,t.rearLip||0,brakeHex(t,'front'),brakeHex(t,'rear'),t.customRimLip||'',t.customTyreWall||'',t.customTyreText||'',t.brakes||0,t.tyreWall||0,t.tyreWallColor||0,tyreLabel(t),t.tyreTextColor||0,t.neon===5,!!v.police,low,...Object.keys(tuneRanges).filter(k=>k!=="rideHeight"&&k!=="wrapScale"&&!k.endsWith("Camber")).map(k=>tuneValue(t,k))].join('/');
  if(!vehicles.has(tag)){
-   if(vehicles.size>=32){let key=vehicles.keys().next().value,old=vehicles.get(key);gpu.remove(old.body);new Set([...old.wheels,...(old.rearWheels||[]),...(old.frontCalipers||[]),...(old.rearCalipers||[])]).forEach(m=>gpu.remove(m));vehicles.delete(key)}
-   vehicles.set(tag,v.heavyPolice?buildPoliceSUV(t,v.copClass):low?trafficCar(v.id,t):buildCar(id,t,v.police))
+   if(vehicles.size>=32){let key=vehicles.keys().next().value,old=vehicles.get(key);gpu.remove(old.body);for(const q of old.far||[])if(q)new Set([q.body,...q.wheels||[],...q.rearWheels||[]]).forEach(m=>gpu.remove(m));new Set([...old.wheels,...(old.rearWheels||[]),...(old.frontCalipers||[]),...(old.rearCalipers||[])]).forEach(m=>gpu.remove(m));vehicles.delete(key)}
+   const tap=meshTap,own=v===player||v.showroom;meshTap=own?null:new Map();
+   try{const made=v.heavyPolice?buildPoliceSUV(t,v.copClass):low?trafficCar(v.id,t):buildCar(id,t,v.police);if(!own)made.source=meshTap;vehicles.set(tag,made)}finally{meshTap=tap}
  }
  const asset=vehicles.get(tag);vehicles.delete(tag);vehicles.set(tag,asset);return asset
 }
+// Joins all corners inside one small cube. Neighbouring parts share the joined
+// point, so no gaps open; colour, material and facing stay separate.
+function simplifyMesh(parts,cell){
+ const out=new Mesh(),points=new Map(),corners=new Map(),seen=new Set();
+ for(const {mesh,at} of parts){
+   const D=mesh.data,I=mesh.indices,n=D.length/12,map=new Int32Array(n);
+   for(let i=0;i<n;i++){
+     const o=i*12;let x=D[o],y=D[o+1],z=D[o+2],nx=D[o+3],ny=D[o+4],nz=D[o+5];
+     if(at){x+=at[0];y+=at[1];z+=at[2]}
+     // Lamps and light bar keep a finer raster, they are seen first.
+     const lit=D[o+9]===11||D[o+9]===12||D[o+9]===22,size=lit?min(cell,.03):cell;
+     const cellKey=(((round(x/size)+2048)*4096+round(y/size)+2048)*4096+round(z/size)+2048)*2+(lit?1:0);
+     let p=points.get(cellKey);if(!p)points.set(cellKey,p={id:points.size,x:0,y:0,z:0,n:0});
+     p.x+=x;p.y+=y;p.z+=z;p.n++;
+     const ax=abs(nx),ay=abs(ny),az=abs(nz),side=ax>=ay&&ax>=az?nx>0?0:1:ay>=az?ny>0?2:3:nz>0?4:5;
+     const key=((((p.id*6+side)*256+D[o+9])*16+clamp(round(D[o+6]*12),0,15))*16+clamp(round(D[o+7]*12),0,15))*16+clamp(round(D[o+8]*12),0,15);
+     let q=corners.get(key);if(!q)corners.set(key,q={id:corners.size,p,s:[0,0,0,0,0,0,0,0,0],n:0});
+     q.s[0]+=nx;q.s[1]+=ny;q.s[2]+=nz;for(let k=0;k<3;k++)q.s[3+k]+=D[o+6+k];q.s[6]=D[o+9];q.s[7]+=D[o+10];q.s[8]+=D[o+11];q.n++;map[i]=q.id;
+   }
+   for(let i=0;i<I.length;i+=3)out.indices.push(map[I[i]],map[I[i+1]],map[I[i+2]])
+ }
+ const list=[...corners.values()],keep=[];
+ for(let i=0;i<out.indices.length;i+=3){
+   const [a,b,c]=[out.indices[i],out.indices[i+1],out.indices[i+2]],pa=list[a].p.id,pb=list[b].p.id,pc=list[c].p.id;
+   if(pa===pb||pb===pc||pa===pc)continue;
+   // Same three corners in the same turning direction: one triangle is enough.
+   const m=min(a,b,c),code=(a,b,c)=>(a*65536+b)*65536+c,key=a===m?code(a,b,c):b===m?code(b,c,a):code(c,a,b);if(seen.has(key))continue;seen.add(key);keep.push(a,b,c)
+ }
+ // Corners no longer used are dropped.
+ const remap=new Map();out.indices=keep.map(i=>{
+   let id=remap.get(i);if(id!==undefined)return id;
+   const {p,s,n}=list[i],l=hypot(s[0],s[1],s[2])||1;id=remap.size;remap.set(i,id);
+   out.data.push(p.x/p.n,p.y/p.n,p.z/p.n,s[0]/l,s[1]/l,s[2]/l,s[3]/n,s[4]/n,s[5]/n,s[6],s[7]/n,s[8]/n);return id
+ });
+ return out
+}
+// Distance versions of a finished car. 1: fewer corners, turning wheels.
+// 2: one single mesh including the wheels.
+const FAR_CELLS=[0,.045,.10];
+let farBuiltAt=-1;
+function farVehicle(assets,level){
+ const src=assets.source;assets.far??=[];
+ if(assets.far[level]||!src)return assets.far[level]||assets.far[3-level]||null;
+ // At most one build in a while: no jerk when a whole patrol appears.
+ if(wall-farBuiltAt<.12&&wall>=farBuiltAt)return assets.far[3-level]||null;farBuiltAt=wall;
+ const cell=FAR_CELLS[level],body=src.get(assets.body),wheels=assets.wheels.map(m=>src.get(m)),rear=(assets.rearWheels||assets.wheels).map(m=>src.get(m));
+ if(!body||wheels.some(m=>!m)||rear.some(m=>!m)){assets.source=null;return null}
+ let made;
+ if(level===1){
+   const slim=m=>simplifyMesh([{mesh:m}],.062).build(),W=wheels.map(slim);
+   made={body:simplifyMesh([{mesh:body}],cell).build(),wheels:W,rearWheels:rear.every((m,i)=>m===wheels[i])?W:rear.map(slim)}
+ }else{
+   const parts=[{mesh:body}];
+   for(const [i,side] of [[0,-1],[1,1]])for(const axle of assets.axles||[-assets.wb,assets.wb]){
+     const front=axle<0;parts.push({mesh:(front?wheels:rear)[i],at:[side*((front?assets.frontHalf:assets.rearHalf)??assets.wheelHalf??assets.w-.091),(front?assets.frontWheelRadius:assets.rearWheelRadius)??assets.wheelRadius??.362,axle]})
+   }
+   made={body:simplifyMesh(parts,cell).build(),wheels:null}
+ }
+ assets.far[level]=made;if(assets.far[1]&&assets.far[2])assets.source=null;
+ return made
+}
+// 0 full, 1 simplified, 2 single mesh. Measured from the camera; a telephoto
+// view counts as closer. The own car always keeps every detail.
+function vehicleDetail(v,shadow,mirror){
+ if(v===player||v.showroom||v.ghost||v===cinematic?.target)return 0;
+ const eye=gpu.cam?.eye,d=eye?hypot(v.x-eye[0],v.z-eye[2])*min(1.25,(gpu.cam.fov||.96)/.96):dist2(v,player);
+ const q=profile.turbo120||effectiveBudget()>=2?0:profile.quality,one=[24,30,36,40][q],two=[56,70,84,98][q];
+ if(shadow)return d>two*.6?2:d>one*.6?1:0;
+ if(mirror)return d>42?2:d>13?1:0;
+ // A little play at the border, so nothing flickers between two versions.
+ const was=v.detail||0,level=d>two+(was===2?-4:4)?2:d>one+(was>=1?-3:3)?1:0;
+ return v.detail=v.flip||v.wreck?min(1,level):level
+}
+function vehicleOutside(v,planes){
+ if(v===cinematic?.target)return false;
+ const box=(o,s)=>[o.x-s,(o.y||0)-2,o.z-s,o.x+s,(o.y||0)+5.5,o.z+s];
+ return outsideFrustum(box(v,v.truck?6:3.6),planes,.5)&&!(v.trailer&&!outsideFrustum(box(v.trailer,9),planes,.5))
+}
+// Shadows, reflections and the picture ask for the same pose several times.
 function groundCarFrame(v){
+ const w=v.wheelPlane,now=[v.x,v.y,v.z,v.a,v.air,v.flightPitch,v.vy,v.air>0?v.speed:0,v.roll,v.ground,v.showroom,w?.x,w?.z,w?.pitch,w?.roll,w?.lift],c=v.poseCache;
+ if(c&&c.now.every((n,i)=>n===now[i]||n!==n&&now[i]!==now[i]))return c.frame;
+ const frame=measureCarFrame(v);
+ if(!v.showroom)Object.defineProperty(v,'poseCache',{value:{now,frame},configurable:true,writable:true,enumerable:false});
+ return frame
+}
+function measureCarFrame(v){
  const {a,x,y,z}=v,bridge=!v.showroom&&bridgeAt(x,z),lift=v.showroom?0:bridge&&bridgeDrivingHeight(x,z,y)!=null?.146+roadLift(bridge.b.route):v.ground===0?.148:v.ground===1?.114:.046;
  let slope=0,cant=0,settle=0;
  if(v.air>0){
@@ -2601,13 +2688,14 @@ function numberPlateMesh(v,assets){
  if(plateCache.size>40){const k=plateCache.keys().next().value;gpu.remove(plateCache.get(k));plateCache.delete(k)}
  return out
 }
-function renderVehicle(v,shadow,hideBody=false){
+function renderVehicle(v,shadow,hideBody=false,mirror=false){
  if(v.truck){renderTruck(v,shadow);return}
  const isTraffic=!!v.traffic&&!v.police&&!v.crashed&&!v.showroom,range=v.streetRacer?(effectiveBudget()>=2?42:72):profile.turbo120?22:effectiveBudget()>=2?27:48;
  const distance=isTraffic?dist2(v,player):0;
  if(isTraffic&&!shadow)v.meshLOD=v.meshLOD===true?distance>range-4:distance>range+4;
  const low=isTraffic&&(shadow?distance>range*.72:v.meshLOD===true||v.meshLOD===undefined&&distance>range);
  const assets=carAssets(v,low);if(v.flip)v.flipHull=assets.rollHull;const frame=carFrame(v),t=v.tune,damage=v.damage||0;
+ const wanted=vehicleDetail(v,shadow,mirror),lod=wanted?farVehicle(assets,wanted):null,shape=lod||assets,solid=!!lod&&!lod.wheels;
  gpu.gl.uniform1f(gpu.loc.uDamage,damage);
  if(gpu.gl.uniform4fv&&gpu.loc.uDamageZones!=null)gpu.gl.uniform4fv(gpu.loc.uDamageZones,damageZones(v));
  if(!shadow){
@@ -2633,22 +2721,22 @@ function renderVehicle(v,shadow,hideBody=false){
    if(gpu.loc.uWrapScale!=null)g.uniform1f(gpu.loc.uWrapScale,v.police?1:tuneValue(t,'wrapScale')/100);
  }
  const body=vehicleBodyFrame(v,frame);
- if(!hideBody||shadow)gpu.draw(assets.body,body);
+ if(!hideBody||shadow)gpu.draw(shape.body,body);
  gpu.gl.uniform1f(gpu.loc.uDamage,0);
  if(gpu.gl.uniform4fv&&gpu.loc.uDamageZones!=null)gpu.gl.uniform4fv(gpu.loc.uDamageZones,[0,0,0,0]);
- if(!hideBody||shadow)for(let side of [-1,1])for(const axle of assets.axles||[-assets.wb,assets.wb]){
+ if(!solid&&(!hideBody||shadow))for(let side of [-1,1])for(const axle of assets.axles||[-assets.wb,assets.wb]){
    const dz=axle<0?-1:1;
    const wheelIndex=(dz<0?0:2)+(side>0?1:0),travel=v.flip||v.showroom?0:(v.wheelTravel?.[wheelIndex]||0);
    const radius=(dz<0?assets.frontWheelRadius:assets.rearWheelRadius)??assets.wheelRadius??.362,camber=-side*tuneValue(t,dz<0?'frontWheelCamber':'rearWheelCamber')*PI/180;
    const contactLift=radius*(cos(camber)-1)+.115*abs(sin(camber));
    let local=mul(matrix(side*((dz<0?assets.frontHalf:assets.rearHalf)??assets.wheelHalf??assets.w-.091),radius+travel+contactLift,axle,dz===-1?v.steer*.54:0),Zrot(camber));
    if(!shadow&&assets.frontCalipers&&(v===player||v.showroom))gpu.draw((dz>0?assets.rearCalipers:assets.frontCalipers)[side<0?0:1],mul(frame,local));
-   gpu.draw((dz>0&&assets.rearWheels?assets.rearWheels:assets.wheels)[side<0?0:1],mul(frame,mul(local,Xrot(-((v===player||v.showroom)?(dz===1?v.rearSpin??v.spin:v.frontSpin??v.spin):v.spin)))))
+   gpu.draw((dz>0&&shape.rearWheels?shape.rearWheels:shape.wheels)[side<0?0:1],mul(frame,mul(local,Xrot(-((v===player||v.showroom)?(dz===1?v.rearSpin??v.spin:v.frontSpin??v.spin):v.spin)))))
  }
  if(!shadow){
    v.frame=body;v.body=assets;
-   if(!hideBody&&!v.police&&!v.ghost){gpu.gl.uniform1f(gpu.loc.uDamage,damage);if(gpu.gl.uniform4fv&&gpu.loc.uDamageZones!=null)gpu.gl.uniform4fv(gpu.loc.uDamageZones,damageZones(v));gpu.draw(numberPlateMesh(v,assets),body);gpu.gl.uniform1f(gpu.loc.uDamage,0);if(gpu.gl.uniform4fv&&gpu.loc.uDamageZones!=null)gpu.gl.uniform4fv(gpu.loc.uDamageZones,[0,0,0,0])}
-   if(!hideBody&&!v.ghost&&(!v.air||v.air<.4)){
+   if(!hideBody&&!v.police&&!v.ghost&&!wanted){gpu.gl.uniform1f(gpu.loc.uDamage,damage);if(gpu.gl.uniform4fv&&gpu.loc.uDamageZones!=null)gpu.gl.uniform4fv(gpu.loc.uDamageZones,damageZones(v));gpu.draw(numberPlateMesh(v,assets),body);gpu.gl.uniform1f(gpu.loc.uDamage,0);if(gpu.gl.uniform4fv&&gpu.loc.uDamageZones!=null)gpu.gl.uniform4fv(gpu.loc.uDamageZones,[0,0,0,0])}
+   if(!hideBody&&!v.ghost&&wanted<2&&(!v.air||v.air<.4)){
      let g=gpu.gl;transparentBlend(g);
      gpu.draw(contact,mul(v.flip?groundCarFrame({...v,y:driveHeight(v.x,v.z),air:0,roll:0}):frame,matrix(0,.042,0)));
      endTransparent(g)

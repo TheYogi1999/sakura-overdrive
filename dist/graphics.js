@@ -141,6 +141,8 @@ function transparentBlend(g,mode='coverage'){
  g.depthMask(false)
 }
 function endTransparent(g){g.depthMask(true);g.disable(g.BLEND)}
+// Set while a car is built: keeps its source meshes for the distance versions.
+let meshTap=null;
 class Mesh {
  constructor(){this.data=[];this.indices=[];this.frame=null}
  vertex(p,n,c,k,u=0,v=0) {
@@ -185,7 +187,7 @@ class Mesh {
      if(j){let a=base+(j-1)*n+i,b=base+(j-1)*n+(i+1)%n;this.indices.push(a,b,b+n,a,b+n,a+n)}
    }
  }
- build(){return gpu.upload(this)}
+ build(){const out=gpu.upload(this);if(out&&meshTap)meshTap.set(out,this);return out}
 }
 // Retained CPU-side typed storage. Resetting only the logical length keeps
 // the backing arrays alive; capacity grows geometrically on rare peaks.
@@ -3507,7 +3509,7 @@ class Graphics {
    this.skyPass(values,view,projection);this.use('solid',values);
    drawRoadMirrorWorld(hero,cam);
    if(gfxLevel('reflectLevel')>=2&&effectiveBudget()===0){
-     for(const o of opponents)if(!o.finished&&dist2(o,hero)<65)renderVehicle(o,false);
+     for(const o of opponents)if(!o.finished&&dist2(o,hero)<65)renderVehicle(o,false,false,true);
      renderVehicle(hero,false)
    }
    g.bindFramebuffer(g.FRAMEBUFFER,null);g.activeTexture(g.TEXTURE0+4);g.bindTexture(g.TEXTURE_2D,this.roadTex);g.activeTexture(g.TEXTURE0);
@@ -3543,7 +3545,7 @@ class Graphics {
      if(shop){gpu.draw(showFloor);if(typeof studioCeiling!=='undefined')gpu.draw(studioCeiling)}else{
        drawReflectionWorld(hero,dir);
        // Other cars pass by in the paint of the own car.
-       if(gfxLevel('reflectLevel')===3&&effectiveBudget()===0)for(const o of opponents)if(!o.finished&&!o.ghost&&o!==hero&&dist2(o,hero)<42&&(o.x-hero.x)*dir[0]+(o.z-hero.z)*dir[2]>-4)renderVehicle(o,false)
+       if(gfxLevel('reflectLevel')===3&&effectiveBudget()===0)for(const o of opponents)if(!o.finished&&!o.ghost&&o!==hero&&dist2(o,hero)<42&&(o.x-hero.x)*dir[0]+(o.z-hero.z)*dir[2]>-4)renderVehicle(o,false,false,true)
      }
    }
    g.bindFramebuffer(g.FRAMEBUFFER,null);g.activeTexture(g.TEXTURE0+3);g.bindTexture(g.TEXTURE_CUBE_MAP,this.envCube);
