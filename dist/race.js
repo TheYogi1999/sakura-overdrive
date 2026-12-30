@@ -81,7 +81,7 @@ function readWorldReports(){try{const list=JSON.parse(localStorage.getItem(REPOR
 let worldReports=readWorldReports(),reportSequence=0;
 function makeReportDraft(p,source='Fahrzeug'){
  const x=clamp(p.x,-WEDGE,WEDGE),z=clamp(p.z,-WEDGE,WEDGE),n=nearest(x,z);
- return {id:'r-'+Date.now().toString(36)+'-'+(++reportSequence).toString(36),x,z,y:Number.isFinite(p.y)?p.y:driveHeight(x,z),heading:p.a||0,district:zone(x,z),road:n.r?.title||'',roadDistance:round(n.d||0),source,conditions:currentWorldStatus(),car:models[player.id]?.name||'',created:new Date().toISOString(),version:132,category:REPORT_CATEGORIES[0],radius:30,comment:''}
+ return {id:'r-'+Date.now().toString(36)+'-'+(++reportSequence).toString(36),x,z,y:Number.isFinite(p.y)?p.y:driveHeight(x,z),heading:p.a||0,district:zone(x,z),road:n.r?.title||'',roadDistance:round(n.d||0),source,conditions:currentWorldStatus(),car:models[player.id]?.name||'',created:new Date().toISOString(),version:133,category:REPORT_CATEGORIES[0],radius:30,comment:''}
 }
 function persistWorldReports(){try{localStorage.setItem(REPORT_KEY,JSON.stringify(worldReports));return true}catch(e){return false}}
 function clearAllWorldReports(){
@@ -104,7 +104,7 @@ function storeWorldReport(draft,comment,category,radius){
  const i=worldReports.findIndex(o=>o.id===r.id);if(i>=0)worldReports[i]=r;else if(worldReports.length<150)worldReports.push(r);else return null;
  return {report:r,persisted:persistWorldReports()};
 }
-function exportWorldReports(){return JSON.stringify({game:'Sakura Overdrive',schema:1,version:132,coordinateSystem:'Spielwelt, X/Z in Metern; Y Höhe',reports:worldReports},null,2)}
+function exportWorldReports(){return JSON.stringify({game:'Sakura Overdrive',schema:1,version:133,coordinateSystem:'Spielwelt, X/Z in Metern; Y Höhe',reports:worldReports},null,2)}
 function worldSelection(k){
  if(k==='weather')return selectedWeather();
  if(k==='season')return profile.autoSeason?0:1+selectedSeason();
@@ -447,6 +447,8 @@ function makeCop(p,kind=0){
  const c=policeClasses[kind],body=policeBodyNames[kind],t={...standard(c.id),...(body?policeShapes[body].stock:{}),engine:kind?2:1,brakes:1,driveTrain:1,neon:5,tyre:kind===4||kind===6||kind===7?1:standard(c.id).tyre},o=spawn(p,c.id,t);
  // Roadworthy pursuit setup: slightly heavier and better planted, not invulnerable.
  const spec=o.spec;spec.mass*=1.12;spec.acc*=1.10;spec.limit*=1.065;spec.grip*=1.12;spec.balance*=.86;spec.turn*=1.075;
+ // Patrol cars of the first level: a little quicker off the line and on top.
+ if(kind===0){spec.acc*=1.12;spec.limit*=1.09}
  if(kind===HIGHWAY_POLICE){
    // Sports car with a 300 km/h top speed. It has to build that speed up
    // through drive() like every other vehicle.
@@ -799,7 +801,7 @@ function moveWrecks(dt){
  }
  if(simulationTick%120===0)cleanupWrecks();
 }
-const PLAYER_FIRMNESS=1.35,PLAYER_POLICE_DAMAGE=.72;
+const PLAYER_FIRMNESS=1.35,POLICE_FIRMNESS=1.7,PLAYER_POLICE_DAMAGE=.72;
 // A single mass-weighted body contact per pair per step. Overlapping
 // capsule samples are gathered before applying an impulse, preventing
 // four separate pushes or double damage from the same physical collision.
@@ -830,6 +832,10 @@ function vehicleContact(a,b){
  // Against police cars the player's own car stands firmer than its weight.
  const firm=(v,w)=>typeof player!=='undefined'&&v===player&&w.police?PLAYER_FIRMNESS:1;
  const A=shape(a),B=shape(b),m=(a.spec?.mass||1400)*firm(a,b),n=(b.spec?.mass||1400)*firm(b,a);let hit=null;
+ // Active police cars are hard to shove aside, without hitting the player any
+ // harder. Only a car braking in front brings its full weight to bear.
+ const planted=(v,w)=>typeof player!=='undefined'&&w===player&&v.police&&!v.wreck&&!v.roadblock?POLICE_FIRMNESS:1,blocks=v=>v.pursuitRole==='front'||v.pursuitRole==='front2';
+ const pa=planted(a,b),pb=planted(b,a),ma=m*pa,nb=n*pb,mShare=blocks(a)?ma:m,nShare=blocks(b)?nb:n;
  for(const i of [-A.l,0,A.l])for(const j of [-B.l,0,B.l]){
    const x=a.x+sin(a.a)*i-b.x-sin(b.a)*j,z=a.z-cos(a.a)*i-b.z+cos(b.a)*j,d=hypot(x,z),depth=A.r+B.r-d;
    if(depth<=0||hit&&depth<=hit.depth)continue;
@@ -838,7 +844,17 @@ function vehicleContact(a,b){
    hit={nx,nz,depth,impact:max(0,-rvx*nx-rvz*nz)}
  }
  if(!hit)return null;
- const {nx,nz,depth,impact}=hit,am=n/(m+n),bm=m/(m+n),push=max(0,depth-.005)*.84;
+ // Bumper to bumper is a flat contact: without this the round shapes let the
+ // player slide off sideways past the car braking in front.
+ const wall=blocks(a)&&b===player?a:blocks(b)&&a===player?b:null;
+ if(wall){
+   const me=wall===a?b:a,q=localAt(wall,me.x,me.z);
+   if(q.f<-2.3&&abs(q.s)<1.45&&cos(angle(me.a-wall.a))>.8){
+     const t=1-smooth(.95,1.45,abs(q.s)),k=wall===a?1:-1,x=mix(hit.nx,sin(wall.a)*k,t),z=mix(hit.nz,-cos(wall.a)*k,t),l=hypot(x,z)||1;
+     hit.nx=x/l;hit.nz=z/l;hit.impact=max(0,-(a.vx-b.vx)*hit.nx-(a.vz-b.vz)*hit.nz)
+   }
+ }
+ const {nx,nz,depth,impact}=hit,am=nShare/(ma+nShare),bm=mShare/(mShare+nb),push=max(0,depth-.005)*.84;
  a.x+=nx*push*am;a.z+=nz*push*am;b.x-=nx*push*bm;b.z-=nz*push*bm;
  if(impact>.02){
    const impulse=impact*(a.heavyPolice||b.heavyPolice?1.055:1.12);
@@ -1181,7 +1197,7 @@ function containmentRoom(b,v){
 // close the back; only they may push.
 const fastPolice=o=>!o.heavyPolice&&o.spec.limit>62;
 const policeTop=o=>o.highwayPolice&&onHighway(o)?HIGHWAY_POLICE_SPEED:onHighway(o)?o.spec.limit*.985:min(o.spec.limit*.985,o.heavyPolice?66:74);
-const boxBraking=[0,1.4,2.0,2.6,3.3,4.1,4.8];
+const boxBraking=[0,1.8,2.7,4.2,5.2,6.2,7.2];
 // The plan has one of these forms, the driving is shared:
 //  follow   level 1: everybody keeps a lane and a gap behind the player
 //  stop     one car overtakes and brakes in front, the others keep back
@@ -1230,7 +1246,9 @@ function containmentPlan(r,cops,v,seen){
    // On a wide fast road a second car joins it and both lanes are closed.
    if(rolling&&slots.front&&near.length>=3&&pick('front2',ahead,lead)){
      const a=localAt(b,slots.front.car.x,slots.front.car.z).s,c=localAt(b,slots.front2.car.x,slots.front2.car.z).s,keep=old.front2&&old.front?.car===slots.front.car?sign(old.front2.s):a>c?-1:1;
-     slots.front2.s=1.09*keep;slots.front.s=-1.09*keep;
+     slots.front2.s=1.09*keep;
+     // The first car blocks the middle until its partner has arrived.
+     slots.front.s=localAt(b,slots.front2.car.x,slots.front2.car.z).f>4?-1.09*keep:0;
      passSide=slots.front.passSide=overtaking(slots.front,'front',0);slots.front2.passSide=overtaking(slots.front2,'front2',passSide)
    }
  }
@@ -1380,7 +1398,8 @@ function driveContainment(o,slot,plan,r,dt){
  // For aligned cars use a forward look-ahead, not the angle to a point
  // beside/behind the bumper: this avoids spinning while side by side.
  if(aligned&&moving&&!far){
-   const look=clamp(5+o.speed*.31+max(0,longError)*.24,5,22);
+   // Cars in front answer a change of lane quickly.
+   const look=front&&!passing?clamp(5+o.speed*.20,5,14):clamp(5+o.speed*.31+max(0,longError)*.24,5,22);
    target=containmentPoint(b,q.f+look,q.s+clamp(latError,-8,8));
    // Cars further away follow the bend of the road, not the player's tangent.
    if(abs(q.f)>16){
@@ -1397,7 +1416,7 @@ function driveContainment(o,slot,plan,r,dt){
    // Real brakes in the front car; the player's velocity is never changed.
    // Gentle until the formation is complete, then everybody slows together.
    const paced=held?min(b.speed+1,plan.squeeze.from-boxBraking[heat]*(elapsedSim-plan.squeeze.at)):b.speed;
-   desired=min(desired,max(0,min(paced,b.speed-(held?heat>=5?7.0:heat>=4?5.0:3.2:heat>=5?3.4:2.0)))+(held&&q.f<7?-1:clamp((wantF-q.f)*.55,-3,2.4)))
+   desired=min(desired,max(0,min(paced,b.speed-(held?heat>=5?11:heat>=4?9:heat>=3?6.5:4.6:heat>=5?5:3.4)))+(held&&q.f<7?-2.5:clamp((wantF-q.f)*.55,-3,2.4)))
  }
  if(rear&&held&&aligned&&abs(q.s)<2.1&&q.f<-2.6&&q.f>-12&&(o.heavyPolice&&heat>=5)){
    // Heavy vehicles push slowly from behind once the box is closed; continue
@@ -1529,7 +1548,7 @@ function updateCops(dt){
    const block=ownBlockAhead(o);let dir=angle((block?.near?atan2(block.x-o.x,o.z-block.z):atan2(dx,-dz))-o.a);o.memory=max(0,o.memory-dt);
    const rev=o.memory>0,targetSpeed=hypot(locate.vx,locate.vz);
    const rapid=!o.heavyPolice&&onHighway(o);
-   const cap=rapid?(abs(dir)>1?13:abs(dir)>.42?30:abs(dir)>.24?58:seen||r.searchAge<9?policeTop(o):45):(abs(dir)>1?13:abs(dir)>.42?27:seen?min(heat>=4?76:64,47+i*2.4+r.wanted*2.95):29)*(policeClasses[o.copClass||0]?.cap||1);
+   const cap=rapid?(abs(dir)>1?13:abs(dir)>.42?30:abs(dir)>.24?58:seen||r.searchAge<9?policeTop(o):45):(abs(dir)>1?13:abs(dir)>.42?27:seen?min(heat>=4?76:68,(heat<=2?53:49)+i*2.4+r.wanted*2.95):29)*(policeClasses[o.copClass||0]?.cap||1);
    // Fast cars do not ram from behind: they keep a gap until they can pass.
    const behind=seen&&!o.heavyPolice&&d<40&&cos(angle(o.a-known.a))>.5&&localAt(known,o.x,o.z).f<0,hold=behind?6.2+min(4,targetSpeed*.08):3.8;
    const space=policeSpacing(o,min(cap,block?block.limit:cap,seen&&d<150&&!o.incomingAttack?targetSpeed+3+max(0,d-hold)*.30:cap,targetSpeed*(heat>=4&&!behind?1.08:.98)+sqrt((heat>=4?25:20)*max(0,d-hold))));
