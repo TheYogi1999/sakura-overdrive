@@ -122,11 +122,36 @@ function startGameBenchmark(){
  $('benchmarkHud').hidden=false;$('benchmarkHud').textContent='Benchmark · 12 s';
  tip('Benchmark läuft · normal weiterfahren')
 }
+// Graphics test: switches one thing at a time for three seconds and writes the
+// frame rate of each step to the graphics log. Saved settings stay untouched.
+const graphicsTests=[['Alles wie eingestellt',{}],['Schatten Mittel',{shadowLevel:1}],['Schatten Aus',{shadowLevel:0}],['Spiegelungen Aus',{reflectLevel:0}],['Gras und Blumen Aus',{plantLevel:0}],['Alle drei Mittel',{shadowLevel:1,reflectLevel:1,plantLevel:1}],['Szene nur 720p',{resolution:1}],['Nochmals wie eingestellt',{}]];
+let graphicsTest=null;
+function startGraphicsTest(){
+ if(!gpu||gpu.fallback||!['paused','drive'].includes(stage)){tip('Starte zuerst eine Fahrt.');return}
+ closeDialog();if(stage!=='drive')return;
+ cancelGameBenchmark();graphicsTest={step:-1,time:0,last:null,frames:0,span:0,cpu:0,results:[]};nextGraphicsTest();tip('Grafik-Test läuft · am besten stehen bleiben')
+}
+function nextGraphicsTest(){
+ const q=graphicsTest;q.step++;q.time=q.frames=q.span=q.cpu=0;graphicsTrial=graphicsTests[q.step]?.[1]||null;resizeGame();
+ if(q.step<graphicsTests.length){$('benchmarkHud').hidden=false;$('benchmarkHud').textContent='Grafik-Test '+(q.step+1)+'/'+graphicsTests.length+' · '+graphicsTests[q.step][0];return}
+ const list=q.results;stopGraphicsTest();for(const x of list)gfxNote('Test',x);tip('Grafik-Test fertig · Ergebnis steht im Grafik-Protokoll')
+}
+function stopGraphicsTest(){if(!graphicsTest)return;graphicsTest=null;graphicsTrial=null;$('benchmarkHud').hidden=true;resizeGame()}
+function sampleGraphicsTest(time,cpuMs){
+ const q=graphicsTest;if(!q)return;
+ if(stage!=='drive'||!menuBox.hidden){stopGraphicsTest();return}
+ const dt=q.last===null?0:time-q.last;q.last=time;if(!(dt>0))return;
+ // The first second belongs to the change itself: maps and pictures are rebuilt.
+ q.time+=dt;if(q.time<1000)return;q.frames++;q.span+=dt;q.cpu+=cpuMs||0;
+ if(q.time<3200&&q.frames<400)return;
+ q.results.push(graphicsTests[q.step][0]+': '+round(1000*q.frames/q.span)+' FPS · '+(q.span/q.frames).toFixed(1)+' ms · CPU '+(q.cpu/q.frames).toFixed(1)+' ms · Szene '+gpu.sceneSize().join('×'));nextGraphicsTest()
+}
 function cancelGameBenchmark(){
  if(!gameBenchmark)return;
  gameBenchmark=null;$('benchmarkHud').hidden=true;
 }
 function sampleGameBenchmark(time,cpuMs){
+ sampleGraphicsTest(time,cpuMs);
  const q=gameBenchmark;if(!q)return;
  // Do not count time paused in a menu, hidden tabs or a frame in another mode.
  if(!menuBox.hidden||!['drive','count','garage'].includes(stage)){q.last=null;return}
@@ -158,13 +183,13 @@ function resizeGame(){
  let fxDpr=highRefresh()?min(dpr,1.15):dpr;
  let pixels=profile.turbo120&&highRefresh()?(mobilePerf?480000:730000):(highRefresh()?(mobilePerf?[520000,900000,1650000,2450000]:[720000,1250000,2450000,4200000]):[925000,2090000,3900000,6100000])[profile.quality];
  let worldDpr=min(dpr,sqrt(pixels/(w*h)))*(highRefresh()?renderScale:1);
- const fixed=[0,720,900,1080,1440,2160][profile.resolution||0];
+ const fixed=[0,720,900,1080,1440,2160][graphicsTrial?.resolution??profile.resolution??0];
  sceneHeight=0;
  if(fixed){
    // Below the screen resolution only the scene is smaller. The picture is
    // scaled up edge by edge to the full screen in the last pass.
    const screenDpr=min(devicePixelRatio||1,4096/w,4096/h);worldDpr=min(fixed/h,4096/w,4096/h);
-   if(!mobilePerf&&!graphicsSafety&&worldDpr<screenDpr*.97){sceneHeight=fixed;worldDpr=screenDpr}
+   if(!mobilePerf&&!graphicsSafety&&!profile.webgpu&&worldDpr<screenDpr*.97){sceneHeight=fixed;worldDpr=screenDpr}
  }
  if(graphicsSafety){worldDpr=min(worldDpr,1280/w,720/h);fxDpr=min(fxDpr,1)}
  const canvas=$('world');
@@ -1618,7 +1643,7 @@ function requestEngineBank(family){
  const ctx=soundCtx,record={buffer:null,failed:false};engineBankCache.set(family,record);
  // Single asset request per selected family; failures keep the proven old
  // sound for this session and do not trigger a request on every audio frame.
- record.promise=Promise.resolve().then(()=>fetch('assets/engine-banks/'+family+'.wav?v=127')).then(res=>{
+ record.promise=Promise.resolve().then(()=>fetch('assets/engine-banks/'+family+'.wav?v=128')).then(res=>{
    if(!res.ok)throw Error('Engine bank unavailable');return res.arrayBuffer()
  }).then(bytes=>ctx.decodeAudioData(bytes)).then(buffer=>{
    if(!buffer||!Number.isFinite(buffer.duration)||buffer.duration+.001<playerEngineBanks[family][3]/engineBankRate)throw Error('Engine bank incomplete');

@@ -35,3 +35,12 @@ for(const s of ['softShadowPCF','uSoftVehicle','upscaleFragment','resizeReflecti
 const sets=vm.runInNewContext('('+menu.match(/const graphicsPresets=(\[[\s\S]*?\]);/)[1]+')');assert.equal(sets.length,5);for(const q of sets)assert.deepEqual(Object.keys(q.set).sort(),Object.keys(sets[0].set).sort());
 assert(html.indexOf('graphics.js')<html.indexOf('meadow.js')&&html.indexOf('meadow.js')<html.indexOf('camera.js'));
 console.log('PASS presets, shaders and load order');
+// v128: the running graphics test overrides levels without touching the save;
+// blocks grown row by row equal those built in one go.
+vm.runInContext(`{
+profile.shadowLevel=3;graphicsTrial={shadowLevel:0};assert.equal(gfxLevel('shadowLevel'),0);assert.equal(profile.shadowLevel,3);graphicsTrial=null;assert.equal(gfxLevel('shadowLevel'),3);
+const b=meadowStart(20,-30);let rows=0;while(b.i<MEADOW_SIDE){meadowRow(b);rows++}assert.equal(rows,MEADOW_SIDE);assert.deepEqual(meadowFinish(b).kinds.map(k=>[...k]),meadowBuild(20,-30).kinds.map(k=>[...k]));
+let t=0;clockMs=()=>t+=.4;meadowReset();meadowEye=[0,0,0];assert.equal(meadowStream([0,0,0],58),false,'work stops at the time limit');assert(meadowBlocks.size<2);for(let i=0;i<4000&&!meadowStream([0,0,0],58);i++);assert(meadowBlocks.size>60);
+}`,env);
+assert(shader.includes('if(blockers<.5)return 1.;')&&shader.includes('if(blockers>7.5)return 0.;')&&shader.includes('texture2DLodEXT(uMap'));
+console.log('PASS graphics test and row by row growth');

@@ -540,27 +540,38 @@ float stableShadowPCF(vec3 uv,vec4 region,float bias,vec2 origin){
  float d=lightPass(base+vec2(1.,1.),uv.z,bias,region,origin);
  return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);
 }
-// Soft shadows with distance: a first search finds how far away the caster is,
-// the filter then widens with that distance. soft = on, spread, limit, slope.
+// Soft shadows with distance. Eight samples search for casters first: without
+// any the pixel is lit, with only casters it lies in the core of the shadow.
+// Just the narrow border between them pays for the wide filter. Reading with a
+// fixed level keeps these early exits real branches on every driver.
+#ifdef ATLAS_GRADIENTS
+#define SHADOW_READ(at) texture2DLodEXT(uMap,at,0.).rg
+#else
+#define SHADOW_READ(at) texture2D(uMap,at).rg
+#endif
 float softShadowPCF(vec3 uv,vec4 region,float bias,vec2 origin,vec4 soft,vec3 n){
  float turn=6.2831853*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
- float cs=cos(turn),sn=sin(turn);mat2 spin=mat2(cs,sn,-sn,cs);
+ float cs=cos(turn),sn=sin(turn);
  float ndl=max(.12,dot(n,uSun)),slope=min(2.2,sqrt(max(0.,1.-ndl*ndl))/ndl)*soft.w;
  float blockers=0.,depthSum=0.,search=soft.z*.62;
- for(int i=0;i<10;i++){
-   float k=float(i)+.5,q=sqrt(k*.1),a=k*2.3999632;vec2 o=spin*vec2(cos(a),sin(a))*q*search;
-   vec2 at=clamp(uv.xy+o,vec2(.5/region.x),vec2(1.-.5/region.x));
-   float z=dot(texture2D(uMap,at*region.yz+origin).rg,vec2(1.,1./255.));
+ vec2 lo=vec2(1.5/region.x),hi=vec2(1.-1.5/region.x);
+ // The golden angle is stepped with a fixed rotation instead of sin and cos.
+ mat2 golden=mat2(-.7373688,.6754903,-.6754903,-.7373688);vec2 dir=vec2(cs,sn);
+ for(int i=0;i<8;i++){
+   float q=sqrt((float(i)+.5)*.125);vec2 at=clamp(uv.xy+dir*q*search,lo,hi);dir=golden*dir;
+   float z=dot(SHADOW_READ(at*region.yz+origin),vec2(1.,1./255.));
    if(z<uv.z-bias-q*search*slope){blockers+=1.;depthSum+=z;}
  }
  if(blockers<.5)return 1.;
- float radius=clamp((uv.z-depthSum/blockers)*soft.y,1.15/region.x,soft.z);
- float lit=0.;
- for(int i=0;i<16;i++){
-   float k=float(i)+.5,q=sqrt(k*.0625),a=k*2.3999632;vec2 o=spin*vec2(cos(a),sin(a))*q*radius;
-   lit+=stableShadowPCF(vec3(uv.xy+o,uv.z),region,bias+q*radius*slope,origin);
+ if(blockers>7.5)return 0.;
+ float radius=clamp((uv.z-depthSum/blockers)*soft.y,1.15/region.x,soft.z),lit=0.;
+ for(int i=0;i<12;i++){
+   float q=sqrt((float(i)+.5)*.0833333);vec2 px=clamp(uv.xy+dir*q*radius,lo,hi)*region.x-.5,base=floor(px),f=px-base;dir=golden*dir;
+   vec2 step=region.yz/region.x,at=(base+.5)*step+origin;float limit=uv.z-bias-q*radius*slope;const vec2 k=vec2(1.,1./255.);
+   vec4 s=vec4(dot(SHADOW_READ(at),k),dot(SHADOW_READ(at+vec2(step.x,0.)),k),dot(SHADOW_READ(at+vec2(0.,step.y)),k),dot(SHADOW_READ(at+step),k));
+   s=1.-vec4(lessThan(s,vec4(limit)));lit+=mix(mix(s.x,s.y,f.x),mix(s.z,s.w,f.x),f.y);
  }
- return lit*.0625;
+ return lit*.0833333;
 }
 float nearStaticShadow(vec3 n){
  vec2 t=abs(vLight.xy-.5);
@@ -3475,7 +3486,7 @@ class Graphics {
  resizeReflections(){
    if(!this.envCube||!this.roadTex)return;
    const level=gfxLevel('reflectLevel'),fine=!mobilePerf&&effectiveBudget()===0,limit=this.shadowLimit||2048;
-   const env=fine?[128,128,256,512][level]:128,road=min(limit,fine?[512,512,1024,2048][level]:512),g=this.gl;
+   const env=fine?[128,128,256,512][level]:128,road=min(limit,fine?[512,512,768,1024][level]:512),g=this.gl;
    if(env!==this.envSize){
      for(const t of [this.envCube,this.envDummy])if(t)g.deleteTexture(t);
      if(this.envFbo)g.deleteFramebuffer(this.envFbo);this.envSize=env;this.initReflection();g.activeTexture(g.TEXTURE0)
@@ -3496,7 +3507,7 @@ class Graphics {
    if(heightOver<.35){this.roadReady=false;return false}
    const origin=this.roadOrigin,hard=!this.roadReady||!origin||hypot(x-origin.x,z-origin.z)>13;
    const fast=profile.fast120!==false,eyeWas=this.roadEye;
-   if(!hard&&eyeWas&&hypot(...vsub(cam.eye,eyeWas))<4&&wall-(this.roadLast??-1)<(effectiveBudget()>=2?.13:effectiveBudget()===1?.115:gfxLevel('reflectLevel')===3&&!mobilePerf?.0155:gfxLevel('reflectLevel')===2?.033:fast?.075:.018))return true;
+   if(!hard&&eyeWas&&hypot(...vsub(cam.eye,eyeWas))<4&&wall-(this.roadLast??-1)<max(2.5/max(20,typeof currentFps==='number'&&currentFps||120),effectiveBudget()>=2?.13:effectiveBudget()===1?.115:(weatherState.wet||0)<.06&&(weatherState.rain||0)<.06?.14:gfxLevel('reflectLevel')===3&&!mobilePerf?.032:gfxLevel('reflectLevel')===2?.05:fast?.075:.018))return true;
    // Car and road picture take turns, so no frame has to draw both.
    if(!hard&&eyeWas&&this.envLast===wall&&wall-(this.roadLast??-1)<.03)return true;
    const flip=(xyz,dir=false)=>{const d=2*(vdot(normal,xyz)-(dir?0:plane[3]));return xyz.map((v,i)=>v-normal[i]*d)};
@@ -3525,12 +3536,13 @@ class Graphics {
    g.disable(g.DEPTH_TEST);g.drawArrays(g.TRIANGLES,0,3);g.enable(g.DEPTH_TEST)
  }
  refreshReflection(hero,uniforms){
+   const slow=2.5/max(20,typeof currentFps==='number'&&currentFps||120);
    if(!this.canReflect||gfxLevel('reflectLevel')===0||profile.reflections===false||effectiveBudget()>=2)return false;
    const g=this.gl,shop=!!hero.showroom,eye=[hero.x,hero.y+1.45,hero.z];
    const origin=this.envOrigin;
    const hard=!this.envReady||shop!==this.envShop||!origin||hypot(eye[0]-origin[0],eye[2]-origin[2])>88;
-   const interval=effectiveBudget()===1?.35:shop?.14:gfxLevel('reflectLevel')===3&&!mobilePerf?.0155:gfxLevel('reflectLevel')===2?.05:profile.fast120!==false?.13:.03;
-   if(!hard&&wall-(this.envLast??-1)<interval)return this.envReady;
+   const interval=effectiveBudget()===1?.35:shop?.14:gfxLevel('reflectLevel')===3&&!mobilePerf?.045:gfxLevel('reflectLevel')===2?.08:profile.fast120!==false?.13:.03;
+   if(!hard&&wall-(this.envLast??-1)<max(interval,slow))return this.envReady;
    const dirs=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
    const ups=[[0,-1,0],[0,-1,0],[0,0,1],[0,0,-1],[0,-1,0],[0,-1,0]];
    g.activeTexture(g.TEXTURE0+3);g.bindTexture(g.TEXTURE_CUBE_MAP,this.envDummy);g.activeTexture(g.TEXTURE0);
@@ -3880,7 +3892,6 @@ class Graphics {
      const soft=(range,reach,spread,longest)=>[1,range*spread/(2*reach),longest/(2*reach),2*reach/range*.55],shop=!!hero.showroom;
      uniforms.uSoftNear=soft(2*lightDistance,shadowReach,shop?.055:.040,shop?.30:.62);
      uniforms.uSoftVehicle=soft(2*lightDistance,sunPlan.reach,shop?.075:.060,shop?.26:.34);
-     uniforms.uSoftFar=soft(500,124,.040,.9)
    }
    if(shadow)this.refreshSunShadows(hero,uniforms,drawObjects,lightDir,target,lightDistance,shadowReach,sunPlan,budget,shade);
    // HDR highlights are extended in the WebGPU finishing pass only. The

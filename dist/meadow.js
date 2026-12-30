@@ -2,7 +2,7 @@
 // Dense ground cover around the camera: flower meadow and wild growth in turn.
 // Small patch meshes are instanced; positions are cached in 12 m blocks.
 const MEADOW_CELL=1.5,MEADOW_SIDE=8,MEADOW_BLOCK=MEADOW_CELL*MEADOW_SIDE,MEADOW_KINDS=6,MEADOW_CACHE=520;
-const meadowRadius=[0,30,46,66];
+const meadowRadius=[0,28,42,58];
 const meadowBlocks=new Map();
 let meadowMeshes=null,meadowOwner=null,meadowGroups=null,meadowScratch=null,meadowDrawn=0,meadowEye=null;
 // 0 = flower meadow, 1 = wild growth. Fields of 60 to 120 m with soft borders.
@@ -55,10 +55,11 @@ function meadowSetup(){
 }
 // Six bits per slope axis and six for the scale share one float exactly.
 const meadowPack=(scale,gx,gz)=>clamp(round((scale-.5)*50),0,63)+64*clamp(round(gx*40+32),0,63)+4096*clamp(round(gz*40+32),0,63);
-function meadowBuild(ix,iz){
- const x0=ix*MEADOW_BLOCK,z0=iz*MEADOW_BLOCK,r=rng(((ix*73856093)^(iz*19349663))>>>0),kinds=Array.from({length:MEADOW_KINDS},()=>[]);
- let lo=Infinity,hi=-Infinity;
- for(let i=0;i<MEADOW_SIDE;i++)for(let j=0;j<MEADOW_SIDE;j++){
+function meadowStart(ix,iz){return {ix,iz,r:rng(((ix*73856093)^(iz*19349663))>>>0),kinds:Array.from({length:MEADOW_KINDS},()=>[]),lo:Infinity,hi:-Infinity,i:0}}
+// One row of eight cells; a block is spread over several pictures.
+function meadowRow(b){
+ const x0=b.ix*MEADOW_BLOCK,z0=b.iz*MEADOW_BLOCK,{r,kinds}=b,i=b.i++;
+ for(let j=0;j<MEADOW_SIDE;j++){
    let x=x0+(i+.5)*MEADOW_CELL+(r()-.5)*.36,z=z0+(j+.5)*MEADOW_CELL+(r()-.5)*.36,small=false;const pick=r(),size=r(),gate=r();
    const free=(x,z,d)=>openLand(x,z,d)&&surface(x,z)===2&&visualPlantClear(x,z);
    if(!free(x,z,.78)){
@@ -77,21 +78,30 @@ function meadowBuild(ix,iz){
    else k=drift>.62?(pick<.74?2:1):drift<.30?(pick<.55?5:0):pick<.44?0:pick<.80?1:2;
    const scale=small?.50+size*.10:(city?.68:.84)+size*.42+(k===3?.08:0);
    if(small&&k===3)k=0;
-   kinds[k].push(x,y-.02,z,meadowPack(scale,gx,gz));lo=min(lo,y);hi=max(hi,y)
+   kinds[k].push(x,y-.02,z,meadowPack(scale,gx,gz));b.lo=min(b.lo,y);b.hi=max(b.hi,y)
  }
- return {x:x0+MEADOW_BLOCK/2,z:z0+MEADOW_BLOCK/2,kinds:kinds.map(a=>new Float32Array(a)),bounds:[x0-.8,lo-.3,z0-.8,x0+MEADOW_BLOCK+.8,hi+1.4,z0+MEADOW_BLOCK+.8],empty:!Number.isFinite(lo)}
 }
-function meadowReset(){meadowBlocks.clear();meadowEye=null}
+function meadowFinish(b){
+ const x0=b.ix*MEADOW_BLOCK,z0=b.iz*MEADOW_BLOCK;
+ return {x:x0+MEADOW_BLOCK/2,z:z0+MEADOW_BLOCK/2,kinds:b.kinds.map(a=>new Float32Array(a)),bounds:[x0-.8,b.lo-.3,z0-.8,x0+MEADOW_BLOCK+.8,b.hi+1.4,z0+MEADOW_BLOCK+.8],empty:!Number.isFinite(b.lo)}
+}
+function meadowBuild(ix,iz){const b=meadowStart(ix,iz);while(b.i<MEADOW_SIDE)meadowRow(b);return meadowFinish(b)}
+let meadowOpen=null;
+function meadowReset(){meadowBlocks.clear();meadowEye=null;meadowOpen=null}
 // Builds at most a few blocks per picture, nearest first.
-function meadowStream(eye,radius,limitMs=1.4){
+function meadowStream(eye,radius,limitMs=.7){
  const cx=floor(eye[0]/MEADOW_BLOCK),cz=floor(eye[2]/MEADOW_BLOCK),n=Math.ceil(radius/MEADOW_BLOCK),start=clockMs();
  const jump=!meadowEye||hypot(eye[0]-meadowEye[0],eye[2]-meadowEye[2])>60;meadowEye=[eye[0],eye[1],eye[2]];
  const allowed=jump?90:limitMs;
  for(let ring=0;ring<=n;ring++)for(let i=-ring;i<=ring;i++)for(let j=-ring;j<=ring;j++){
    if(max(abs(i),abs(j))!==ring)continue;
-   const key=(cx+i)+','+(cz+j);if(meadowBlocks.has(key))continue;
-   if(clockMs()-start>allowed)return false;
-   meadowBlocks.set(key,meadowBuild(cx+i,cz+j))
+   const ix=cx+i,iz=cz+j;
+   // Corners of the square lie outside the visible circle.
+   if(hypot((ix+.5)*MEADOW_BLOCK-eye[0],(iz+.5)*MEADOW_BLOCK-eye[2])>radius+18)continue;
+   const key=ix+','+iz;if(meadowBlocks.has(key))continue;
+   if(meadowOpen?.key!==key)meadowOpen={key,block:meadowStart(ix,iz)};
+   while(meadowOpen.block.i<MEADOW_SIDE){if(clockMs()-start>allowed)return false;meadowRow(meadowOpen.block)}
+   meadowBlocks.set(key,meadowFinish(meadowOpen.block));meadowOpen=null
  }
  if(meadowBlocks.size>MEADOW_CACHE)for(const [key,b] of meadowBlocks)if(hypot(b.x-eye[0],b.z-eye[2])>radius+40)meadowBlocks.delete(key);
  return true
@@ -102,7 +112,7 @@ function drawMeadow(){
  const level=gfxLevel('plantLevel'),radius=meadowRadius[level],eye=gpu.cam.eye,g=gpu.gl;
  if((weatherState.snow||0)>.9&&weights()[3]>.9)return;
  meadowSetup();meadowStream(eye,radius);
- const planes=frustumPlanes(gpu.vp),near=[0,12,18,26][level],counts=new Array(MEADOW_KINDS*2).fill(0);
+ const planes=frustumPlanes(gpu.vp),near=[0,10,15,20][level],counts=new Array(MEADOW_KINDS*2).fill(0);
  for(const b of meadowBlocks.values()){
    if(b.empty)continue;const d=hypot(b.x-eye[0],b.z-eye[2]);
    if(d>radius+9||outsideFrustum(b.bounds,planes,.4))continue;
@@ -113,7 +123,8 @@ function drawMeadow(){
      dst.set(src,counts[s]);counts[s]+=src.length}
  }
  if(!counts.some(Boolean))return;
- gpu.use('meadow',{...gpu.sceneUniforms,uMeadow:[radius,near,.55+.75*(weatherState.wind||0),0]});
+ // Blades overlap many times: they take the small shadow filter.
+ const hard=[0,0,0,0];gpu.use('meadow',{...gpu.sceneUniforms,uSoftNear:hard,uSoftVehicle:hard,uSoftFar:hard,uMeadow:[radius,near,.55+.75*(weatherState.wind||0),0]});
  for(let s=0;s<counts.length;s++){
    if(!counts[s])continue;const q=meadowGroups[s];q.data.length=counts[s];
    g.bindBuffer(g.ARRAY_BUFFER,q.buffer);

@@ -1650,7 +1650,9 @@ try{
  if(requested)sessionStorage.setItem('sakura-graphics-safety','1')
 }catch{}
 // Shadows, reflections and ground plants have their own fixed levels, 0 to 3.
-const gfxLevel=k=>graphicsSafety?0:max(0,(profile[k]??profile.quality)-(mobilePerf&&profile[k]==null?1:0));
+// graphicsTrial holds the values of a running graphics test, never saved.
+let graphicsTrial=null;
+const gfxLevel=k=>graphicsSafety?0:graphicsTrial?.[k]!=null?graphicsTrial[k]:max(0,(profile[k]??profile.quality)-(mobilePerf&&profile[k]==null?1:0));
 // Needed while the save is read below, so it has to stand above it.
 const REPAIR_KIT_MAX=3;
 const effectiveBudget=()=>graphicsSafety?3:profile.fast120===false?0:profile.turbo120===true?3:renderBudget;
