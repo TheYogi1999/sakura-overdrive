@@ -6,7 +6,7 @@ for(const f of ['sim','race','replay','graphics','landscape','vehicles','camera'
 vm.runInContext(`{
 gpu=null;resizeGame=()=>{};stage='drive';player=spawn({x:0,z:0,a:0});opponents=[];
 const play=(fps,s)=>{const f=typeof fps==='function'?fps:()=>fps;for(let t=0;t<s;){const dt=1/f();tuneFrameRate(dt,true);t+=dt}};
-assert.equal(profile.autoQuality??1,1,'gentle mode is the default');initDiagnostics();
+assert.equal(profile.autoQuality,0,'settings stay fixed by default');profile.autoQuality=1;initDiagnostics();
 assert(gfxEntries.some(e=>e.k==='Absturz'),'unclean end is reported');assert(gfxEntries.some(e=>e.k==='Alt'));assert(!store['sakura-gfx-run']);
 for(const mobile of [true,false])for(const q of [0,1,2,3]){
  mobilePerf=mobile;profile.quality=q;profile.turbo120=false;refreshHint=120;const base=mobile?1:0;
