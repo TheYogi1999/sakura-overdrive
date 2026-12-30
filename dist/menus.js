@@ -251,7 +251,7 @@ const graphicsPresets=[
  {name:'Schnell',note:'Ältere Geräte',set:{quality:0,shadowLevel:0,reflectLevel:0,plantLevel:0,resolution:0,antialias:2,textureFilter:0,normalDetail:0,rayTracing:false,contactAO:false}},
  {name:'Ausgewogen',note:'Laptop',set:{quality:1,shadowLevel:1,reflectLevel:1,plantLevel:1,resolution:0,antialias:1,textureFilter:0,normalDetail:1,rayTracing:false,contactAO:true}},
  {name:'Hoch',note:'1080p-Szene',set:{quality:2,shadowLevel:2,reflectLevel:2,plantLevel:2,resolution:3,antialias:3,textureFilter:5,normalDetail:1,rayTracing:false,contactAO:true}},
- {name:'Ultra',note:'1440p-Szene · 120 FPS',set:{quality:3,shadowLevel:3,reflectLevel:3,plantLevel:3,resolution:4,antialias:3,textureFilter:6,normalDetail:2,rayTracing:false,contactAO:true}},
+ {name:'Ultra',note:'1440p-Szene',set:{quality:3,shadowLevel:3,reflectLevel:3,plantLevel:3,resolution:4,antialias:3,textureFilter:6,normalDetail:2,rayTracing:false,contactAO:true}},
  {name:'Maximal',note:'2160p-Szene',set:{quality:3,shadowLevel:3,reflectLevel:3,plantLevel:3,resolution:5,antialias:3,textureFilter:6,normalDetail:3,rayTracing:true,contactAO:true}}];
 const graphicsValue=k=>k==='contactAO'?profile.contactAO!==false:k==='antialias'||k==='normalDetail'?profile[k]??1:/Level$/.test(k)?profile[k]??profile.quality:profile[k]??(k==='rayTracing'?false:0);
 const graphicsPresetNow=()=>graphicsPresets.findIndex(q=>Object.keys(q.set).every(k=>graphicsValue(k)===q.set[k]));
