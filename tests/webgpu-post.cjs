@@ -18,24 +18,23 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  await run('setWebGPU(false)');assert(target.hidden);assert.equal(destroyed,2);
  profile.webgpu=true;profile.hdr=true;assert(await run('setWebGPU(true)'));assert.equal(config.format,'rgba16float');assert.equal(config.toneMapping.mode,'extended');assert.equal(config.colorSpace,'srgb');assert.equal(run('gpuPostState.hdr'),true);assert(shader.includes('settings.lens.w'));assert(shader.includes('localContrast'));assert(!shader.includes('decoded('));run('presentWebGPU()');assert.equal(params.at(-1)[0],0);assert.equal(params.at(-1)[1],0);assert(Math.abs(params.at(-1)[3]-2.2)<.001);profile.hdrPeak=4;run('presentWebGPU()');assert.equal(params.at(-1)[3],4);profile.hdrPaperWhite=125;profile.hdrPeakScale=300;profile.hdrBlackPoint=2;run('presentWebGPU()');assert.equal(params.at(-1)[3],3);assert.equal(params.at(-1)[4],1.25);assert(Math.abs(params.at(-1)[5]-.02)<.0001);await run('setWebGPU(false)');
  hdrSupported=false;profile.hdr=true;assert(await run('setWebGPU(true)'));assert.equal(config.format,'bgra8unorm');assert.equal(profile.hdr,false);assert.equal(run('gpuPostState.hdr'),false);
- // Native asynchronous queue fences bound submissions and enable SDR
- // WebGL continuity when the hybrid API is temporarily saturated.
- const fences=[];dev.queue.onSubmittedWorkDone=()=>new Promise(resolve=>fences.push(resolve));
- run('prepareWebGPUFrame(0);presentWebGPU();prepareWebGPUFrame(8);presentWebGPU()');
- assert.equal(run('gpuPostState.pending'),2);
- const copyBefore=copies;
- run('prepareWebGPUFrame(16);presentWebGPU()');assert.equal(copies,copyBefore);assert(!target.hidden);assert.equal(run('webgpuFrameActive()'),true);
- // A short hitch keeps the output; only a lasting stall switches it.
- const frames=(from,to)=>run('for(let t='+from+';t<='+to+';t+=8){prepareWebGPUFrame(t);presentWebGPU()}');
- frames(24,320);assert.equal(copies,copyBefore);assert(!target.hidden);assert.equal(run('webgpuFrameActive()'),true);
- frames(328,600);assert(target.hidden);assert.equal(run('webgpuFrameActive()'),false);assert.equal(run('gpuPostState.overloads'),1);
+ // Load never changes the output: the game skips pictures and waits. Only a
+ // device that stops answering for five seconds hands over, once.
+ let fences=[];dev.queue.onSubmittedWorkDone=()=>new Promise(resolve=>fences.push(resolve));
  const drain=async()=>{fences.splice(0).forEach(fn=>fn());await new Promise(resolve=>setImmediate(resolve))};
- await drain();frames(608,14000);assert.equal(copies,copyBefore);assert(target.hidden);
- frames(14008,16000);assert.equal(run('gpuPostState.suppressed'),false);assert(copies>copyBefore,'returns after a calm period');
- // Second overload waits longer, the third one stays off.
- frames(16008,17000);assert.equal(run('gpuPostState.overloads'),2);await drain();frames(17008,70000);assert.equal(run('gpuPostState.suppressed'),true);
- frames(70008,79000);assert.equal(run('gpuPostState.overloads'),3);await drain();const held=copies;frames(79008,300000);assert.equal(copies,held);assert(target.hidden);
+ run('for(let t=0;t<24;t+=8){prepareWebGPUFrame(t);presentWebGPU()}');assert.equal(run('gpuPostState.pending'),3);
+ const copyBefore=copies;
+ const frames=(from,to)=>run('for(let t='+from+';t<='+to+';t+=8){prepareWebGPUFrame(t);presentWebGPU()}');
+ frames(24,3000);assert.equal(copies,copyBefore,'no more than three pictures on the way');assert(!target.hidden);assert.equal(run('webgpuFrameActive()'),true);assert.equal(run('webgpuMustWait()'),true);
+ await drain();frames(3008,3008);assert.equal(run('webgpuMustWait()'),false);assert.equal(copies,copyBefore+1);
+ // Slow for minutes, with every picture arriving late: still the same output.
+ for(let t=3016;t<90000;t+=400){frames(t,t+392);await drain()}
+ assert(!target.hidden);assert.equal(run('gpuPostState.suppressed'),false);assert.equal(run('gpuPostState.overloads'),0);
+ frames(90000,96000);assert(target.hidden);assert.equal(run('webgpuFrameActive()'),false);assert.equal(run('webgpuMustWait()'),false);assert.equal(run('gpuPostState.overloads'),1);
+ const held=copies;await drain();frames(96008,300000);assert.equal(copies,held,'never comes back by itself');assert(target.hidden);
  assert(await run('setWebGPU(true)'));run('prepareWebGPUFrame(300010);presentWebGPU()');assert.equal(copies,held+1);assert(!target.hidden);await drain();
+ // The graphics test can compare without the pass; the setting stays on.
+ env.graphicsTrial={noGpuPost:true};run('prepareWebGPUFrame(300020)');assert(target.hidden);assert.equal(run('gpuPostState.suppressed'),false);env.graphicsTrial=null;run('prepareWebGPUFrame(300030);presentWebGPU()');assert(!target.hidden);await drain();
  const display={matches:false};env.matchMedia=()=>display;hdrSupported=true;profile.hdr=true;
  assert(await run('setWebGPU(true)'));assert.equal(run('gpuPostState.hdr'),false);assert.equal(profile.hdr,false);
  display.matches=true;profile.hdr=true;assert(await run('setWebGPU(true)'));assert.equal(run('gpuPostState.hdr'),true);run('presentWebGPU()');display.matches=false;run('prepareWebGPUFrame(4000);presentWebGPU()');assert(target.hidden);assert.equal(run('gpuPostState.suppressed'),true);display.matches=true;await drain();run('for(let t=4008;t<6000;t+=8)prepareWebGPUFrame(t)');assert.equal(run('gpuPostState.suppressed'),false,'HDR returns with the display');

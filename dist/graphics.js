@@ -254,6 +254,9 @@ uniform mat4 uModel,uVP,uLight;
 uniform float uTime,uDamage;
 uniform highp vec4 uDamageZones,uState;
 uniform highp float uDepthLinear,uHeadGroundBatch;
+#ifdef GRASS_PRESS
+uniform sampler2D uPress;uniform highp float uPressTime;uniform highp vec3 uEye;
+#endif
 varying highp vec3 vWorld,vMaterial,vLight;
 varying mediump vec3 vCol;
 varying highp vec3 vNormal,vPanel,vPanelNormal;
@@ -281,6 +284,17 @@ void main(){
    }
  }
  if(abs(k-29.)<.1||abs(k-63.)<.1||(k>=69.&&k<=73.)||k==78.||k==79.){
+#ifdef GRASS_PRESS
+   // Taller plants give way to the wheels like the meadow does.
+   if(uPressTime>.5&&aMat.z>.01&&distance(p.xz,uEye.xz)<55.){
+     vec4 t=texture2D(uPress,p.xz/128.);
+     if(t.r+t.g>0.){
+       float age=mod(uPressTime-1.-floor(t.b*255.+.5)*.05-floor(t.a*255.+.5)*12.8+3276.8,3276.8);
+       vec2 way=(t.rg*255.-128.)/127.;float lay=min(1.,length(way)*1.25)*(1.-smoothstep(75.,180.,age));
+       p.xz+=way*aMat.z*.50*lay;p.y-=aMat.z*.62*lay;treeTone=1.-.22*lay;
+     }
+   }
+#endif
    p.x+=.075*sin(uTime*2.3+p.x*.45+p.z*.35)*aMat.z;
    p.z+=.053*cos(uTime*1.8+p.z*.37)*aMat.z;
    // Winter snow buries the blades. A continuous field keeps each blade intact
@@ -2665,6 +2679,7 @@ uniform vec2 uDepthRange; // near/far of the actual scene projection
 uniform float uTraceStrength; // optional depth-buffer screen-space ray tracing
 uniform sampler2D uHistory;
 uniform float uHistoryReady,uSharpen;
+uniform vec4 uLook; // golden day, cold night, haze, vignette
 
 varying vec2 vUV;
 float luma(vec3 c){return dot(c,vec3(.299,.587,.114));}
@@ -2793,6 +2808,23 @@ vec3 contactOcclusion(vec3 c,float d){
  }
  return c*(1.-min(.34,occ*.26*uAO)*(1.-smoothstep(33.,62.,d)));
 }
+// Two film looks as real grading, not a colour sheet over the picture: deep
+// blacks, split tones, and lamps that keep their own colour.
+vec3 filmLook(vec3 c,float d){
+ float day=uLook.x,cold=uLook.y,lamp=smoothstep(.16,.46,c.r-max(c.g*1.04,c.b));
+ // Golden day: green turns to autumn, light to amber, shade to umber.
+ vec3 a=c;float green=max(0.,a.g-max(a.r,a.b));a.r+=green*1.55;a.g-=green*.16;a.b*=1.-min(.6,green*2.2);
+ float haze=(1.-exp(-d*.0060))*uLook.z;a=mix(a,vec3(.84,.64,.40)*(.42+.72*luma(a)),haze);
+ a=max(vec3(0.),a-.022)*1.05;a=mix(a,a*a*(3.-2.*a),.50);
+ float l=luma(a);vec3 split=l*mix(vec3(1.16,.87,.56),vec3(1.12,.99,.76),smoothstep(.10,.80,l));
+ a=mix(a*vec3(1.07,.96,.80),split,.46*(1.-.72*lamp));
+ // Cold night: grey violet road, ink black sky, warm windows stay warm.
+ vec3 b=c;float warm=smoothstep(.05,.30,b.r-b.b),lb=luma(b);b*=1.+.85*smoothstep(.012,.07,lb)*(1.-smoothstep(.10,.42,lb));lb=luma(b);
+ b=mix(vec3(lb)*vec3(.99,.95,1.10),b,mix(.42,1.,max(warm,lamp)));
+ b=max(vec3(0.),b-.011)*1.08;b=mix(b,b*b*(3.-2.*b),.34);b+=vec3(.20,.09,.0)*warm*lb;
+ c=mix(mix(c,a,day),b,cold);
+ vec2 q=vUV-.5;return c*(1.-uLook.w*smoothstep(.16,.62,dot(q,q)*1.75));
+}
 void main(){
  vec4 source=texture2D(uScene,vUV);
  vec3 c=antiAlias(source.rgb);
@@ -2883,6 +2915,7 @@ void main(){
    film+=vec3(.012)*sin(clamp(l,0.,1.)*3.14159);
    c=mix(c,film,uFx.z);
  }
+ if(uLook.x+uLook.y>.001)c=filmLook(clamp(c,0.,1.),uFocus.w>.5?min(260.,sceneDistance(vUV)):0.);
  // Lens flare from the actual projected solar disc, depth tested with
  // neighbouring samples so it smoothly disappears at trees and building edges.
  if(uLens.w>.001){
@@ -3113,7 +3146,7 @@ function setVehicleHeadlightReceiver(v){
 const solidParts={G:'STUDIO',S:'SOFT_SHADOWS',M:'FINE_MIRRORS',W:'EXTRA_WRAPS'};
 const solidSource=(header,key)=>header+[...key].map(k=>'#define '+solidParts[k]+' 1\n').join('')+worldFragment;
 function solidVersion(garage){
- if(typeof graphicsTrial!=='undefined'&&graphicsTrial?.plain)return garage?'G':'';
+ if(typeof graphicsTrial!=='undefined'&&graphicsTrial?.version!=null)return garage?'G':graphicsTrial.version;
  const full=effectiveBudget()===0&&!mobilePerf;
  return (garage?'G':'')+(full&&gfxLevel('shadowLevel')>=2?'S':'')+(full&&gfxLevel('reflectLevel')>=2?'M':'')
 }
@@ -3140,9 +3173,9 @@ class Graphics {
      if(gl.getExtension('EXT_shader_texture_lod'))headers.push(derivatives+'#extension GL_EXT_shader_texture_lod : enable\n#define ROAD_DERIVATIVES 1\n#define ATLAS_GRADIENTS 1\n');
      headers.push(derivatives+'#define ROAD_DERIVATIVES 1\n')
    }
-   headers.push('');this.solidKey=typeof profile==='undefined'?'':solidVersion(false);this.solidPrograms={};
+   headers.push('');this.grassPress=typeof pressReady==='function'&&pressReady(gl);this.solidKey=typeof profile==='undefined'?'':solidVersion(false);this.solidPrograms={};
    for(const key of new Set([this.solidKey,''])){
-     for(const header of headers)try{this.solidPrograms[key]=this.programs.solid=this.program(worldVertex,solidSource(header,key));this.solidHeader=header;break}catch(e){if(header===''&&key==='')throw e}
+     for(const header of headers)try{this.solidPrograms[key]=this.programs.solid=this.program(this.solidVertex(),solidSource(header,key));this.solidHeader=header;break}catch(e){if(header===''&&key==='')throw e}
      if(this.programs.solid){this.solidKey=key;break}
    }
    this.programs.depth=this.program(worldVertex,depthFragment);
@@ -3151,7 +3184,7 @@ class Graphics {
    try{this.programs.bloom=this.program(aaVertex,bloomFragment)}catch(e){this.bloomUnavailable=true}
    try{this.programs.shaft=this.program(aaVertex,shaftFragment)}catch(e){}
    try{this.programs.up=this.program(aaVertex,upscaleFragment)}catch(e){}
-   if(typeof meadowFragment==='function')try{this.programs.meadow=this.program(meadowVertex,meadowFragment())}catch(e){console.warn('Wiese',e)}
+   if(typeof meadowFragment==='function')try{this.programs.meadow=this.program((this.grassPress?'#define GRASS_PRESS\n':'')+meadowVertex,meadowFragment())}catch(e){console.warn('Wiese',e)}
    this.skyBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,this.skyBuffer);
    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
    unit(0);
@@ -3333,7 +3366,7 @@ class Graphics {
    g.uniform1f(uniforms.uHistoryReady,history?1:0);g.uniform1f(uniforms.uSharpen,post.sharpen||0);
    g.activeTexture(g.TEXTURE0+3);g.bindTexture(g.TEXTURE_2D,history?.tex||this.aaTex);g.uniform1i(uniforms.uHistory,3);
 
-   if(g.uniform4fv){g.uniform4fv(uniforms.uFx,fx);g.uniform4fv(uniforms.uFocus,[focus[0],focus[1],focus[2],this.aaDepthTex?1:0]);g.uniform4fv(uniforms.uLens,post.lens||[0,0,0,0]);g.uniform4fv(uniforms.uHeat,post.heat||[0,0,0,1]);g.uniform4fv(uniforms.uHeatSource,post.heatSource||[.5,.5,0,.01]);g.uniform4fv(uniforms.uOptics,post.optics||[.5,.5,0,0]);g.uniform4fv(uniforms.uTraceProjection,post.traceProjection||[1,1,0,0])}
+   if(g.uniform4fv){g.uniform4fv(uniforms.uFx,fx);g.uniform4fv(uniforms.uFocus,[focus[0],focus[1],focus[2],this.aaDepthTex?1:0]);g.uniform4fv(uniforms.uLens,post.lens||[0,0,0,0]);if(uniforms.uLook!=null)g.uniform4fv(uniforms.uLook,post.look||[0,0,0,0]);g.uniform4fv(uniforms.uHeat,post.heat||[0,0,0,1]);g.uniform4fv(uniforms.uHeatSource,post.heatSource||[.5,.5,0,.01]);g.uniform4fv(uniforms.uOptics,post.optics||[.5,.5,0,0]);g.uniform4fv(uniforms.uTraceProjection,post.traceProjection||[1,1,0,0])}
    for(let i=1;i<=4;i++)g.disableVertexAttribArray(i);
    g.bindBuffer(g.ARRAY_BUFFER,this.skyBuffer);g.enableVertexAttribArray(0);g.vertexAttribPointer(0,2,g.FLOAT,false,0,0);
    g.drawArrays(g.TRIANGLES,0,3);
@@ -3768,10 +3801,34 @@ class Graphics {
    g.activeTexture(g.TEXTURE0)
  }
  // Program for the features in use; compiled when first needed.
+ solidVertex(){return (this.grassPress?'#define GRASS_PRESS\n':'')+worldVertex}
+ // Starts a version without waiting. Some drivers need half a minute for it;
+ // until it is there the nearest finished version draws the picture.
+ prepareSolid(key){
+   if(!this.solidPrograms||this.solidPrograms[key])return !!this.solidPrograms?.[key];
+   const gl=this.gl,ext=this.parallel??=gl.getExtension('KHR_parallel_shader_compile')||false,jobs=this.solidJobs??={};
+   if(!ext)return false;
+   let job=jobs[key];
+   if(!job){
+     const p=gl.createProgram(),source=solidSource(this.solidHeader||'',key),vertex=this.solidVertex(),shaders=[];
+     for(const [type,src] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,source]]){const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);gl.attachShader(p,sh);shaders.push(sh)}
+     ;['aPos','aNorm','aColor','aMat','aInstance'].forEach((attr,i)=>gl.bindAttribLocation(p,i,attr));gl.linkProgram(p);
+     jobs[key]={p,source,shaders,at:clockMs()};return false
+   }
+   if(job.failed)return false;
+   if(!gl.getProgramParameter(job.p,ext.COMPLETION_STATUS_KHR))return false;
+   for(const sh of job.shaders)gl.deleteShader(sh);
+   if(!gl.getProgramParameter(job.p,gl.LINK_STATUS)){job.failed=true;gl.deleteProgram(job.p);this.solidPrograms[key]=this.programs.solid;return true}
+   const uniforms={};for(const name of new Set((this.solidVertex()+job.source).match(/\bu[A-Z][a-zA-Z]+/g)))uniforms[name]=gl.getUniformLocation(job.p,name);
+   this.solidPrograms[key]={p:job.p,uniforms};delete jobs[key];
+   if(typeof gfxNote==='function')gfxNote('Shader','Fassung '+(key||'Grund')+' · '+((clockMs()-job.at)/1000).toFixed(1)+' s im Hintergrund');return true
+ }
  solidProgram(){
-   const key=this.solidKey||'',made=this.solidPrograms?.[key];if(made)return made;if(!this.solidPrograms)return this.programs.solid;
+   const key=this.solidKey||'',made=this.solidPrograms?.[key];if(made){this.solidLast=key;return made}if(!this.solidPrograms)return this.programs.solid;
+   if(this.prepareSolid(key))return this.solidPrograms[key];
+   if(this.parallel){const garage=key.includes('G'),near=Object.keys(this.solidPrograms).filter(k=>k.includes('G')===garage);return this.solidPrograms[near.includes(this.solidLast)?this.solidLast:near[0]]||this.programs.solid}
    let program=this.programs.solid;
-   try{program=this.program(worldVertex,solidSource(this.solidHeader||'',key));if(typeof gfxNote==='function')gfxNote('Shader','Fassung '+(key||'Grund'))}catch(e){console.warn('Shader '+key,e)}
+   try{program=this.program(this.solidVertex(),solidSource(this.solidHeader||'',key));if(typeof gfxNote==='function')gfxNote('Shader','Fassung '+(key||'Grund'))}catch(e){console.warn('Shader '+key,e)}
    return this.solidPrograms[key]=program
  }
  use(type,values){
@@ -3781,7 +3838,7 @@ class Graphics {
    for(let name in values){
      const l=uniforms[name];if(l==null)continue;
      const v=values[name];
-     if(name==='uMap'||name==='uNoise'||name==='uSigns'||name==='uEnv'||name==='uRoadMirror'||name==='uSurface'||name==='uPhotoAtlas'||name==='uFreePaint')g.uniform1i(l,v);
+     if(name==='uMap'||name==='uNoise'||name==='uSigns'||name==='uEnv'||name==='uRoadMirror'||name==='uSurface'||name==='uPhotoAtlas'||name==='uFreePaint'||name==='uPress')g.uniform1i(l,v);
      else if(typeof v==='number')g.uniform1f(l,v);
      else if(v.length===16)g.uniformMatrix4fv(l,false,v);
      else if(v.length===3)g.uniform3fv(l,v);
@@ -3860,6 +3917,7 @@ class Graphics {
    projection[8]=-(cam.shift||0);projection[9]=-(cam.shiftY||0);
    const baseProjection=new Float32Array(projection);
    this.solidKey=solidVersion(!!hero.showroom);
+   if(this.solidPrograms&&(this.solidTick=(this.solidTick||0)+1)%20===0&&this.solidTick>60)this.prepareSolid(solidVersion(!hero.showroom));
    const size=this.sceneSize(),upscale=size[1]<g.drawingBufferHeight,temporalKey=size[0]+'x'+size[1];
    const temporal=activeAA()===3&&!!this.sceneDepthExtension&&this.temporalFailed!==temporalKey&&
      (hero.showroom||stage==='photo'||(hero.speed||0)<.22);
@@ -3959,7 +4017,8 @@ class Graphics {
    const sun=project(vp,cam.eye.map((v,i)=>v+disc[i]*600));
    const flare=budget<2&&!hero.showroom&&sun&&sun[0]>-.035&&sun[0]<1.035&&sun[1]>-.035&&sun[1]<1.035?(profile.postFlare??1)*.91*(day+dusk*.5)*(1-(weatherState.fog||0)*.84)*(1-(weatherState.rain||0)*.90)*(1-tunnelFog):0;
    const trace=profile.rayTracing&&this.sceneDepthExtension&&budget<2?(budget===1?.72:1):0;
-   const post={upscale,trace,sharpen,depthRange:[depthNear,depthFar],traceProjection:[projection[0],projection[5],projection[8],projection[9]],bloomQuality:budget===0?2:1,lens:[vignette,grain,chromatic,flare],optics:[sun?.[0]??.5,1-(sun?.[1]??.5),exposure,floor(wall*24)%4096]};
+   const film=typeof filmLookValues==='function'?filmLookValues(night,!!hero.showroom,tunnelFog):[0,0,0,0];
+   const post={upscale,look:film,trace,sharpen,depthRange:[depthNear,depthFar],traceProjection:[projection[0],projection[5],projection[8],projection[9]],bloomQuality:budget===0?2:1,lens:[vignette,grain,chromatic,flare],optics:[sun?.[0]??.5,1-(sun?.[1]??.5),exposure,floor(wall*24)%4096]};
    // Shafts fade before the sun leaves the screen and with cloud, rain and tunnels.
    if(sun&&budget<2&&!hero.showroom&&!graphicsSafety&&bloom>0&&(profile.lightShafts??1)>0){
      const sx=sun[0],sy=1-sun[1],edge=clamp((.32-max(-sx,sx-1,-sy,sy-1,0))/.32),low=1-smooth(.35,.95,sky.el);
@@ -3980,7 +4039,7 @@ class Graphics {
    const [px,py,pz]=focusPoint,cw=vp[3]*px+vp[7]*py+vp[11]*pz+vp[15],hp=transform(vp,focusPoint),focus=[clamp(hp[0]/max(.01,cw)*.5+.5,.15,.85),clamp(hp[1]/max(.01,cw)*.5+.5,.15,.85),distance];
    const ao=profile.contactAO!==false&&budget===0&&(quality>=2||hero.showroom||photo)?(quality===3?.72:.52):0;
    const depthBufferNeeded=!graphicsSafety&&!mobilePerf&&this.defaultDepthBits<24&&!!this.sceneDepthExtension;
-   const filtered=this.beginAA(aa,width,height,!graphicsSafety&&(upscale||depthBufferNeeded||trace>0||ao>0||fx.some(x=>x>0)||post.lens.some(x=>x>0)||exposure!==0||sharpen>0||hasHeat),!graphicsSafety&&(depthBufferNeeded||trace>0||dof>0||ao>0||flare>0||hasHeat||(!mobilePerf&&budget<3)));
+   const filtered=this.beginAA(aa,width,height,!graphicsSafety&&(upscale||film[0]+film[1]>0||depthBufferNeeded||trace>0||ao>0||fx.some(x=>x>0)||post.lens.some(x=>x>0)||exposure!==0||sharpen>0||hasHeat),!graphicsSafety&&(depthBufferNeeded||trace>0||dof>0||ao>0||flare>0||hasHeat||(!mobilePerf&&budget<3)));
    if(!filtered&&upscale){width=g.drawingBufferWidth;height=g.drawingBufferHeight}
    const meta=filtered&&temporal?temporalCameraMeta(cam,hero,ratio,quality,budget):null;
    const stable=!!(meta&&temporalCameraStable(this.temporalCandidateMeta,meta));
@@ -3995,7 +4054,7 @@ class Graphics {
    g.viewport(0,0,width,height);
    g.clearColor(.13,.14,.21,1);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);
    this.skyPass(uniforms,view,projection);
-   this.measureGpuPass('scene',()=>{this.sceneUniforms=uniforms;this.use('solid',uniforms);drawObjects(false)});
+   this.measureGpuPass('scene',()=>{const pressed=this.grassPress&&!hero.showroom&&pressUpload(cam.eye);if(this.grassPress)uniforms.uPress=PRESS_UNIT;uniforms.uPressTime=pressed?elapsedSim%PRESS_WRAP+1:0;this.sceneUniforms=uniforms;this.use('solid',uniforms);drawObjects(false)});
    if(filtered)this.finishAA(aa===3?2:aa,width,height,fx,focus,ao,post);
    if(historyReady)this.rememberTemporal(width,height,meta)
  }

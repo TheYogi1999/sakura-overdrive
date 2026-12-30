@@ -32,7 +32,7 @@ console.log('PASS '+n+' patches: '+flower+' flowers, '+wild+' wild; fixed settin
 }`,env);
 const shader=read('graphics'),menu=read('menus');
 for(const s of ['softShadowPCF','upscaleFragment','resizeReflections'])assert(shader.includes(s),s);
-const sets=vm.runInNewContext('('+menu.match(/const graphicsPresets=(\[[\s\S]*?\]);/)[1]+')');assert.equal(sets.length,5);for(const q of sets)assert.deepEqual(Object.keys(q.set).sort(),Object.keys(sets[0].set).sort());
+const sets=vm.runInNewContext('('+menu.match(/const graphicsPresets=(\[[\s\S]*?\]);/)[1]+')');assert.equal(sets.length,6);for(const q of sets)assert.deepEqual(Object.keys(q.set).sort(),Object.keys(sets[0].set).sort());
 assert(html.indexOf('graphics.js')<html.indexOf('meadow.js')&&html.indexOf('meadow.js')<html.indexOf('camera.js'));
 console.log('PASS presets, shaders and load order');
 // v128: the running graphics test overrides levels without touching the save;
@@ -50,7 +50,7 @@ const base=strip(''),full=strip('GSMW');
 for(const s of ['softShadowPCF','newWrap','coatTint','float smear=(.020','uniform float uStudio'])assert(!base.includes(s)&&full.includes(s),s);
 assert(base.includes('#define uStudio 0.'));assert(solidSource('H','SM').startsWith('H#define SOFT_SHADOWS 1\\n#define FINE_MIRRORS 1\\n'));
 profile.quality=3;profile.shadowLevel=profile.reflectLevel=3;assert.equal(solidVersion(false),'SM');assert.equal(solidVersion(true),'GSM');profile.shadowLevel=1;assert.equal(solidVersion(false),'M');
-graphicsTrial={plain:1};assert.equal(solidVersion(true),'G');
+graphicsTrial={version:''};assert.equal(solidVersion(true),'G');assert.equal(solidVersion(false),'');
 graphicsTrial={kept:{antialias:3}};profile.antialias=0;let written='';localStorage.setItem=(k,v)=>{written=v};saveGame();assert.equal(JSON.parse(written).antialias,3,'a running test is never saved');graphicsTrial=null;
 }`,env);
 console.log('PASS graphics test and row by row growth');
