@@ -1381,19 +1381,19 @@ const policeShapes={
  patrol:{base:2.48,w:.985,nose:-2.36,tail:2.36,roof:1.44,front:-1.02,back:1.60,fh:.93,rh:1.00,nh:.78,th:.98,hp:.75,a:.62,b:.94,crown:.045,turn:.11,sculpt:.016,four:true,
   design:[.060,.045,.022,.030,.030,.080],flare:.020,flareStyle:0,two:0,grille:[1.10,.15,.62,.11,1],lamp:[.64,.68,.42,.15],slant:.006,sweep:.022,rear:[.66,.80,.44,.20],fl:4,rl:3,kit:[.94,1.0,1.05,.92,.50],
   stock:{rim:6,rimFinish:1,wing:0,splitter:0,hood:0,headlight:0,taillight:0,kit:0,exhaust:0},
-  police:{livery:13,badge:[-.34,.62,.175],text:[.50,.66,.155,'15181c'],num:[1.86,.74,.12,'f3f4f5'],hood:[-1.58,.19,'f3f4f5'],rear:[.84,.085],bar:[.12,.62],push:[.40,.36,.84],spot:true}},
+  police:{livery:113,badge:[-.34,.62,.175],text:[.50,.66,.155,'15181c'],num:[1.86,.74,.12,'f3f4f5'],hood:[-1.58,.19,'f3f4f5'],rear:[.84,.085],bar:[.12,.62],push:[.40,.36,.84],spot:true}},
  cruiser:{base:2.64,w:1.00,nose:-2.40,tail:2.28,roof:1.32,front:-.98,back:1.80,fh:.90,rh:.98,nh:.74,th:.98,hp:.65,a:.62,b:.90,crown:.050,turn:.17,sculpt:.030,
   design:[.085,.060,.044,.036,.060,.090],flare:.045,flareStyle:0,two:0,grille:[1.02,.17,.50,.10,1],lamp:[.66,.66,.42,.15],slant:.024,sweep:.030,rear:[.66,.80,.46,.17],fl:10,rl:11,kit:[1.02,1.06,.92,1.02,.70],
   stock:{rim:3,rimFinish:7,wing:3,splitter:1,hood:3,headlight:0,taillight:0,kit:0,exhaust:0,tyre:1},
-  police:{livery:16,badge:[-.10,.62,.18],text:[1.86,.86,.085,'f3f4f5'],num:[2.03,.70,.085,'f3f4f5'],hood:[-1.98,.13,'15181c'],rear:[.80,.08],bar:[.20,.58],push:[.36,.32,.70]}},
+  police:{livery:116,badge:[-.10,.62,.18],text:[1.86,.86,.085,'f3f4f5'],num:[2.03,.70,.085,'f3f4f5'],hood:[-1.98,.13,'15181c'],rear:[.80,.08],bar:[.20,.58],push:[.36,.32,.70]}},
  interceptor:{base:2.79,w:1.03,nose:-2.38,tail:2.20,roof:1.225,front:-1.10,back:1.72,fh:.82,rh:.95,nh:.60,th:.93,hp:.75,a:.60,b:.92,crown:.055,turn:.24,sculpt:.045,
   design:[.120,.075,.075,.050,.085,.095],flare:.055,flareStyle:0,two:0,grille:[1.05,.18,.36,.05,1],lamp:[.68,.56,.44,.12],slant:.050,sweep:.050,rear:[.60,.76,.56,.15],fl:11,rl:17,kit:[1.08,1.10,.86,1.10,.80],
   stock:{rim:7,rimFinish:9,wing:12,splitter:2,hood:0,headlight:0,taillight:0,kit:0,exhaust:8,tyre:2},
-  police:{livery:14,badge:[-.38,.60,.165],text:[.34,.70,.125,'15181c'],num:[1.93,.80,.085,'15181c'],hood:[-1.60,.17,'15181c'],rear:[.76,.075],rare:{badge:[-.16,.60,.17],text:[.38,.79,.105,'f3f4f5'],num:[1.93,.80,.085,'f3f4f5'],hood:[-1.60,.17,'f3f4f5']},bar:[.22,.54],push:[.34,.28,.56,1]}},
+  police:{livery:114,badge:[-.38,.60,.165],text:[.34,.70,.125,'15181c'],num:[1.93,.80,.085,'15181c'],hood:[-1.60,.17,'15181c'],rear:[.76,.075],rare:{badge:[-.16,.60,.17],text:[.38,.79,.105,'f3f4f5'],num:[1.93,.80,.085,'f3f4f5'],hood:[-1.60,.17,'f3f4f5']},bar:[.22,.54],push:[.34,.28,.56,1]}},
  highway:{base:2.73,w:1.04,nose:-2.36,tail:2.24,roof:1.135,front:-1.28,back:1.92,fh:.76,rh:.95,nh:.50,th:.93,hp:1,a:.24,b:.62,crown:.022,turn:.12,sculpt:.018,sharp:true,
   design:[.070,.040,.030,.014,.040,.065],flare:.050,flareStyle:0,two:0,grille:[1.16,.13,.30,.04,1],lamp:[.62,.44,.50,.09],slant:0,sweep:.010,rear:[.60,.74,.56,.13],fl:9,rl:13,kit:[1.06,1.02,.82,1.0,.40],plateY:.46,
   stock:{rim:19,rimFinish:6,wing:13,splitter:1,hood:0,headlight:15,taillight:0,kit:0,exhaust:7,tyre:2},
-  police:{livery:17,badge:[-.42,.54,.15],text:[.10,.56,.14,'15181c'],num:[1.88,.66,.10,'f3f4f5'],hood:[-1.62,.17,'f3f4f5'],rear:[.80,.075],bar:[.26,.52]}}
+  police:{livery:117,badge:[-.42,.54,.15],text:[.10,.56,.14,'15181c'],num:[1.88,.66,.10,'f3f4f5'],hood:[-1.62,.17,'f3f4f5'],rear:[.80,.075],bar:[.26,.52]}}
 };
 const bodyDesign=id=>newCars[id]||policeShapes[id],bodyId=v=>v.policeBody||v.id;
 const models=[
@@ -1457,34 +1457,38 @@ const kitExtra=[0,.067,.112,.034,.152,.052,.095,.138,.115,.025,.175,.085,.046,.1
 const kitFit=[[1.05,1.00,.91,1.03,.72],[.88,.91,1.18,.84,.42],[1.09,1.20,.83,1.12,.86],[.90,.79,.82,.72,.64],[.96,1.12,1.30,.92,.37],[.88,.73,.80,.66,.22],[1.04,1.06,.89,1.09,.90],[1.0,1.10,1.09,.96,.48],[.92,.87,1.18,.71,.36],[1.08,1.24,.96,1.20,.59],[.78,.69,1.09,.59,.42],[.84,.72,.75,.70,.88],[.80,.74,1.18,.77,.40],[.83,.89,1.12,.84,.55],...Object.values(newCars).map(d=>d.kit)];
 const brakePalette=['#858c93','#cf483f','#edab30','#4588d9','#2fae86','#b77bd7','#222830','#e5e6e7'];
 function kitExtension(id,t){return (kitExtra[t?.kit]||0)*tuneValue(t,'kitWidth')/100*(kitFit[id]?.[1]||1)}
+const brakeHex=(t,axle)=>{const own=axle==='front'?t.customBrakeFront:t.customBrakeRear;return validHex(own)?own:brakePalette[axle==='front'?t.frontBrakeColor:t.rearBrakeColor]||brakePalette[0]};
 const neonHex=t=>t?.neon===5?null:validHex(t?.customNeon)?t.customNeon:neons[t?.neon]||null;
 
 const engines=[{name:'Serie',hp:1,torque:1,mass:0},{name:'2.0 Turbo I4',hp:1.18,torque:1.13,mass:-22},{name:'3.0 Twin-Turbo I6',hp:1.43,torque:1.25,mass:45},{name:'4.0 V8',hp:1.64,torque:1.40,mass:72},{name:'Rotary 13B-T',hp:1.32,torque:1.09,mass:-64}];
 const turbos=[{hp:1,torque:1,lag:0},{hp:1.12,torque:1.16,lag:.18},{hp:1.29,torque:1.32,lag:.48},{hp:1.46,torque:1.47,lag:.78}];
-const stickerDefaults=()=>({kind:0,zone:0,x:0,y:0,scale:45,rotation:0,color:'#ffffff'});
-function normalizeStickers(a){return Array.from({length:3},(_,i)=>{const v=a?.[i]||{},d=stickerDefaults();return {kind:clamp(round(Number(v.kind)||0),0,4),zone:clamp(round(Number(v.zone)||0),0,3),x:clamp(Number(v.x)||0,-100,100),y:clamp(Number(v.y)||0,-100,100),scale:clamp(Number(v.scale)||d.scale,12,100),rotation:clamp(Number(v.rotation)||0,-180,180),color:validHex(v.color)?v.color:d.color}})}
+
 // Compact bounded edit history: a stroke is a zone, RGB color, brush width,
 // erase flag, and integer points in normalized 0..1023 coordinates.
-const FREE_PAINT_LIMIT=168,FREE_PAINT_POINTS=128,PAINT_ZONE_COUNT=5,PAINT_TILE=256,PAINT_ATLAS_W=768,PAINT_ATLAS_H=512;
+const FREE_PAINT_LIMIT=320,FREE_PAINT_POINTS=128,PAINT_ZONE_COUNT=5,PAINT_TILE=256,PAINT_ATLAS_W=768,PAINT_ATLAS_H=512;
 function normalizeFreePaint(strokes){
  if(!Array.isArray(strokes))return [];
  return strokes.slice(-FREE_PAINT_LIMIT).flatMap(q=>{
    if(!q||!Array.isArray(q.points))return [];
-   const points=q.points.slice(0,FREE_PAINT_POINTS).flatMap(p=>Array.isArray(p)&&Number.isFinite(+p[0]+ +p[1])?[[clamp(round(+p[0]),0,1023),clamp(round(+p[1]),0,1023)]]:[]);
-   return points.length?[{zone:clamp(round(Number(q.zone)||0),0,PAINT_ZONE_COUNT-1),layer:clamp(round(Number(q.layer)||0),0,2),stamp:clamp(round(Number(q.stamp)||0),0,4),rotation:clamp(Number(q.rotation)||0,-180,180),color:validHex(q.color)?q.color:'#ffffff',size:clamp(round(Number(q.size)||5),1,20),erase:!!q.erase,points}]:[]
+   const points=q.points.slice(0,FREE_PAINT_POINTS).flatMap(p=>Array.isArray(p)&&Number.isFinite(+p[0]+ +p[1])?[[clamp(round(+p[0]*4)/4,0,1023),clamp(round(+p[1]*4)/4,0,1023)]]:[]);
+   return points.length?[{zone:clamp(round(Number(q.zone)||0),0,PAINT_ZONE_COUNT-1),layer:clamp(round(Number(q.layer)||0),0,2),stamp:clamp(round(Number(q.stamp)||0),0,10),alpha:clamp(round(Number(q.alpha??100)||100),2,100),rotation:clamp(Number(q.rotation)||0,-180,180),color:validHex(q.color)?q.color:'#ffffff',size:clamp(round((Number(q.size)||5)*2)/2,.5,30),erase:!!q.erase,points}]:[]
  })
 }
 function migratePaintUV(strokes){
  return normalizeFreePaint(strokes).map(q=>({...q,points:q.points.map(([u,v])=>[q.zone===1||q.zone===3?1023-u:u,q.zone===2?1023-v:v])}))
 }
 // Three independent transparent paint layers. Erasing a layer reveals the
-// underlying artwork; sticker stamps and strokes share the same raster.
+// underlying artwork; stamps and strokes share the same raster.
 function paintBrushMask(stamp,X,Y){
  const r=hypot(X,Y);
  if(stamp===1)return .70+.24*cos(5*atan2(Y,X))-r;
  if(stamp===2)return .91-abs(X)-abs(Y);
  if(stamp===3)return min(.22-abs(X+.43*Y+(Y>0?.22:-.22)),.90-abs(Y));
  if(stamp===4)return min(.93-r,(wrap(floor((X+1)*3)+floor((Y+1)*3),2)===1?1:-1));
+ if(stamp===7)return (.69+.29*cos(5*atan2(Y,X)+PI/2))-r;
+ if(stamp===8)return .165-abs(r-.785);
+ if(stamp===9)return min(.98-abs(X),.22-abs(Y));
+ if(stamp===10)return 9;
  return 1.10-r
 }
 function paintAtlasPixels(strokes){
@@ -1494,7 +1498,7 @@ function paintAtlasPixels(strokes){
    if(!list.length)continue;
    const layer=new Uint8Array(pixels.length);
    for(const stroke of list){
-     const {zone,color,size,erase,points}=stroke,stamp=stroke.stamp||0;
+     const {zone,color,size,erase,points}=stroke,stamp=[5,6].includes(stroke.stamp)?0:stroke.stamp||0,strength=(stroke.alpha??100)/100;
      if(!points?.length)continue;
      const col=parseInt(color.slice(1),16),C=[col>>16&255,col>>8&255,col&255],ox=zone%3*T,oy=floor(zone/3)*T;
      const ry=max(.9,size*T*.005)*(stamp?2.5:1),rx=ry*(zone<3?.48:.87),rot=(stroke.rotation||0)*PI/180;
@@ -1503,7 +1507,7 @@ function paintAtlasPixels(strokes){
        for(let i=max(1,floor(x-(extent||rx)-1));i<=min(T-2,Math.ceil(x+(extent||rx)+1));i++)for(let j=max(1,floor(y-(extent||ry)-1));j<=min(T-2,Math.ceil(y+(extent||ry)+1));j++){
          const dx=(i-x)/rx,dy=(j-y)/ry,X=dx*cos(rot)+dy*sin(rot),Y=-dx*sin(rot)+dy*cos(rot),r=hypot(X,Y);
          const mask=paintBrushMask(stamp,X,Y);
-         const a=clamp(mask*min(rx,ry));if(a<=0)continue;
+         const a=clamp(mask*min(rx,ry))*strength;if(a<=0)continue;
          const k=((oy+j)*W+ox+i)*4,old=layer[k+3]/255;
          if(erase){layer[k+3]=round(old*(1-a)*255);continue}
          const alpha=a+old*(1-a);
@@ -1511,6 +1515,7 @@ function paintAtlasPixels(strokes){
          layer[k+3]=round(alpha*255)
        }
      };
+     if(stamp===10){for(let i=1;i<T-1;i++)for(let j=1;j<T-1;j++){const k=((oy+j)*W+ox+i)*4;for(let c=0;c<3;c++)layer[k+c]=C[c];layer[k+3]=erase?0:round(255*strength)}continue}
      dab(...points[0]);
      for(let j=1;j<points.length;j++){
        const a=points[j-1],b=points[j];
@@ -1576,6 +1581,7 @@ const tuneRanges={
  splitterLength:{min:75,max:140,step:5,def:100,label:'Splitterlänge',unit:'%',part:'splitter'},
  exhaustLength:{min:70,max:150,step:5,def:100,label:'Endrohrlänge',unit:'%',part:'exhaust'},
  exhaustDiameter:{min:75,max:135,step:5,def:100,label:'Endrohrdurchmesser',unit:'%',part:'exhaust'},
+ wrapScale:{min:60,max:180,step:10,def:100,label:'Mustergrösse',unit:'%',part:'livery'},
  tyreStripeWidth:{min:50,max:160,step:10,def:100,label:'Reifenstreifen · Breite',unit:'%',part:'tyreWall'},
  tyreTextSize:{min:60,max:110,step:5,def:100,label:'Reifenschrift · Grösse',unit:'%',part:'tyreText'}
 };
@@ -1610,7 +1616,7 @@ const normalizeTyreText=value=>String(value??"").toUpperCase().replace(/[^A-Z0-9
 const tyreLabel=t=>(t?.tyreText===tyreTexts.length?normalizeTyreText(t.tyreCustom):tyreTexts[t?.tyreText]||'').trim();
 const normalizePlateText=value=>String(value??"").toUpperCase().replace(/[^A-Z0-9 -]/g,"").slice(0,8);
 const standard=(i)=>({...oldStandard(i),...newCars[i]?.stock});
-const oldStandard=(i)=>({paint:[0,2,3,7,4,0,2,2,0,0,4,3,0,4][i]||0,neon:[0,1,5,5,1][i]??5,rim:i===9?13:i===5?1:i%3,rimFinish:i===9?2:0,wing:0,kit:0,rearLip:0,frontBrakeColor:0,rearBrakeColor:0,livery:i===9?12:0,tyre:[0,1,2,2,1,0,2,1,0,2,0,2,1,0][i]||0,engine:0,brakes:0,boost:0,susp:0,finish:i===5||i===9?2:0,hood:i===7||i===9?2:0,splitter:0,exhaust:0,driveTrain:0,engineSwap:0,turbo:0,headlight:0,taillight:0,rallyLights:0,roofLights:0,popupMode:0,plateText:"",rimColor:0,rimLipColor:0,customRimColor:'',tyreWall:0,tyreWallColor:0,tyreText:0,tyreTextColor:0,tyreCustom:"MEIN STYLE",lampHousing:0,lampTint:0,lampPower:1,wingMaterial:0,stickers:normalizeStickers(),freePaint:[],paintUVVersion:2,windowColor:"#293b4b",windowTint:35,gears:0,paint2:0,paint3:0,finish2:0,finish3:0,customPaint:i===9?'#c7d0db':'',customPaint2:i===9?'#145cba':'',customPaint3:i===9?'#163563':'',customNeon:'',...Object.fromEntries(Object.entries(tuneRanges).map(([k,r])=>[k,r.def]))});
+const oldStandard=(i)=>({paint:[0,2,3,7,4,0,2,2,0,0,4,3,0,4][i]||0,neon:[0,1,5,5,1][i]??5,rim:i===9?13:i===5?1:i%3,rimFinish:i===9?2:0,wing:0,kit:0,rearLip:0,frontBrakeColor:0,rearBrakeColor:0,livery:i===9?12:0,tyre:[0,1,2,2,1,0,2,1,0,2,0,2,1,0][i]||0,engine:0,brakes:0,boost:0,susp:0,finish:i===5||i===9?2:0,hood:i===7||i===9?2:0,splitter:0,exhaust:0,driveTrain:0,engineSwap:0,turbo:0,headlight:0,taillight:0,rallyLights:0,roofLights:0,popupMode:0,plateText:"",rimColor:0,rimLipColor:0,customRimColor:'',customRimLip:'',customTyreWall:'',customTyreText:'',customBrakeFront:'',customBrakeRear:'',tyreWall:0,tyreWallColor:0,tyreText:0,tyreTextColor:0,tyreCustom:"MEIN STYLE",lampHousing:0,lampTint:0,lampPower:1,wingMaterial:0,freePaint:[],paintUVVersion:2,windowColor:"#293b4b",windowTint:35,gears:0,paint2:0,paint3:0,finish2:0,finish3:0,customPaint:i===9?'#c7d0db':'',customPaint2:i===9?'#145cba':'',customPaint3:i===9?'#163563':'',customNeon:'',...Object.fromEntries(Object.entries(tuneRanges).map(([k,r])=>[k,r.def]))});
 const blankProfile=()=>({mapTheme:"auto",manualShift:false,credits:8500,active:0,owned:models.map((_,i)=>i===0),cars:models.map((_,i)=>standard(i)),best:{},jumpRecords:{},speedRecords:{},pursuitRecords:{bounty:0,time:0,wrecks:0},repairKits:1,roster:2,sound:true,npcVolume:2,sirenVolume:2,policeRadioVolume:2,policeRadioCaptions:false,policeRadioAudioVersion:80,policeRadioVoice:'natural',quality:1,autoClock:true,autoSeason:true,km:0,discovered:{},cinematic:true,weather:0,resolution:0,webgpu:false,hdr:false,rayTracing:false,antialias:1,autoExposure:true,headlightShadows:true,headlightTerrainShadows:false,farShadows:true,gpuTiming:false,sharpen:1,fov:55,hdrPeak:2,hdrPeakScale:null,hdrPaperWhite:100,hdrBlackPoint:0,ambientBrightness:100,nightBrightness:100,motionBlur:1,depthOfField:0,colorGrade:1,normalDetail:1,textureFilter:0,visualFilter:0,postBloom:1,postFlare:1,postVignette:1,heatHaze:1,lightShafts:1,groundMist:1,roadSpray:1,postGrain:0,postChromatic:0,postExposure:0,fixedHour:16.8,fixedSeason:0});
 const calibrationRanges={
  ambientBrightness:{min:40,max:200,step:5,def:100,unit:'%'},
@@ -1653,11 +1659,12 @@ try {
     if(!profile.plainCars){const s=standard(i);if(i===15&&t.customPaint2==='#22242a'&&t.finish2===1){t.customPaint2=s.customPaint2;t.finish2=s.finish2}if(i===16&&t.customPaint3==='#efe6cf')t.customPaint3=s.customPaint3}
     for(const axle of ['front','rear'])for(const prop of ['Width','Offset','Size'])if(old[axle+'Wheel'+prop]==null&&old['wheel'+prop]!=null)t[axle+'Wheel'+prop]=old['wheel'+prop];
     for(const k of Object.keys(tuneRanges))t[k]=tuneValue(t,k);
-    for(const k of ['customPaint','customPaint2','customPaint3','customNeon','customRimColor'])if(!validHex(t[k]))t[k]='';
+    for(const k of ['customPaint','customPaint2','customPaint3','customNeon','customRimColor','customRimLip','customTyreWall','customTyreText','customBrakeFront','customBrakeRear'])if(!validHex(t[k]))t[k]='';
     for(const k of ['paint2','paint3'])t[k]=clamp(round(Number(t[k])||0),0,paints.length);
     for(const k of ['finish2','finish3'])t[k]=clamp(round(Number(t[k])||0),0,6);
-    t.finish=clamp(round(Number(t.finish)||0),0,5);t.stickers=normalizeStickers(t.stickers);t.freePaint=old.paintUVVersion===2?normalizeFreePaint(t.freePaint):migratePaintUV(t.freePaint);t.paintUVVersion=2;t.windowColor=validHex(t.windowColor)?t.windowColor:"#293b4b";t.windowTint=clamp(Number(t.windowTint)||0,0,80);
-    for(const [k,n] of Object.entries({driveTrain:3,engineSwap:4,turbo:3,headlight:16,taillight:18,hood:11,exhaust:12,tyreWall:9,tyreWallColor:tyrePalette.length-1,tyreText:tyreTexts.length,tyreTextColor:tyrePalette.length-1,rallyLights:3,roofLights:3,popupMode:1,lampHousing:3,lampTint:4,lampPower:3,wing:17,rimColor:rimColors.length,rimLipColor:rimColors.length-1,rearLip:5,frontBrakeColor:brakePalette.length-1,rearBrakeColor:brakePalette.length-1,wingMaterial:3,kit:kitExtra.length-1,livery:12,rim:rimStyles.length-1,rimFinish:rimFinishes.length-1}))t[k]=clamp(round(Number(t[k])||0),0,n);
+    t.finish=clamp(round(Number(t.finish)||0),0,5);delete t.stickers;t.freePaint=old.paintUVVersion===2?normalizeFreePaint(t.freePaint):migratePaintUV(t.freePaint);t.paintUVVersion=2;t.windowColor=validHex(t.windowColor)?t.windowColor:"#293b4b";t.windowTint=clamp(Number(t.windowTint)||0,0,80);
+    for(const [k,n] of Object.entries({driveTrain:3,engineSwap:4,turbo:3,headlight:16,taillight:18,hood:11,exhaust:12,tyreWall:9,tyreWallColor:tyrePalette.length-1,tyreText:tyreTexts.length,tyreTextColor:tyrePalette.length-1,rallyLights:3,roofLights:3,popupMode:1,lampHousing:3,lampTint:4,lampPower:3,wing:17,rimColor:rimColors.length-1,rimLipColor:rimColors.length-1,rearLip:5,frontBrakeColor:brakePalette.length-1,rearBrakeColor:brakePalette.length-1,wingMaterial:3,kit:kitExtra.length-1,livery:24,rim:rimStyles.length-1,rimFinish:rimFinishes.length-1}))t[k]=clamp(round(Number(t[k])||0),0,n);
+    if(old.rimColor!=null&&old.customRimLip==null){if(old.rimColor===rimColors.length)t.rimColor=0;else t.customRimColor=''}
     t.plateText=normalizePlateText(t.plateText);t.tyreCustom=normalizeTyreText(t.tyreCustom);
     return t
   });

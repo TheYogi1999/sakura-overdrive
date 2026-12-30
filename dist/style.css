@@ -576,7 +576,6 @@ body.touch #radar,body.touch #dials{bottom:calc(max(16px,env(safe-area-inset-bot
 .photoHeader{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:10px}.photoHeader small{color:#adbbce}.photoButtons{display:flex;gap:7px;flex-wrap:wrap}.photoButtons .action{flex:1 1 75px;min-height:40px;padding:8px;justify-content:center}.photoButtons .primary{flex:2 1 136px}
 body.photoMode #drive,body.photoMode #fpsHud,body.photoMode #shade{display:none!important}
 body.photoMode #world{cursor:grab}
-#parts [data-sticker-edit]{min-width:0}
 
 /* Full-sized navigation chart, with independent scrollable legend. */
 #popup.mapOpen{width:min(97vw,1320px);padding:clamp(10px,1.5vw,22px)}
@@ -1102,3 +1101,84 @@ body.touch #signalControls button{width:35px;height:31px}
 
 #gfxLogText{width:100%;box-sizing:border-box;min-height:150px;margin:8px 0;padding:8px 10px;border:1px solid #ffffff30;border-radius:6px;background:#080d1be8;color:#d9deef;font:500 11px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre;overflow:auto;-webkit-user-select:text;user-select:text}
 .gfxFindings{margin:4px 0 8px;padding-left:18px}
+
+/* v125: every menu shares the translucent tile of the driving HUD. */
+:root{--hud-glass:linear-gradient(108deg,#101923b0,#16232c78);--hud-line:#9ab3c647;--tile:#ffffff0d;--tile-line:#c4d6e424;--hot:#f2557c}
+.glass,#modal .glass{background:var(--hud-glass);border:1px solid var(--hud-line);border-radius:11px;box-shadow:0 12px 34px #0005;backdrop-filter:blur(16px) saturate(1.15);-webkit-backdrop-filter:blur(16px) saturate(1.15)}
+#modal{background:#070c1259;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+#popup.glass{background:linear-gradient(108deg,#101923d1,#16232cb8)}
+#popup .settingsTile,#popup .settingGroup,#popup .option,#popup .action:not(.primary),.eventCard{background:var(--tile);border-color:var(--tile-line);border-radius:9px}
+#popup .settingsTile:hover,#popup .action:not(.primary):hover{background:#ffffff1c}
+#garage [hidden]{display:none!important}
+#workbench{--pad:14px;width:clamp(372px,31vw,500px);top:max(11.5vh,78px);bottom:4vh;gap:10px;overflow:hidden;padding:var(--pad)}
+#garageSections{display:flex;gap:5px}
+#garageSections button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;flex:1 1 auto;padding:5px 5px;min-height:52px;border-radius:8px;border:1px solid var(--tile-line);background:var(--tile);color:#dbe6ee;font:700 .86rem/1 Track;text-transform:uppercase}
+#garageSections button:first-child{margin-right:5px}#garageSections button:last-child{margin-left:5px}
+#garageSections svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7}
+#garageSections button.selected:not(.look){background:linear-gradient(100deg,#2ba9c7cc,#28639cb8);border-color:#9be8fa;color:#fff}
+#garageSections button.look.selected{background:linear-gradient(100deg,#f2557ccc,#b43a72b8);border-color:#ff9db6;color:#fff}
+#workbench #partTabs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);grid-template-columns:none;gap:6px}
+#workbench #partTabs:empty{display:none}
+#workbench #partTabs .garageTile{min-width:0;min-height:58px;flex-direction:column;justify-content:center;align-items:center;gap:5px;padding:6px 4px;border-radius:8px;border:1px solid var(--tile-line);background:var(--tile);color:#cfdbe4;text-align:center;scroll-snap-align:start}
+#workbench #partTabs .garageTile svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;color:inherit}
+#workbench #partTabs .garageTile span{font-size:.69rem;font-weight:600;line-height:1.12;overflow-wrap:anywhere;hyphens:auto}
+#workbench #partTabs .garageTile.selected{background:#f2557c33;border-color:#ff8ead;color:#fff;box-shadow:inset 0 -3px 0 var(--hot)}
+#garage button:hover:not(.selected):not(.primary){background:#ffffff1c}
+#garage button:focus-visible,#garage select:focus-visible,#garage input:focus-visible{outline:2px solid #e9f7ff;outline-offset:2px}
+#workbench #parts{flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:7px;scrollbar-width:thin;scrollbar-color:#8fa7b866 transparent;padding-right:4px;overscroll-behavior:contain}
+#workbench #parts>*{flex-shrink:0}
+#workbench .purchase{position:static;margin:0;padding:9px 0 0;background:none;border-top:1px solid var(--tile-line);box-shadow:none;backdrop-filter:none}
+.tuneItem{display:grid;gap:7px;padding:9px 11px;border-radius:8px;background:var(--tile);border:1px solid var(--tile-line)}
+.itemHead{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.itemHead strong{font-size:.9rem;color:#f1f6fa}.itemHead small{font-size:.74rem;color:#b2c1cd;text-align:right}
+.itemSection{margin:7px 2px 0;font:700 1rem Track;text-transform:uppercase;letter-spacing:.03em;color:#ff9fb8}
+.itemSection:first-child{margin-top:0}
+.tuneItem .picks{display:flex;flex-wrap:wrap;gap:5px}
+.tuneItem .picks button{flex:1 1 auto;min-height:34px;padding:5px 9px;font-size:.8rem;border-radius:6px;border:1px solid var(--tile-line);background:#0b141c66;color:#dce6ee}
+.tuneItem .picks button.selected{background:#f2557c40;border-color:#ff8ead;color:#fff}
+.selectControl,.colorControl{display:flex;gap:5px;align-items:stretch;min-width:0}
+.selectControl>.liveSelectWrap,.colorControl>.liveSelectWrap,.selectControl>select,.colorControl>select,.selectControl>button:not(.stepBtn),.colorControl>button:not(.stepBtn){flex:1 1 0;min-width:0}
+.stepBtn{flex:0 0 32px;min-height:36px;border-radius:6px;border:1px solid var(--tile-line);background:#0b141c66;color:#dce6ee;font-size:1.15rem;line-height:1}
+.ownColor{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:3px 9px 3px 4px;border-radius:6px;border:1px solid var(--tile-line);background:#0b141c66;font-size:.76rem;color:#dce6ee;cursor:pointer}
+.ownColor input[type=color]{width:30px;height:28px;padding:0;border:0;border-radius:4px;background:none;cursor:pointer}
+.colorDot{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:8px;vertical-align:-2px;border:1px solid #fff6}
+#garage select,#garage input[type=text]{min-height:36px;border-radius:6px;border:1px solid var(--tile-line);background:#0b141c99;color:#eef4f8}
+.rangeItem label{display:flex;justify-content:space-between;gap:8px;font-size:.84rem;color:#e2ebf2}
+.rangeItem output{font-variant-numeric:tabular-nums;color:#fff;font-weight:700}
+.rangeItem input[type=range]{width:100%;accent-color:var(--hot);margin:0;height:18px}
+.rangeItem.locked{opacity:.55}.rangeItem small{font-size:.72rem;color:#b2c1cd}
+.tuneItem+.rangeItem{margin-left:10px;border-left:2px solid #f2557c80}
+.vehicleName{left:4vw;bottom:calc(4vh + 64px);width:calc(100% - 8vw - clamp(372px,31vw,500px) - 24px)}
+.vehicleName h3{font-size:clamp(2rem,4vw,4.2rem)}
+#stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px 16px;margin-top:9px;padding:9px 13px;background:var(--hud-glass);border:1px solid var(--hud-line);border-radius:11px;text-shadow:none}
+.statRow{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:baseline}
+#stats .statRow span{font-size:.72rem;overflow:hidden;text-overflow:ellipsis;color:#c0ced9}#stats .statRow b{font:700 .86rem/1.1 inherit;font-size:.8rem;white-space:nowrap}
+.statBar{grid-column:1/-1;position:relative;height:4px;border-radius:3px;background:#ffffff1f;overflow:hidden}
+.statBar i{position:absolute;inset:0 auto 0 0;background:#dfeaf2}.statBar .gain{background:#63e6a5}.statBar .loss{background:#ff6b6b}
+#garage #modelTabs{position:absolute;left:4vw;bottom:4vh;width:calc(100% - 8vw - clamp(372px,31vw,500px) - 24px);max-height:none;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px}
+#garage #modelTabs button{flex:0 0 auto;min-width:104px;min-height:48px;padding:7px 11px;border-radius:9px;border:1px solid var(--hud-line);background:var(--hud-glass);backdrop-filter:blur(12px);font-size:1.08rem;color:#e8f0f5}
+#garage #modelTabs button.selected{background:linear-gradient(100deg,#f2557ccc,#b43a72b8);border-color:#ff9db6}
+#spinHint{bottom:auto;top:max(11.5vh,78px)}
+.freePaint{display:grid;gap:8px}
+.paintZones,.paintTools{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);grid-template-columns:none;gap:5px}
+.paintZones button,.paintTools button{min-height:34px;padding:4px;border-radius:6px;border:1px solid var(--tile-line);background:var(--tile);color:#dce6ee;font-size:.74rem;overflow:hidden;text-overflow:ellipsis}
+.paintTools button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:46px}
+.paintTools svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7}
+.paintZones button.selected,.paintTools button.selected{background:#f2557c40;border-color:#ff8ead;color:#fff}
+.paintCanvasWrap{border-radius:9px;overflow:hidden;border:1px solid var(--hud-line);background:#16212b}
+.paintCanvasWrap canvas{display:block;width:100%;height:auto;aspect-ratio:1260/570;touch-action:none;cursor:crosshair}
+.paintCanvasWrap [data-brush-overlay]{position:absolute;inset:0;pointer-events:none}
+.paintZoom{position:absolute;right:6px;top:6px;display:flex;align-items:center;gap:4px;padding:3px;border-radius:7px;background:#0b141cb3}
+.paintZoom button{min-width:28px;min-height:26px;padding:0 7px;border-radius:5px;background:#ffffff1c;color:#fff;font-size:.78rem}.paintZoom b{font-size:.72rem;min-width:40px;text-align:center}
+.paintColors{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.swatch{width:26px;height:26px;border-radius:50%;border:2px solid #fff3;background:var(--swatch)!important}.swatch.selected{border-color:#fff;box-shadow:0 0 0 2px var(--hot)}
+@media(min-width:900px){body.paintWide #workbench{width:min(80vw,1400px)}body.paintWide .paintTools button{font-size:.66rem}body.paintWide .vehicleName,body.paintWide #garage #modelTabs,body.paintWide #spinHint{display:none}body.paintWide #workbench{top:max(11.5vh,78px);bottom:4vh}
+body.paintWide #workbench .freePaint{grid-template-columns:minmax(0,1fr) 262px;grid-auto-rows:min-content;align-items:start}body.paintWide .freePaint>*{grid-column:2}body.paintWide .freePaint>.paintZones,body.paintWide .freePaint>.paintCanvasWrap{grid-column:1}body.paintWide .freePaint>.paintZones{grid-row:1}body.paintWide .freePaint>.paintCanvasWrap{grid-row:2/span 12}}
+@media(max-height:620px) and (min-width:701px){.vehicleName{bottom:calc(3vh + 60px);width:auto}#workbench{top:58px;bottom:3vh;--pad:10px;gap:7px;width:clamp(320px,42vw,400px)}#garage #modelTabs{bottom:3vh;width:calc(100% - 8vw - clamp(320px,42vw,400px) - 16px)}#stats{display:none}.vehicleName h3{font-size:1.8rem}#garageSections button{min-height:42px;font-size:.84rem}#workbench #partTabs .garageTile{min-height:48px}}
+@media(max-width:700px) and (orientation:portrait){.vehicleName{top:62px;bottom:auto;left:4vw;width:auto;max-width:60vw}.vehicleName h3{font-size:1.7rem}#stats{display:none}#garage #modelTabs{left:3vw;right:3vw;width:auto;bottom:auto;top:118px}#garage #modelTabs button{min-height:42px;min-width:90px;font-size:.98rem;padding:5px 9px}#spinHint{display:none}#workbench{top:42%;left:3vw;right:3vw;width:auto;bottom:max(2vh,env(safe-area-inset-bottom));--pad:10px;gap:8px}#garageSections button{min-height:46px;font-size:.84rem}#workbench #partTabs .garageTile{min-height:52px}body.paintWide #workbench{top:62px}body.paintWide #garage #modelTabs,body.paintWide .vehicleName{display:none}}
+.showroomOnly #workbench{overflow-y:auto}
+#popup .mapZoom .action:not(.primary){background:#15253be6}
+.menuButton:not(.primary){background:var(--hud-glass);border:1px solid var(--hud-line);border-radius:9px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.eventCard{background:var(--hud-glass);border:1px solid var(--hud-line);border-radius:11px;backdrop-filter:blur(14px)}
+body.liveSettings #modal{background:linear-gradient(108deg,#101923d9,#16232cc2);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-left-color:var(--hud-line)}
+body.liveSettings #popup{background:none;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}

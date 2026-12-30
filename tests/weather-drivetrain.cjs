@@ -34,10 +34,7 @@ if(!opponents.some(o=>o.roadblock)){player.a+=PI;race.blockClock=15;roadblockTic
 assert.equal(opponents.filter(o=>o.roadblock).length,2);
 const block=opponents.find(o=>o.roadblock);assert.equal(block.copClass,2);assert(!block.wreck);
 console.log('PASS police classes and generated roadblocks');
-const decals=normalizeStickers([{kind:8,zone:3,x:-110,y:42,scale:200,rotation:222,color:'#d329cf'}]);
-assert.equal(decals.length,3);assert.equal(decals[0].kind,4);assert.equal(decals[0].x,-100);assert.equal(decals[0].rotation,180);
-assert.equal(decals[0].color,'#d329cf');assert.equal(decals[1].kind,0);
 weatherState.rain=.95;player=spawn(pass.at(0));profile.quality=3;gpu={upload(m){assert(m.data.every(Number.isFinite));return m},remove(){},gl:{enable(){},disable(){},blendFunc(){},depthMask(){}},draw(m){assert(m.indices.length>100)}};
 drawRain({eye:[player.x,player.y+3,player.z+6],target:[player.x,player.y+1,player.z]});assert(rainMesh.indices.length>100);
-console.log('PASS independent sticker data and bounded 3D rain mesh');
+console.log('PASS bounded 3D rain mesh');
 `);
