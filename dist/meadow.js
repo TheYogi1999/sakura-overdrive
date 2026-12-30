@@ -124,7 +124,7 @@ function drawMeadow(){
  }
  if(!counts.some(Boolean))return;
  // Blades overlap many times: they take the small shadow filter.
- const hard=[0,0,0,0];gpu.use('meadow',{...gpu.sceneUniforms,uSoftNear:hard,uSoftVehicle:hard,uSoftFar:hard,uMeadow:[radius,near,.55+.75*(weatherState.wind||0),0]});
+ gpu.use('meadow',{...gpu.sceneUniforms,uMeadow:[radius,near,.55+.75*(weatherState.wind||0),0]});
  for(let s=0;s<counts.length;s++){
    if(!counts[s])continue;const q=meadowGroups[s];q.data.length=counts[s];
    g.bindBuffer(g.ARRAY_BUFFER,q.buffer);

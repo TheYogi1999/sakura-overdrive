@@ -1697,7 +1697,7 @@ try {
   if(!profile.owned[profile.active])profile.active=0;
   let pb=Number(localStorage.getItem('sakuraBest'));if(pb>0)profile.legacy=pb;
 }catch(e){saveOK=false}
-function saveGame(){try{localStorage.setItem('sakura-garage-v3',JSON.stringify(profile));saveOK=true}catch(e){saveOK=false}}
+function saveGame(){try{localStorage.setItem('sakura-garage-v3',JSON.stringify(graphicsTrial?.kept?{...profile,...graphicsTrial.kept}:profile));saveOK=true}catch(e){saveOK=false}}
 // Small arcade balance adjustment, applied after each car and tune modifier.
 const roadPerformance={speed:.95,acceleration:1.045};
 function spec(i=profile.active,c=profile.cars[i]){

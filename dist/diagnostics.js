@@ -85,7 +85,7 @@ async function gfxShare(){
 }
 function gfxClear(){gfxEntries=[];gfxLast='';gfxPersist(true);graphicsLogPanel()}
 function initDiagnostics(){
- try{const old=JSON.parse(localStorage.getItem(GFX_LOG_KEY)||'[]');if(Array.isArray(old))gfxEntries=old.filter(e=>e&&typeof e.k==='string'&&typeof e.x==='string'&&Number.isFinite(e.t)).slice(-120)}catch{}
+ try{const old=JSON.parse(localStorage.getItem(GFX_LOG_KEY)||'[]');if(Array.isArray(old))gfxEntries=old.filter(e=>e&&typeof e.k==='string'&&typeof e.x==='string'&&Number.isFinite(e.t)).slice(-160)}catch{}
  try{const run=JSON.parse(localStorage.getItem(GFX_RUN_KEY)||'null');if(run)gfxLog('Absturz','Seite ohne sauberes Ende neu geladen · zuletzt '+String(run.x).slice(0,200));localStorage.removeItem(GFX_RUN_KEY)}catch{}
  gfxLog('Start','v'+gfxVersion()+' · '+['Schnell','Ausgewogen','Hoch','Ultra'][profile.quality]+(graphicsSafety?' · Schutzmodus aus voriger Ladung aktiv':''));
  addEventListener('error',e=>gfxLog('Fehler',(e.message||'?')+' @ '+String(e.filename||'').split('/').pop()+':'+(e.lineno||0),true));
