@@ -31,7 +31,7 @@ assert(braked,'lead car really slows down in physics simulation');assert(boxed,'
 console.log('PASS four independent roles, physical front braking, both flanks and rear pressure on a moving player');
 front.wreck=true;const repl=containmentPlan(race,opponents,player,true);assert(!repl.valid.includes(front),'wrecked unit is dropped immediately');
 const seenCopy={...race.lastSeen};race.seen=false;assert.equal(containmentPlan(race,opponents,player,false),null);assert(opponents.every(o=>!o.pursuitRole));assert.equal(race.lastSeen.x,seenCopy.x);
-race.wanted=1;assert.equal(containmentPlan(race,opponents,player,true),null);
+race.wanted=1;const follow=containmentPlan(race,opponents,player,true);assert.equal(Object.keys(follow.slots).length,0,'level 1 only follows');assert.equal(follow.form,'follow');releaseContainment(race,opponents);
 race.wanted=5;player.air=1;assert.equal(containmentPlan(race,opponents,player,true),null);player.air=0;
 console.log('PASS sight loss, wrecked units, low wanted level and airborne player release formation');
 // Place the player close to a road edge: do not assign the closed flank.
