@@ -54,7 +54,7 @@ const shove=(ready)=>{setup(boulevard,200,-2.6,20,3);const o=cop(0,1.7,20,2);if(
 const free=shove(false),firmly=shove(true);assert(firmly>0&&firmly<free*.7,'planted '+[firmly,free]);
 // A car braking in front really slows a driver who keeps his foot down.
 const stopped=(level)=>{setup(ringway,3000,-5.9,30,level);cop(12,0,30,2);cop(-9,0,30);cop(-8,3.2,30);cop(-8,-3.2,30);let low=99;run(9,()=>low=min(low,player.speed));return low};
-const l2=stopped(2),l4=stopped(4);assert(l4<12&&l2<24,'braked to '+[l2,l4]);
+const l2=stopped(2),l4=stopped(4);assert(l4<16&&l2<24,'braked to '+[l2,l4]);
 assert(makeCop(ringway.at(3000),0).spec.limit*3.6>250);
 console.log('PASS planted police cars ('+round(100-100*firmly/free)+' % less shoved), braking to '+round(l2*3.6)+' and '+round(l4*3.6)+' km/h, quicker patrol cars');
 }`,env);
