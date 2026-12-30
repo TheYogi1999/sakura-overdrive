@@ -2688,6 +2688,11 @@ function numberPlateMesh(v,assets){
  if(plateCache.size>40){const k=plateCache.keys().next().value;gpu.remove(plateCache.get(k));plateCache.delete(k)}
  return out
 }
+// The twelve newer wraps live in a program of their own.
+function switchWrapProgram(on){
+ const key=gpu.solidKey||'',next=on?key.replace('W','')+'W':key.replace('W','');if(next===key)return;
+ gpu.solidKey=next;gpu.use('solid',gpu.solidValues)
+}
 function renderVehicle(v,shadow,hideBody=false,mirror=false){
  if(v.truck){renderTruck(v,shadow);return}
  const isTraffic=!!v.traffic&&!v.police&&!v.crashed&&!v.showroom,range=v.streetRacer?(effectiveBudget()>=2?42:72):profile.turbo120?22:effectiveBudget()>=2?27:48;
@@ -2695,7 +2700,8 @@ function renderVehicle(v,shadow,hideBody=false,mirror=false){
  if(isTraffic&&!shadow)v.meshLOD=v.meshLOD===true?distance>range-4:distance>range+4;
  const low=isTraffic&&(shadow?distance>range*.72:v.meshLOD===true||v.meshLOD===undefined&&distance>range);
  const assets=carAssets(v,low);if(v.flip)v.flipHull=assets.rollHull;const frame=carFrame(v),t=v.tune,damage=v.damage||0;
- const wanted=vehicleDetail(v,shadow,mirror),lod=wanted?farVehicle(assets,wanted):null,shape=lod||assets,solid=!!lod&&!lod.wheels;
+ const wanted=vehicleDetail(v,shadow,mirror),lod=wanted?farVehicle(assets,wanted):null,shape=lod||assets,solid=!!lod&&!lod.wheels,wrapped=!shadow&&!v.police&&t.livery>12&&!!gpu.solidPrograms;
+ if(wrapped)switchWrapProgram(true);
  gpu.gl.uniform1f(gpu.loc.uDamage,damage);
  if(gpu.gl.uniform4fv&&gpu.loc.uDamageZones!=null)gpu.gl.uniform4fv(gpu.loc.uDamageZones,damageZones(v));
  if(!shadow){
@@ -2742,6 +2748,7 @@ function renderVehicle(v,shadow,hideBody=false,mirror=false){
      endTransparent(g)
    }
    setVehicleHeadlightReceiver(null);gpu.gl.uniform1f(gpu.loc.uVehicle,0);if(gpu.gl.uniform4fv&&gpu.loc.uWear!=null)gpu.gl.uniform4fv(gpu.loc.uWear,[0,0,0,0]);gpu.gl.uniform1f(gpu.loc.uGhost,0);if(gpu.loc.uFreePaintOn!=null)gpu.gl.uniform1f(gpu.loc.uFreePaintOn,0);if(gpu.loc.uBrushPreview!=null&&gpu.gl.uniform4fv)gpu.gl.uniform4fv(gpu.loc.uBrushPreview,[0,0,0,0])
+   if(wrapped)switchWrapProgram(false)
  }
 }
 // Separate physically attached driver cabin. Camera and every interior

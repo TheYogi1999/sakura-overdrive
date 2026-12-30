@@ -46,7 +46,10 @@ assert.deepEqual(casters.map(v=>v.pass),['static','vehicles','far','vehicles']);
 assert.equal(g.shadowVP,firstNear);assert.equal(g.farVP,firstFar);assert.notDeepEqual(calls.at(-1).values.uVP,firstCar);
 assert.equal(u.uLight,firstNear);assert.equal(u.uFarLight,firstFar);
 assert.equal(calls.at(-1).x,atlas.vehicleX);assert.equal(calls.at(-1).y,atlas.sun);
-wall+=.06;frame();assert.deepEqual(casters.slice(-2).map(v=>v.pass),['static','vehicles']);
+// v129: a nearly parked car reuses the static map, a moving one renews it sooner.
+wall+=.2;frame();assert.deepEqual(casters.slice(-2).map(v=>v.pass),['vehicles','vehicles']);
+hero.x+=1;frame();assert.deepEqual(casters.slice(-2).map(v=>v.pass),['static','vehicles']);
+wall+=.65;frame();assert.deepEqual(casters.slice(-2).map(v=>v.pass).includes('static')||casters.slice(-3).map(v=>v.pass).includes('static'),true);
 hero.x+=40;wall+=.01;frame();assert.deepEqual(casters.slice(-3).map(v=>v.pass),['static','vehicles','far']);
 const prior=casters.length;hero.showroom=true;wall+=.01;frame();assert.deepEqual(casters.slice(prior).map(v=>v.pass),['static','vehicles']);
 const simple=Object.assign(Object.create(Graphics.prototype),{shadowAtlas:{sun:1024,head:0,w:1024,h:1024},shadowSize:1024,shadowRegion(x,y,size,v,draw){draw()}});

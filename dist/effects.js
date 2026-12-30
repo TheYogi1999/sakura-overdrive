@@ -124,7 +124,8 @@ function startGameBenchmark(){
 }
 // Graphics test: switches one thing at a time for three seconds and writes the
 // frame rate of each step to the graphics log. Saved settings stay untouched.
-const graphicsTests=[['Alles wie eingestellt',{}],['Schatten Mittel',{shadowLevel:1}],['Schatten Aus',{shadowLevel:0}],['Spiegelungen Aus',{reflectLevel:0}],['Gras und Blumen Aus',{plantLevel:0}],['Alle drei Mittel',{shadowLevel:1,reflectLevel:1,plantLevel:1}],['Szene nur 720p',{resolution:1}],['Nochmals wie eingestellt',{}]];
+const graphicsTests=[['Alles wie eingestellt',{}],['Grund-Shader',{plain:1}],['Grund-Shader, Schatten, Spiegel, Gras Aus',{plain:1,shadowLevel:0,reflectLevel:0,plantLevel:0}],['Schatten Aus',{shadowLevel:0}],['Spiegelungen Aus',{reflectLevel:0}],['Gras Aus',{plantLevel:0}],
+ ['Kantenglättung Aus',{},{antialias:0}],['Bildeffekte Aus',{},{postBloom:0,postFlare:0,postVignette:0,postGrain:0,postChromatic:0,lightShafts:0,groundMist:0,depthOfField:0,motionBlur:0,heatHaze:0,contactAO:false}],['Texturfilter und Normal-Maps einfach',{},{textureFilter:0,normalDetail:0}],['Detailstufe Ausgewogen',{},{quality:1}],['Szene nur 720p',{resolution:1}],['Nochmals wie eingestellt',{}]];
 let graphicsTest=null;
 function startGraphicsTest(){
  if(!gpu||gpu.fallback||!['paused','drive'].includes(stage)){tip('Starte zuerst eine Fahrt.');return}
@@ -132,18 +133,25 @@ function startGraphicsTest(){
  cancelGameBenchmark();graphicsTest={step:-1,time:0,last:null,frames:0,span:0,cpu:0,results:[]};nextGraphicsTest();tip('Grafik-Test läuft · am besten stehen bleiben')
 }
 function nextGraphicsTest(){
- const q=graphicsTest;q.step++;q.time=q.frames=q.span=q.cpu=0;graphicsTrial=graphicsTests[q.step]?.[1]||null;resizeGame();
+ const q=graphicsTest;q.step++;q.skip=q.time=q.frames=q.span=q.cpu=0;restoreGraphicsTest();const [,trial,swap]=graphicsTests[q.step]||[];graphicsTrial=trial||null;
+ if(swap){for(const k of ['shadowLevel','reflectLevel','plantLevel'])graphicsTrial[k]??=gfxLevel(k);graphicsTrial.kept=Object.fromEntries(Object.keys(swap).map(k=>[k,profile[k]]));Object.assign(profile,swap)}
+ gpu.applyMaterialFilter?.(true);resizeGame();
  if(q.step<graphicsTests.length){$('benchmarkHud').hidden=false;$('benchmarkHud').textContent='Grafik-Test '+(q.step+1)+'/'+graphicsTests.length+' · '+graphicsTests[q.step][0];return}
  const list=q.results;stopGraphicsTest();for(const x of list)gfxNote('Test',x);tip('Grafik-Test fertig · Ergebnis steht im Grafik-Protokoll')
 }
-function stopGraphicsTest(){if(!graphicsTest)return;graphicsTest=null;graphicsTrial=null;$('benchmarkHud').hidden=true;resizeGame()}
+// Swapped values go back before the next step and never reach the save.
+function restoreGraphicsTest(){
+ const kept=graphicsTrial?.kept;if(kept){for(const k in kept)if(kept[k]===undefined)delete profile[k];else profile[k]=kept[k];graphicsTrial.kept=null;for(const k of ['shadowLevel','reflectLevel','plantLevel'])delete graphicsTrial[k]}
+}
+function stopGraphicsTest(){if(!graphicsTest)return;restoreGraphicsTest();graphicsTest=null;graphicsTrial=null;gpu?.applyMaterialFilter?.(true);$('benchmarkHud').hidden=true;resizeGame()}
 function sampleGraphicsTest(time,cpuMs){
  const q=graphicsTest;if(!q)return;
  if(stage!=='drive'||!menuBox.hidden){stopGraphicsTest();return}
  const dt=q.last===null?0:time-q.last;q.last=time;if(!(dt>0))return;
- // The first second belongs to the change itself: maps and pictures are rebuilt.
- q.time+=dt;if(q.time<1000)return;q.frames++;q.span+=dt;q.cpu+=cpuMs||0;
- if(q.time<3200&&q.frames<400)return;
+ // The first second and pictures belong to the change itself: programs are
+ // compiled, maps and mirrors are rebuilt.
+ q.time+=min(dt,100);if(q.time<1000||q.skip<14){q.skip++;return}q.frames++;q.span+=dt;q.cpu+=cpuMs||0;
+ if(q.time<2900&&q.frames<400)return;
  q.results.push(graphicsTests[q.step][0]+': '+round(1000*q.frames/q.span)+' FPS · '+(q.span/q.frames).toFixed(1)+' ms · CPU '+(q.cpu/q.frames).toFixed(1)+' ms · Szene '+gpu.sceneSize().join('×'));nextGraphicsTest()
 }
 function cancelGameBenchmark(){
@@ -1643,7 +1651,7 @@ function requestEngineBank(family){
  const ctx=soundCtx,record={buffer:null,failed:false};engineBankCache.set(family,record);
  // Single asset request per selected family; failures keep the proven old
  // sound for this session and do not trigger a request on every audio frame.
- record.promise=Promise.resolve().then(()=>fetch('assets/engine-banks/'+family+'.wav?v=128')).then(res=>{
+ record.promise=Promise.resolve().then(()=>fetch('assets/engine-banks/'+family+'.wav?v=129')).then(res=>{
    if(!res.ok)throw Error('Engine bank unavailable');return res.arrayBuffer()
  }).then(bytes=>ctx.decodeAudioData(bytes)).then(buffer=>{
    if(!buffer||!Number.isFinite(buffer.duration)||buffer.duration+.001<playerEngineBanks[family][3]/engineBankRate)throw Error('Engine bank incomplete');

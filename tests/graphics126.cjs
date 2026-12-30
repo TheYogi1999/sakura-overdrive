@@ -31,7 +31,7 @@ var sceneHeight=0;assert.deepEqual([...size(3840,2160,1440)],[2560,1440]);assert
 console.log('PASS '+n+' patches: '+flower+' flowers, '+wild+' wild; fixed settings; scene size; shadow atlas');
 }`,env);
 const shader=read('graphics'),menu=read('menus');
-for(const s of ['softShadowPCF','uSoftVehicle','upscaleFragment','resizeReflections'])assert(shader.includes(s),s);
+for(const s of ['softShadowPCF','upscaleFragment','resizeReflections'])assert(shader.includes(s),s);
 const sets=vm.runInNewContext('('+menu.match(/const graphicsPresets=(\[[\s\S]*?\]);/)[1]+')');assert.equal(sets.length,5);for(const q of sets)assert.deepEqual(Object.keys(q.set).sort(),Object.keys(sets[0].set).sort());
 assert(html.indexOf('graphics.js')<html.indexOf('meadow.js')&&html.indexOf('meadow.js')<html.indexOf('camera.js'));
 console.log('PASS presets, shaders and load order');
@@ -42,5 +42,15 @@ profile.shadowLevel=3;graphicsTrial={shadowLevel:0};assert.equal(gfxLevel('shado
 const b=meadowStart(20,-30);let rows=0;while(b.i<MEADOW_SIDE){meadowRow(b);rows++}assert.equal(rows,MEADOW_SIDE);assert.deepEqual(meadowFinish(b).kinds.map(k=>[...k]),meadowBuild(20,-30).kinds.map(k=>[...k]));
 let t=0;clockMs=()=>t+=.4;meadowReset();meadowEye=[0,0,0];assert.equal(meadowStream([0,0,0],58),false,'work stops at the time limit');assert(meadowBlocks.size<2);for(let i=0;i<4000&&!meadowStream([0,0,0],58);i++);assert(meadowBlocks.size>60);
 }`,env);
-assert(shader.includes('if(blockers<.5)return 1.;')&&shader.includes('if(blockers>7.5)return 0.;')&&shader.includes('texture2DLodEXT(uMap'));
+// v129: features not in use are not part of the program at all.
+vm.runInContext(`{
+const strip=key=>{const on=new Set([...key].map(k=>solidParts[k])),out=[],stack=[];for(const line of worldFragment.split('\\n')){const m=/^\\s*#(ifdef|else|endif)\\s*(\\w*)/.exec(line);
+ if(m?.[1]==='ifdef'&&Object.values(solidParts).includes(m[2]))stack.push(on.has(m[2]));else if(m?.[1]==='ifdef')stack.push(null);else if(m?.[1]==='else'&&stack.at(-1)!==null)stack.push(!stack.pop());else if(m?.[1]==='endif')stack.pop();else if(!stack.includes(false))out.push(line)}assert.equal(stack.length,0);return out.join('\\n')};
+const base=strip(''),full=strip('GSMW');
+for(const s of ['softShadowPCF','newWrap','coatTint','float smear=(.020','uniform float uStudio'])assert(!base.includes(s)&&full.includes(s),s);
+assert(base.includes('#define uStudio 0.'));assert(solidSource('H','SM').startsWith('H#define SOFT_SHADOWS 1\\n#define FINE_MIRRORS 1\\n'));
+profile.quality=3;profile.shadowLevel=profile.reflectLevel=3;assert.equal(solidVersion(false),'SM');assert.equal(solidVersion(true),'GSM');profile.shadowLevel=1;assert.equal(solidVersion(false),'M');
+graphicsTrial={plain:1};assert.equal(solidVersion(true),'G');
+graphicsTrial={kept:{antialias:3}};profile.antialias=0;let written='';localStorage.setItem=(k,v)=>{written=v};saveGame();assert.equal(JSON.parse(written).antialias,3,'a running test is never saved');graphicsTrial=null;
+}`,env);
 console.log('PASS graphics test and row by row growth');
