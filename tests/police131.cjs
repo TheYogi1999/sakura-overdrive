@@ -49,4 +49,12 @@ setup(ringway,3000,-5.9,40,5);cop(12,0,40);race.containment=null;containmentPlan
 // Rear corner push: once, limited, never a spin.
 setup(ringway,3000,-5.9,35,4);const pusher=cop(-2.4,1.9,35);race.containment={pit:{car:pusher,side:1,at:elapsedSim}};player.rot=0;policeNudge(player,pusher,{impact:4});const twist=player.rot;assert(twist>.3&&twist<.9);policeNudge(player,pusher,{impact:4});assert.equal(player.rot,twist);
 console.log('PASS own roadblocks, head-on timing and a single limited push at the rear corner');
+// v133: active police is hard to shove aside; the player is not hit harder for it.
+const shove=(ready)=>{setup(boulevard,200,-2.6,20,3);const o=cop(0,1.7,20,2);if(!ready)o.roadblock=true;const c=cos(player.a),n=sin(player.a),x=o.vx,z=o.vz;player.vx+=c*7;player.vz+=n*7;vehicleContact(player,o);return hypot(o.vx-x,o.vz-z)};
+const free=shove(false),firmly=shove(true);assert(firmly>0&&firmly<free*.7,'planted '+[firmly,free]);
+// A car braking in front really slows a driver who keeps his foot down.
+const stopped=(level)=>{setup(ringway,3000,-5.9,30,level);cop(12,0,30,2);cop(-9,0,30);cop(-8,3.2,30);cop(-8,-3.2,30);let low=99;run(9,()=>low=min(low,player.speed));return low};
+const l2=stopped(2),l4=stopped(4);assert(l4<16&&l2<24,'braked to '+[l2,l4]);
+assert(makeCop(ringway.at(3000),0).spec.limit*3.6>250);
+console.log('PASS planted police cars ('+round(100-100*firmly/free)+' % less shoved), braking to '+round(l2*3.6)+' and '+round(l4*3.6)+' km/h, quicker patrol cars');
 }`,env);
